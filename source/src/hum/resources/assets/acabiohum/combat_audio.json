@@ -6662,5 +6662,61 @@
     "terrain": "foley.stone.terrain",
     "field": "foley.steel.field",
     "illusion": "foley.illusion.illusion"
+  },
+  "komoe_chalk_guard": {
+    "windup": "foley.water.windup",
+    "release": "foley.water.release",
+    "impact": "foley.water.impact",
+    "wall": "foley.stone.wall",
+    "parry": "foley.ward.parry",
+    "cancel": "foley.water.cancel",
+    "reflect": "foley.water.reflect",
+    "whiff": "foley.water.whiff",
+    "recover": "foley.water.recover",
+    "terrain": "foley.stone.terrain",
+    "field": "foley.water.field",
+    "illusion": "foley.illusion.illusion"
+  },
+  "bat_home_run_deflect": {
+    "windup": "combat.yuisen.windup",
+    "release": "combat.yuisen.release",
+    "impact": "combat.yuisen.impact",
+    "wall": "foley.sheathe.wall",
+    "parry": "combat.yuisen.parry",
+    "cancel": "combat.yuisen.cancel",
+    "reflect": "combat.yuisen.reflect",
+    "whiff": "foley.sheathe.whiff",
+    "recover": "combat.yuisen.recover",
+    "terrain": "combat.yuisen.terrain",
+    "field": "foley.sheathe.field",
+    "illusion": "combat.yuisen.illusion"
+  },
+  "iron_sand_whip_sweep": {
+    "windup": "foley.iron.windup",
+    "release": "combat.iron_sand_lash.release",
+    "impact": "combat.iron_sand_lash.impact",
+    "wall": "foley.iron.wall",
+    "parry": "foley.iron.parry",
+    "cancel": "foley.iron.cancel",
+    "reflect": "foley.iron.reflect",
+    "whiff": "foley.iron.whiff",
+    "recover": "foley.iron.recover",
+    "terrain": "foley.stone.terrain",
+    "field": "foley.iron.field",
+    "illusion": "foley.illusion.illusion"
+  },
+  "nana_wire_dome": {
+    "windup": "combat.seven_flash.windup",
+    "release": "combat.seven_flash.release",
+    "impact": "combat.seven_flash.impact",
+    "wall": "foley.wire.wall",
+    "parry": "combat.seven_flash.parry",
+    "cancel": "combat.seven_flash.cancel",
+    "reflect": "combat.seven_flash.reflect",
+    "whiff": "foley.wire.whiff",
+    "recover": "combat.seven_flash.recover",
+    "terrain": "combat.seven_flash.terrain",
+    "field": "foley.wire.field",
+    "illusion": "combat.seven_flash.illusion"
   }
 }

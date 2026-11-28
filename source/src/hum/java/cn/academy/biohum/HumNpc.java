@@ -5,7 +5,6 @@ import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,9 +30,11 @@ public class HumNpc extends PathfinderMob {
  private static final EntityDataAccessor<Integer> CHAMBER=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.INT);
  private static final EntityDataAccessor<Long> CHAMBER_SIGNAL=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.LONG);
  private static final EntityDataAccessor<Long> CAST_ABORT=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.LONG);
+ private static final EntityDataAccessor<Float> SHIELD=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
+ private static final EntityDataAccessor<Float> MAX_SHIELD=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
  public final String characterId;
  public UUID follower,controlledBy,interlocutor;
- public long controlUntil,guardUntil,flameUntil,coverUntil;
+ public long controlUntil,guardUntil,flameUntil,coverUntil,lastHurtGameTime;
  public int controlInstruction;
  public int crystals=3,shots;
  private final Map<String,Long> cooldowns=new HashMap<>();
@@ -51,10 +52,10 @@ public class HumNpc extends PathfinderMob {
  net.minecraft.core.BlockPos retreatTo;
  private UUID wireTarget;
  public final List<UUID> runes=new ArrayList<>();
+
  public HumNpc(EntityType<? extends PathfinderMob> t,Level l,String id){
   super(t,l);characterId=id;setPersistenceRequired();
-  var p=profile();getAttribute(Attributes.MAX_HEALTH).setBaseValue(p.health());setHealth(p.health());
-  getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(p.attack());
+  applyBalanceStats(true);
   switch(id){
    case "hamazura" -> {
     setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(BioHum.PISTOL.get()));
@@ -73,6 +74,34 @@ public class HumNpc extends PathfinderMob {
   }
   if(suspended()){setNoGravity(true);refreshDimensions();}
  }
+
+ public RosterBalance.EffectiveStats balanceStats(){return RosterBalance.resolve(characterId,phaseId());}
+ public float shield(){return entityData.get(SHIELD);}
+ public float maxShield(){return entityData.get(MAX_SHIELD);}
+ public void setShield(float value){entityData.set(SHIELD,Math.max(0f,Math.min(maxShield()*1.35f,value)));}
+ public void addShield(float delta,float overcapMultiplier){
+  float cap=maxShield()*Math.max(1f,overcapMultiplier);
+  entityData.set(SHIELD,Math.max(0f,Math.min(cap,shield()+delta)));
+ }
+ public void refreshBalanceStats(){applyBalanceStats(false);}
+ private void applyBalanceStats(boolean fullRestore){
+  if(characterId==null)return;
+  float oldMaxHp=Math.max(1f,getMaxHealth());
+  float hpFrac=fullRestore?1f:Math.clamp(getHealth()/oldMaxHp,0f,1f);
+  float oldMaxSh=maxShield();
+  float shFrac=fullRestore||oldMaxSh<=0f?1f:Math.clamp(shield()/oldMaxSh,0f,1f);
+  var stats=balanceStats();
+  var hpAttr=getAttribute(Attributes.MAX_HEALTH);
+  if(hpAttr!=null)hpAttr.setBaseValue(stats.maxHealth());
+  var atkAttr=getAttribute(Attributes.ATTACK_DAMAGE);
+  if(atkAttr!=null)atkAttr.setBaseValue(stats.attackDamage());
+  var kbAttr=getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+  if(kbAttr!=null)kbAttr.setBaseValue(stats.knockbackResistance());
+  entityData.set(MAX_SHIELD,stats.maxShield());
+  entityData.set(SHIELD,stats.maxShield()*shFrac);
+  setHealth(Math.max(1f,Math.min(getMaxHealth(),getMaxHealth()*hpFrac)));
+ }
+
  public Profiles.Profile profile(){return Profiles.get(characterId);}
  public String phaseId(){String id=entityData.get(PHASE);return id.isEmpty()?profile().phase():id;}
  public Skills.Phase phase(){return Skills.phase(characterId,phaseId());}
@@ -121,7 +150,9 @@ public class HumNpc extends PathfinderMob {
  }
  private void applyPhase(String id){
   interrupt();clearSignature();entityData.set(WINGS,"");entityData.set(WING_FOLD,0L);
-  entityData.set(PHASE,id.equals(profile().phase())?"":id);refreshDimensions();
+  entityData.set(PHASE,id.equals(profile().phase())?"":id);
+  applyBalanceStats(false);
+  refreshDimensions();
  }
  @Override public EntityDimensions getDefaultDimensions(Pose pose){
   var base=super.getDefaultDimensions(pose);
@@ -132,14 +163,14 @@ public class HumNpc extends PathfinderMob {
   super.onSyncedDataUpdated(key);
   if(PHASE.equals(key)&&characterId!=null)refreshDimensions();
  }
- @Override public boolean shouldRenderAtSqrDistance(double distance){return phaseScale()<.3f?distance<48*48:super.shouldRenderAtSqrDistance(distance);}
- public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.27).add(Attributes.ATTACK_DAMAGE,3).add(Attributes.FOLLOW_RANGE,32).add(Attributes.KNOCKBACK_RESISTANCE,.1);}
+ @Override public boolean shouldRenderAtSqrDistance(double distance){return phaseScale()<.3f?distance<64*64:distance<144*144;}
+ public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.27).add(Attributes.ATTACK_DAMAGE,3).add(Attributes.FOLLOW_RANGE,84).add(Attributes.KNOCKBACK_RESISTANCE,.1);}
  @Override protected void defineSynchedData(SynchedEntityData.Builder b){
   super.defineSynchedData(b);
   b.define(MODE,0);b.define(EXPRESSION,0);b.define(CAST,"");
   b.define(SIGNATURE,"");b.define(SIGNATURE_START,0L);b.define(PHASE,"");b.define(WINGS,"");
   b.define(CAST_YAW,0f);b.define(CAST_PITCH,0f);b.define(CAST_ABORT,-1L);b.define(WING_FOLD,0L);
-  b.define(CHAMBER,0);b.define(CHAMBER_SIGNAL,0L);
+  b.define(CHAMBER,0);b.define(CHAMBER_SIGNAL,0L);b.define(SHIELD,0f);b.define(MAX_SHIELD,0f);
  }
  public int mode(){return entityData.get(MODE);}public int expression(){return entityData.get(EXPRESSION);}public String casting(){return entityData.get(CAST);}
  public NpcMove signature(){return NpcMove.find(technique());}
@@ -185,6 +216,11 @@ public class HumNpc extends PathfinderMob {
  public long readyAt(int slot){return readyAt(Skills.legacy(profile(),slot));}
  public void setReady(String id,long time){if(time>0)cooldowns.put(id,time);else cooldowns.remove(id);}
  public void setReady(int slot,long time){setReady(Skills.legacy(profile(),slot),time);}
+ public void reduceCooldowns(int ticksSaved){
+  if(ticksSaved<=0)return;
+  long now=level().getGameTime();
+  cooldowns.replaceAll((id,until)->until>now?Math.max(now,until-ticksSaved):until);
+ }
  void resolved(String id){getPersistentData().putString("BioHumResolved",id);getPersistentData().putLong("BioHumResolvedAt",level().getGameTime());}
  void resolvedAutonomousDuel(String id){getPersistentData().putString("BioHumAutoDuelSelected",id);}
  public void expression(int n){entityData.set(EXPRESSION,Math.max(0,Math.min(2,n)));}
@@ -244,7 +280,7 @@ public class HumNpc extends PathfinderMob {
   return true;
  }
  public boolean request(ServerPlayer p,String action){
-  if(!isAlive()||p.level()!=level()||distanceToSqr(p)>36)return false;
+  if(!isAlive()||p.level()!=level()||distanceToSqr(p)>64)return false;
   if(action.equals("talk")&&OthinusRewrite.interact(this,p))return true;
   interlocutor=p.getUUID();
   if(!action.equals("talk")&&follower!=null&&!follower.equals(p.getUUID())){tell(p,"已有同行者，请由原同行者解除跟随。");return false;}
@@ -320,6 +356,15 @@ public class HumNpc extends PathfinderMob {
    }
   }
   super.tick();if(!(level() instanceof ServerLevel level))return;long now=level.getGameTime();
+  // Passive base shield/barrier recovery & Komoe heuristic classroom CDR/shield boost
+  if(now%10==0){
+   boolean komoeBoost=getPersistentData().getLong("BioHumKomoeLessonUntil")>now;
+   if(komoeBoost)reduceCooldowns(4);
+   long regenDelay=komoeBoost?25L:70L;
+   if(maxShield()>0f&&shield()<maxShield()&&now-lastHurtGameTime>=regenDelay){
+    setShield(Math.min(maxShield(),shield()+maxShield()*(komoeBoost?.06f:.025f)));
+   }
+  }
   if(!wings().isEmpty()&&getPersistentData().getLong("BioHumWings")<=now)entityData.set(WINGS,"");
   if(characterId.equals("lidvia")&&now%10==0)CombatSkills.checkCross(this,level);
   if(getTarget()!=null&&!validTarget(getTarget()))setTarget(null);
@@ -378,6 +423,7 @@ public class HumNpc extends PathfinderMob {
  @Override public boolean doHurtTarget(Entity e){if(suspended())return false;boolean hit=super.doHurtTarget(e);if(hit&&flameUntil>level().getGameTime())e.igniteForSeconds(4);return hit;}
  @Override public void addAdditionalSaveData(CompoundTag t){
   super.addAdditionalSaveData(t);t.putString("CharacterId",characterId);t.putString("PhaseId",phaseId());t.putInt("BioMode",mode());t.putInt("BioExpression",expression());if(follower!=null)t.putUUID("Follower",follower);t.putInt("Crystals",crystals);t.putInt("TalkIndex",shots);
+  t.putFloat("BioShield",shield());t.putFloat("BioMaxShield",maxShield());
   var byId=new CompoundTag();
   cooldowns.forEach((id,time)->{if(time>level().getGameTime())byId.putLong(id,time);});
   t.put("SkillReadyAt",byId);t.putLong("GuardUntil",guardUntil);t.putLong("FlameUntil",flameUntil);
@@ -390,6 +436,7 @@ public class HumNpc extends PathfinderMob {
  @Override public void readAdditionalSaveData(CompoundTag t){
   super.readAdditionalSaveData(t);if(t.contains("CharacterId")&&!t.getString("CharacterId").equals(characterId))throw new IllegalArgumentException("Character identity mismatch");
   selectPhase(t.contains("PhaseId")?t.getString("PhaseId"):profile().phase());
+  if(t.contains("BioShield"))setShield(t.getFloat("BioShield"));
   if(suspended()&&t.contains("ChamberSeat")){
    chamberSeat=net.minecraft.core.BlockPos.of(t.getLong("ChamberSeat"));entityData.set(CHAMBER,1);setNoGravity(true);
   }

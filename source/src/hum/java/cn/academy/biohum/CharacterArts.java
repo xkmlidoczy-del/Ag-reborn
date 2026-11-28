@@ -18,10 +18,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
-import java.util.HashSet;
 import java.util.UUID;
 
-/** Authoritative conditions for the additional character-specific arts. */
+/** Authoritative conditions and execution for character-specific arts (including P3 prototype expansions). */
 final class CharacterArts {
     private static final String WING_SCREEN="BioHumWingScreenUntil";
     private static final String TRIP_TARGET="BioHumTripTarget";
@@ -44,10 +43,20 @@ final class CharacterArts {
                 &&data.getLong(TRIP_UNTIL)>npc.level().getGameTime();
     }
 
+    static boolean hasIncomingProjectile(HumNpc npc, double radius) {
+        var level=(ServerLevel)npc.level();
+        return !level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(radius),
+                p->!p.onGround()&&p.getOwner()!=npc&&(p.getOwner()==null||!npc.ally(p.getOwner()))
+                        &&p.getDeltaMovement().lengthSqr()>.02).isEmpty();
+    }
+
     static boolean allows(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 aim) {
         var level=(ServerLevel)npc.level();
         boolean open=target!=null&&npc.validTarget(target)&&npc.hasLineOfSight(target);
         return switch(skill.id()){
+            case "bat_home_run_deflect" -> (open&&npc.distanceTo(target)<=skill.range()) || hasIncomingProjectile(npc, 9.5);
+            case "iron_sand_whip_sweep" -> open&&npc.distanceTo(target)<=skill.range();
+            case "nana_wire_dome" -> open || hasIncomingProjectile(npc, 18.0);
             case "vector_airlift" -> npc.onGround()&&WorldEffects.inWorld(level,npc.blockPosition().above(3))
                     &&level.noCollision(npc,npc.getBoundingBox().expandTowards(0,1.65,0));
             case "vector_headwind","saint_intercept","aleister_spiritual_trip","aleister_spiritual_rapier" -> open;
@@ -103,10 +112,98 @@ final class CharacterArts {
         var level=(ServerLevel)npc.level();
         long now=level.getGameTime();
         int time=skill.duration();
-        Vec3 direction=at.subtract(origin).normalize();
+        Vec3 direction=at.subtract(origin).lengthSqr()<1e-5?Vec3.directionFromRotation(0,npc.castYaw()):at.subtract(origin).normalize();
         Vec3 side=direction.cross(new Vec3(0,1,0)).normalize();
+        if(side.lengthSqr()<1e-5)side=new Vec3(1,0,0);
         var data=npc.getPersistentData();
+        float scaledPower=RosterBalance.skillPower(npc,skill);
+
         switch(skill.id()){
+            case "bat_home_run_deflect" -> {
+                // Saten's aluminum baseball bat 3D OBB home-run projectile deflection & rusher knockback
+                var batObb=ObbSweep.Box3D.frontArc(npc.position().add(0,0.95,0),npc.castYaw(),6.4,3.1,2.0);
+                int deflected=0;
+                for(var proj:ObbSweep.collect(level,Projectile.class,batObb,
+                        p->!p.onGround()&&p.getOwner()!=npc&&(p.getOwner()==null||!npc.ally(p.getOwner())))){
+                    Vec3 shooterPos=proj.getOwner() instanceof LivingEntity owner&&owner.isAlive()
+                            ?owner.getEyePosition():origin.add(direction.scale(18.0));
+                    Vec3 returnDir=shooterPos.subtract(proj.position()).normalize();
+                    if(returnDir.lengthSqr()<1e-4)returnDir=direction;
+                    double speed=Math.max(1.35,proj.getDeltaMovement().length()*1.65);
+                    proj.setOwner(npc);
+                    proj.setDeltaMovement(returnDir.scale(speed));
+                    proj.hasImpulse=true;
+                    cue(npc,skill,REFLECT,proj.position(),proj.position().add(returnDir.scale(5.0)),1.15f);
+                    deflected++;
+                }
+                int struck=0;
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,batObb,e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        CombatSkills.shove(foe,npc.position(),1.48);
+                        if(foe instanceof HumNpc otherNpc&&otherNpc.balanceStats().tier().rank<=2)otherNpc.interrupt();
+                        cue(npc,skill,IMPACT,foe.getBoundingBox().getCenter(),foe.getBoundingBox().getCenter(),1.05f);
+                        struck++;
+                    }
+                }
+                npc.parryUntil=now+14;
+                Vec3 arcEnd=origin.add(direction.scale(5.2));
+                cue(npc,skill,deflected>0?PARRY:BEAM,origin,arcEnd,1.25f);
+                return deflected>0||struck>0||target!=null;
+            }
+            case "iron_sand_whip_sweep" -> {
+                // Mikoto's 22m 130-degree magnetized iron-sand whip fan sweep (mid-close crowd & projectile control)
+                var whipObb=ObbSweep.Box3D.frontArc(npc.position().add(0,0.85,0),npc.castYaw(),
+                        Math.min(18.5,skill.range()),7.6,2.6);
+                for(var proj:ObbSweep.collect(level,Projectile.class,whipObb,
+                        p->!p.onGround()&&p.getOwner()!=npc&&(p.getOwner()==null||!npc.ally(p.getOwner())))){
+                    Vec3 pPos=proj.position();
+                    proj.discard();
+                    cue(npc,skill,PARRY,pPos,pPos,0.75f);
+                }
+                int hits=0;
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,whipObb,
+                        e->e!=npc&&npc.validTarget(e)&&npc.hasLineOfSight(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        CombatSkills.shove(foe,npc.position(),1.22);
+                        foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,45,1),npc);
+                        cue(npc,skill,IMPACT,foe.getBoundingBox().getCenter(),foe.getBoundingBox().getCenter(),1.05f);
+                        hits++;
+                    }
+                }
+                Vec3 sweepEnd=origin.add(direction.scale(Math.min(16.0,skill.range())));
+                cue(npc,skill,BEAM,origin,sweepEnd,(float)skill.radius());
+                return hits>0||target!=null;
+            }
+            case "nana_wire_dome" -> {
+                // Kanzaki's 18m 3D geodesic steel-wire anti-air & projectile interception dome
+                double r=Math.max(12.0,skill.radius());
+                Vec3 center=npc.position();
+                int intercepted=0;
+                for(var proj:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(r),
+                        p->!p.onGround()&&p.getOwner()!=npc&&(p.getOwner()==null||!npc.ally(p.getOwner())))){
+                    Vec3 pPos=proj.position();
+                    proj.discard();
+                    cue(npc,skill,PARRY,pPos,pPos,0.85f);
+                    intercepted++;
+                }
+                int pinned=0;
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),
+                        e->e!=npc&&npc.validTarget(e)&&e.distanceToSqr(npc)<=r*r&&npc.hasLineOfSight(e))){
+                    if(!foe.onGround()){
+                        Vec3 v=foe.getDeltaMovement();
+                        foe.setDeltaMovement(v.x*0.28,Math.min(v.y,-0.92),v.z*0.28);
+                        foe.hurtMarked=true;
+                    }
+                    foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,time,2),npc);
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        cue(npc,skill,IMPACT,foe.getBoundingBox().getCenter(),foe.getBoundingBox().getCenter(),0.95f);
+                        pinned++;
+                    }
+                }
+                npc.parryUntil=now+24;
+                field(npc,skill,center,(float)r);
+                return intercepted>0||pinned>0||target!=null;
+            }
             case "vector_airlift" -> {
                 npc.setDeltaMovement(npc.getLookAngle().multiply(.46,0,.46).add(0,1.27,0));
                 npc.hasImpulse=true;
@@ -146,7 +243,7 @@ final class CharacterArts {
                 for(int i=-1;i<=1;i++){
                     var sweep=origin.add(side.scale(i*.28)).add(0,i*.12,0);
                     SkillTrajectory.directed(npc,skill,sweep,at.add(side.scale(i*1.08)),skill.range(),
-                            skill.power(),issuer,false,WorldEffects.Change.BREAK,true);
+                            scaledPower,issuer,false,WorldEffects.Change.BREAK,true);
                 }
                 return true;
             }
@@ -154,13 +251,13 @@ final class CharacterArts {
                 Vec3 lens=origin.add(direction.scale(5.2));
                 if(SkillTrajectory.surface(level,origin,lens).block()!=null
                         ||SkillTrajectory.loadedEnd(level,origin,lens).distanceToSqr(lens)>.003)return false;
-                var feed=SkillTrajectory.directed(npc,skill,origin,lens,5.2,skill.power(),issuer,false,null,true);
+                var feed=SkillTrajectory.directed(npc,skill,origin,lens,5.2,scaledPower,issuer,false,null,true);
                 if(feed.end().distanceToSqr(lens)>.04)return false;
                 npc.getOffhandItem().shrink(1);
                 cue(npc,skill,IMPACT,lens,lens,1.46f);
                 for(int i=-3;i<=3;i++){
                     Vec3 ray=direction.yRot(i*.082f).add(0,i==0?0:Math.sin(i*2.05)*.034,0);
-                    SkillTrajectory.directed(npc,skill,lens,lens.add(ray),skill.range()-5,skill.power(),
+                    SkillTrajectory.directed(npc,skill,lens,lens.add(ray),skill.range()-5,scaledPower,
                             issuer,true,WorldEffects.Change.SCORCH,true);
                 }
                 return true;
@@ -170,7 +267,7 @@ final class CharacterArts {
                     Vec3 start=origin.add(side.scale(wing*(.58+i*.26))).add(0,.22+i*.19,0);
                     if(SkillTrajectory.surface(level,npc.getEyePosition(),start).block()!=null)continue;
                     SkillTrajectory.directed(npc,skill,start,at.add(side.scale(wing*i*.72)).add(0,i*.14,0),
-                            skill.range(),skill.power(),issuer,false,null,true);
+                            skill.range(),scaledPower,issuer,false,null,true);
                 }
                 return true;
             }
@@ -204,7 +301,7 @@ final class CharacterArts {
             case "fire_sever" -> {
                 for(int i=-1;i<=1;i++){
                     var ray=SkillTrajectory.directed(npc,skill,origin,at.add(side.scale(i*.8)),skill.range(),
-                            skill.power(),issuer,false,null,true);
+                            scaledPower,issuer,false,null,true);
                     if(i==0&&ray.hits()>0&&target.getBoundingBox().inflate(.18).contains(ray.end()))
                         target.igniteForSeconds(3);
                 }
@@ -213,19 +310,19 @@ final class CharacterArts {
             case "saint_intercept" -> {
                 Vec3 start=npc.position();
                 Vec3 toward=at.subtract(start).multiply(1,0,1).normalize();
-                double length=Math.min(8,npc.distanceTo(target)-1.5);
+                double length=Math.min(22.0,npc.distanceTo(target)-1.4);
                 Vec3 landing=null;
-                for(double step=.35;step<=length;step+=.35){
+                for(double step=.5;step<=length;step+=.5){
                     Vec3 p=start.add(toward.scale(step));
                     if(!WorldEffects.inWorld(level,BlockPos.containing(p))||
                             !level.noCollision(npc,npc.getBoundingBox().move(p.subtract(start))))break;
                     if(Abilities.safeDestination(npc,p))landing=p;
                 }
                 if(landing==null||!Abilities.teleport(npc,landing,false))return false;
-                cue(npc,skill,MOVE,start.add(0,.24,0),landing.add(0,.24,0),1.1f);
-                if(npc.distanceTo(target)<2.5&&npc.hasLineOfSight(target)
-                        &&target.hurt(npc.damageSources().mobAttack(npc),(float)skill.power())){
-                    cue(npc,skill,IMPACT,at,at,1);
+                cue(npc,skill,MOVE,start.add(0,.24,0),landing.add(0,.24,0),1.35f);
+                if(npc.distanceTo(target)<3.2&&npc.hasLineOfSight(target)
+                        &&target.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                    cue(npc,skill,IMPACT,at,at,1.15f);
                 }
                 return true;
             }
@@ -239,7 +336,7 @@ final class CharacterArts {
                 return true;
             }
             case "holy_right_intercept" -> {
-                double power=skill.power()+Math.max(0,1-npc.getHealth()/npc.getMaxHealth())*9;
+                double power=scaledPower+Math.max(0,1-npc.getHealth()/npc.getMaxHealth())*scaledPower*.75;
                 var strike=SkillTrajectory.directed(npc,skill,origin,at,skill.range(),power,issuer,false,null,true);
                 if(strike.hits()==0)return false;
                 if(target.getBoundingBox().inflate(.18).contains(strike.end())){
@@ -280,7 +377,7 @@ final class CharacterArts {
                 if(target instanceof net.minecraft.server.level.ServerPlayer viewer)
                     Payloads.privateCue(npc,viewer,skill.id(),ILLUSION,target.getEyePosition());
                 var point=target.getBoundingBox().getCenter();
-                if(target.hurt(npc.damageSources().indirectMagic(npc,npc),(float)skill.power()))
+                if(target.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower))
                     cue(npc,skill,IMPACT,point,point,.68f);
                 return true;
             }
@@ -290,7 +387,7 @@ final class CharacterArts {
                 if(amplification){
                     data.remove(TRIP_TARGET);data.remove(TRIP_UNTIL);
                 }
-                boolean hurt=target.hurt(npc.damageSources().indirectMagic(npc,npc),(float)(skill.power()*(amplification?2.7:1)));
+                boolean hurt=target.hurt(npc.damageSources().indirectMagic(npc,npc),(float)(scaledPower*(amplification?2.7:1)));
                 if(hurt){
                     cue(npc,skill,IMPACT,at,at,amplification?1.42f:.78f);
                     if(amplification)field(npc,skill,target.position(),1.2f);
@@ -327,7 +424,7 @@ final class CharacterArts {
                 if(source==null||SkillTrajectory.surface(level,source.getEyePosition(),at).block()!=null)return false;
                 double before=target.getHealth();
                 var hit=SkillTrajectory.directed(npc,skill,source.getEyePosition(),at,skill.range(),
-                        skill.power(),issuer,false,null,true);
+                        scaledPower,issuer,false,null,true);
                 if(hit.hits()==0)return false;
                 if(target.getHealth()<before&&target.getHealth()<=0)npc.spawnAtLocation(new ItemStack(Items.IRON_NUGGET,3));
                 return true;
@@ -346,7 +443,7 @@ final class CharacterArts {
                 return SkillTrajectory.beam(npc,skill,origin,at,issuer,false,WorldEffects.Change.SCORCH,true).hits()>0;
             }
             case "material_counterform" -> {
-                npc.heal((float)skill.power());
+                npc.heal(scaledPower);
                 data.putLong("BioHumMaterialShell",now+time);
                 var attacker=npc.getLastHurtByMob();
                 if(attacker!=null&&npc.validTarget(attacker)&&npc.distanceTo(attacker)<skill.radius()
@@ -367,7 +464,7 @@ final class CharacterArts {
                     cue(npc,skill,PARRY,p,p,.7f);
                     stopped++;
                 }
-                boolean hurt=target.hurt(npc.damageSources().indirectMagic(npc,npc),(float)skill.power());
+                boolean hurt=target.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower);
                 if(hurt){
                     cue(npc,skill,IMPACT,at,at,.86f);
                     if(skill.id().equals("holy_right_close"))CombatSkills.shove(target,npc.position(),.91);
@@ -444,7 +541,7 @@ final class CharacterArts {
             return;
         }
         living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,23,0),npc);
-        if(living.hurt(npc.damageSources().indirectMagic(npc,npc),3)){
+        if(living.hurt(npc.damageSources().indirectMagic(npc,npc),RosterBalance.skillPower(npc,3))){
             Vec3 at=living.getBoundingBox().getCenter();
             Payloads.cue(npc,"aleister_karma",IMPACT,at,at,.7f);
         }

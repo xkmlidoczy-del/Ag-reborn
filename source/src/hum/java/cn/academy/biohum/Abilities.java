@@ -57,22 +57,37 @@ public final class Abilities {
   switch(id){
    case "analysis" -> {if(target(a,t,24)){var p=a.audience();if(p!=null)a.tell(p,t.getName().getString()+"："+(t instanceof HumNpc n?(n.profile().esper()?"AIM能力者":"魔术或普通行动；需结合发动条件判断"):(t instanceof FlameFamiliar?"符文维持型术式":"暂时无法确定术式结构")));particles(s,t.getEyePosition(),ParticleTypes.ENCHANT,8);ok=true;}cooldown=40;}
    case "spell_intercept" -> {if(target(a,t,skill.range())&&t instanceof HumNpc n){var pending=Skills.get(n.casting());if(pending!=null&&pending.prop().startsWith("rite")){ok=n.interrupt();particles(s,n.getEyePosition(),ParticleTypes.ENCHANT,12);}}cooldown=80;}
-   case "electric_shock" -> {if(target(a,t,skill.range())&&a.validTarget(t)){bolt(a,t,"electric",5,1.2,skill);ok=true;}cooldown=45;}
+   case "electric_shock" -> {
+    if(target(a,t,skill.range())&&a.validTarget(t)){
+     float pwr=RosterBalance.skillPower(a,skill);
+     Vec3 origin=CastMotion.release(a,skill,CastMotion.yaw(a.position(),t.getBoundingBox().getCenter(),a.yBodyRot));
+     SkillTrajectory.directed(a,skill,origin,t.getBoundingBox().getCenter(),skill.range(),pwr,
+             issuer==null?null:issuer.getUUID(),false,null,true);
+     for(var extra:s.getEntitiesOfClass(LivingEntity.class,t.getBoundingBox().inflate(skill.radius()),
+             e->e!=t&&a.validTarget(e)&&t.hasLineOfSight(e))){
+      if(extra.hurt(a.damageSources().indirectMagic(a,a),pwr*0.55f)){
+       Payloads.cue(a,"electric_shock",Payloads.Cue.BEAM,t.getBoundingBox().getCenter(),extra.getBoundingBox().getCenter(),0.36f);
+      }
+     }
+     ok=true;
+    }
+    cooldown=skill.cooldown();
+   }
    case "magnetism" -> {for(var item:s.getEntitiesOfClass(ItemEntity.class,a.getBoundingBox().inflate(skill.range()),e->e.getItem().is(net.minecraft.world.item.Items.IRON_INGOT)||e.getItem().is(net.minecraft.world.item.Items.IRON_NUGGET)||e.getItem().is(net.minecraft.world.item.Items.IRON_SWORD)||e.getItem().is(net.minecraft.world.item.Items.GOLD_INGOT))){item.setDeltaMovement(a.position().add(0,.8,0).subtract(item.position()).normalize().scale(.55));ok=true;}cooldown=50;}
-   case "vector_impact" -> {if(target(a,t,3)&&a.validTarget(t)){t.hurt(a.damageSources().mobAttack(a),7);var v=t.position().subtract(a.position()).normalize().scale(1.2);t.push(v.x,.3,v.z);particles(s,t.position().add(0,1,0),ParticleTypes.CRIT,15);ok=true;}cooldown=45;}
+   case "vector_impact" -> {if(target(a,t,4)&&a.validTarget(t)){t.hurt(a.damageSources().mobAttack(a),RosterBalance.skillPower(a,7));var v=t.position().subtract(a.position()).normalize().scale(1.35);t.push(v.x,.35,v.z);particles(s,t.position().add(0,1,0),ParticleTypes.CRIT,15);ok=true;}cooldown=45;}
    case "vector_guard","choker_calculate" -> {a.guardUntil=now+(id.equals("choker_calculate")?skill.duration():80);particles(s,a.getEyePosition(),ParticleTypes.CRIT,8);ok=true;cooldown=skill.cooldown();}
-   case "mental_stop","mental_retreat","mental_assist" -> {if(target(a,t,16)&&t instanceof HumNpc n&&n!=a&&!Set.of("mikoto","accelerator","touma","anna","othinus").contains(n.characterId)&&!n.controlled()){n.control(a,100,id.equals("mental_retreat")?1:id.equals("mental_assist")?2:0);particles(s,n.getEyePosition(),ParticleTypes.ENCHANT,12);ok=true;}cooldown=120;}
-   case "teleport_self" -> {Vec3 dest=target(a,t,20)?t.position().add(Vec3.directionFromRotation(0,t.getYRot()).scale(-3)):a.position().add(Vec3.directionFromRotation(0,a.getYRot()).scale(8));ok=teleport(a,dest);cooldown=60;}
+   case "mental_stop","mental_retreat","mental_assist" -> {if(target(a,t,skill.range())&&t instanceof HumNpc n&&n!=a&&!Set.of("mikoto","accelerator","touma","anna","othinus").contains(n.characterId)&&!n.controlled()){n.control(a,100,id.equals("mental_retreat")?1:id.equals("mental_assist")?2:0);particles(s,n.getEyePosition(),ParticleTypes.ENCHANT,12);ok=true;}cooldown=120;}
+   case "teleport_self" -> {Vec3 dest=target(a,t,skill.range())?t.position().add(Vec3.directionFromRotation(0,t.getYRot()).scale(-3)):a.position().add(Vec3.directionFromRotation(0,a.getYRot()).scale(8));ok=teleport(a,dest);cooldown=60;}
    case "teleport_carry" -> {Vec3 destination=a.position().add(Vec3.directionFromRotation(0,a.getYRot()).scale(4));if(target(a,t,4)&&t!=a&&!(t instanceof Player)&&!(t instanceof FlameFamiliar)&&t.getBbHeight()<=2.1&&t.getBbWidth()<=.8&&!t.isPassenger()&&!t.isVehicle()){ok=teleport(t,destination);}else if(t==null){var item=s.getEntitiesOfClass(ItemEntity.class,a.getBoundingBox().inflate(4),e->e.isAlive()&&a.distanceToSqr(e)<=16).stream().min(Comparator.comparingDouble(a::distanceToSqr)).orElse(null);if(item!=null)ok=teleport(item,destination);}cooldown=90;}
    case "cover" -> {if(target(a,t,24)){ok=cover(a,t);if(ok)a.coverUntil=now+60;}cooldown=50;}
    case "protect_takitsubo" -> {var weak=s.getEntitiesOfClass(HumNpc.class,a.getBoundingBox().inflate(16),n->n.characterId.equals("takitsubo")&&n.isAlive());if(!weak.isEmpty()){var n=weak.getFirst();a.getNavigation().moveTo(n,1.2);if(a.validTarget(n.getLastHurtByMob()))a.setTarget(n.getLastHurtByMob());ok=true;}cooldown=50;}
-   case "aim_track" -> {HumNpc n=t instanceof HumNpc nn&&nn.profile().esper()?nn:s.getEntitiesOfClass(HumNpc.class,a.getBoundingBox().inflate(48),nn->nn!=a&&nn.profile().esper()&&nn.isAlive()).stream().min(Comparator.comparingDouble(a::distanceToSqr)).orElse(null);if(n!=null&&a.crystals>0&&a.getHealth()>4){a.crystals--;a.hurt(a.damageSources().generic(),1);n.addEffect(new MobEffectInstance(MobEffects.GLOWING,100));var p=a.audience();if(p!=null)a.tell(p,"AIM目标："+n.profile().name()+"，距离 "+Math.round(a.distanceTo(n))+" 格。体晶剩余 "+a.crystals);ok=true;}cooldown=120;}
-   case "seven_flash" -> {if(target(a,t,12)&&a.validTarget(t)){a.sevenFlashes(t);ok=true;}cooldown=100;}
-   case "yuisen" -> {if(target(a,t,6)&&a.validTarget(t))ok=a.windup(id,t,12);cooldown=160;}
+   case "aim_track" -> {HumNpc n=t instanceof HumNpc nn&&nn.profile().esper()?nn:s.getEntitiesOfClass(HumNpc.class,a.getBoundingBox().inflate(skill.range()),nn->nn!=a&&nn.profile().esper()&&nn.isAlive()).stream().min(Comparator.comparingDouble(a::distanceToSqr)).orElse(null);if(n!=null&&a.crystals>0&&a.getHealth()>4){a.crystals--;a.hurt(a.damageSources().generic(),1);n.addEffect(new MobEffectInstance(MobEffects.GLOWING,100));var p=a.audience();if(p!=null)a.tell(p,"AIM目标："+n.profile().name()+"，距离 "+Math.round(a.distanceTo(n))+" 格。体晶剩余 "+a.crystals);ok=true;}cooldown=120;}
+   case "seven_flash" -> {if(target(a,t,skill.range())&&a.validTarget(t)){a.sevenFlashes(t);ok=true;}cooldown=skill.cooldown();}
+   case "yuisen" -> {if(target(a,t,skill.range())&&a.validTarget(t))ok=a.windup(id,t,12);cooldown=skill.cooldown();}
    case "flame_sword" -> {a.flameUntil=now+160;a.setItemSlot(EquipmentSlot.MAINHAND,new net.minecraft.world.item.ItemStack(BioHum.FLAME_SWORD.get()));particles(s,a.rightHand(),ParticleTypes.FLAME,20);ok=true;cooldown=180;}
    case "rune_summon" -> {if(!a.getOffhandItem().is(BioHum.RUNE_CARD.get())||a.getOffhandItem().getCount()<3||a.runes.stream().anyMatch(u->s.getEntity(u) instanceof RuneAnchor r&&r.isAlive()))return false;ok=a.windup(id,t,30);cooldown=400;}
    case "tactics" -> {var p=issuer==null?a.audience():issuer;if(p!=null){a.tell(p,t==null?"先确认对方的发动条件，留出撤退路线。":t.getName().getString()+"："+(t instanceof HumNpc n&&n.characterId.equals("accelerator")?"避免直接施加他能够判断的矢量攻击。":t instanceof FlameFamiliar?"维持它的符文仍在；先找到符文。":"观察施放间隙，并利用掩体靠近。"));ok=true;}cooldown=40;}
-   case "rose_spell" -> {if(target(a,t,28)&&a.validTarget(t))ok=a.windup(id,t,20);cooldown=100;}
+   case "rose_spell" -> {if(target(a,t,skill.range())&&a.validTarget(t))ok=a.windup(id,t,20);cooldown=100;}
    case "leyline_trap" -> {Vec3 p=t!=null&&target(a,t,20)?t.position().add(0,.05,0):a.position().add(a.getLookAngle().multiply(1,0,1).normalize().scale(5));BlockPos ground=BlockPos.containing(p).below();if(s.getBlockState(ground).isSolid()&&s.getBlockState(ground.above()).isAir()){var trap=BioHum.TRAP.get().create(s);trap.creator=a.getUUID();trap.setPos(p);s.addFreshEntity(trap);ok=true;}cooldown=140;}
   }
   if(ok){
@@ -99,8 +114,8 @@ public final class Abilities {
    return;
   }
   switch(id){
-   case "rose_spell" -> {if(target(a,t,28)&&a.validTarget(t))bolt(a,t,"magic",8,1);}
-   case "yuisen" -> {if(target(a,t,6)&&a.validTarget(t)){a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);flash(a,t,12);}}
+   case "rose_spell" -> {if(target(a,t,36)&&a.validTarget(t))bolt(a,t,"magic",8,1);}
+   case "yuisen" -> {if(target(a,t,36)&&a.validTarget(t)){a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);flash(a,t,RosterBalance.skillPower(a,27));}}
    case "rune_summon" -> {if(!summon(a,t)){a.clearSignature();return;}}
   }
   if(skill!=null){a.resolved(id);cue(a,skill,t);}
@@ -117,7 +132,7 @@ public final class Abilities {
   var bolt=BioHum.BOLT.get().create(npc.level());
   bolt.setOwner(npc);
   bolt.kind=kind;
-  bolt.power=power;
+  bolt.power=RosterBalance.skillPower(npc,power);
   Vec3 hit=target.getBoundingBox().getCenter();
   Vec3 from=npc.position().add(0,npc.getBbHeight()*.65,0);
   if(skill!=null){
@@ -131,7 +146,7 @@ public final class Abilities {
   npc.level().addFreshEntity(bolt);
   return bolt;
  }
- public static void flash(HumNpc a,LivingEntity t,float power){if(!target(a,t,12)||!a.validTarget(t))return;Vec3 from=a.getEyePosition(),to=t.getBoundingBox().getCenter();for(int i=0;i<12;i++)particles((ServerLevel)a.level(),from.lerp(to,i/12.0),ParticleTypes.CRIT,1);t.invulnerableTime=0;t.hurt(a.damageSources().mobAttack(a),power);}
+ public static void flash(HumNpc a,LivingEntity t,float power){if(!target(a,t,36)||!a.validTarget(t))return;Vec3 from=a.getEyePosition(),to=t.getBoundingBox().getCenter();for(int i=0;i<12;i++)particles((ServerLevel)a.level(),from.lerp(to,i/12.0),ParticleTypes.CRIT,1);t.invulnerableTime=0;t.hurt(a.damageSources().mobAttack(a),power);}
  static boolean safeDestination(Entity e,Vec3 dest){
   if(!(e.level() instanceof ServerLevel s)||!Double.isFinite(dest.x)||!Double.isFinite(dest.y)||!Double.isFinite(dest.z))return false;
   BlockPos p=BlockPos.containing(dest);if(!s.getWorldBorder().isWithinBounds(p)||!s.hasChunkAt(p)||dest.y<s.getMinBuildHeight()+1||dest.y>s.getMaxBuildHeight()-3)return false;
@@ -190,12 +205,26 @@ public final class Abilities {
   if(OthinusRewrite.protect(e))return;
   if(CharacterArts.screenDamage(e))return;
   if(CombatSkills.protect(e))return;
-  if(e.getEntity() instanceof HumNpc defender && defender.characterId.equals("kinuhata")
-    && !defender.level().isClientSide && defender.guardUntil>defender.level().getGameTime()
-    && e.getSource().getEntity()!=null
-    && defender.getLookAngle().dot(e.getSource().getEntity().position().subtract(defender.position()).normalize())>-.15){
-   e.setAmount(e.getAmount()*.40f);
-   return;
+  if(e.getEntity() instanceof HumNpc defender && !defender.level().isClientSide){
+   defender.lastHurtGameTime=defender.level().getGameTime();
+   if(defender.characterId.equals("kinuhata") && defender.guardUntil>defender.level().getGameTime()
+     && e.getSource().getEntity()!=null
+     && defender.getLookAngle().dot(e.getSource().getEntity().position().subtract(defender.position()).normalize())>-.15){
+    e.setAmount(e.getAmount()*.40f);
+   }
+   HumNpc breaker=e.getSource().getDirectEntity() instanceof HumNpc atk
+           &&(atk.characterId.equals("touma")||atk.characterId.equals("aiwass"))?atk:null;
+   if(breaker!=null&&defender.shield()>0f&&(defender.profile().esper()||defender.balanceStats().tier()!=RosterBalance.Tier.T0)){
+    defender.setShield(0f);
+    Payloads.cue(breaker,"imagine_breaker",Payloads.Cue.CANCEL,defender.getBoundingBox().getCenter(),defender.getBoundingBox().getCenter(),1.1f);
+   }else if(breaker==null&&defender.shield()>0f&&e.getAmount()>0f
+           &&!e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)){
+    float ratio=RosterBalance.shieldAbsorptionRatio(defender.balanceStats().tier());
+    float wantAbsorb=e.getAmount()*ratio;
+    float absorbed=Math.min(defender.shield(),wantAbsorb);
+    defender.setShield(defender.shield()-absorbed);
+    e.setAmount(Math.max(0f,e.getAmount()-absorbed));
+   }
   }
   if(REFLECTING.get()||!(e.getEntity() instanceof HumNpc a)||a.level().isClientSide||!CombatSkills.reflects(a))return;
   var src=e.getSource();var direct=src.getDirectEntity();
@@ -207,8 +236,17 @@ public final class Abilities {
   }
  }
  public static void damaged(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event){
-  if(!(event.getEntity() instanceof HumNpc npc)||!(npc.level() instanceof ServerLevel)
-          ||event.getNewDamage()<=0||npc.suspended()||!npc.isAlive()||!npc.technique().isEmpty())return;
+  if(!(event.getEntity() instanceof HumNpc npc)||!(npc.level() instanceof ServerLevel level)
+          ||event.getNewDamage()<=0||npc.suspended()||!npc.isAlive())return;
+  npc.lastHurtGameTime=level.getGameTime();
+  if(npc.balanceStats().tier()==RosterBalance.Tier.T0&&event.getSource().getEntity() instanceof LivingEntity aggressor){
+   for(var guardian:level.getEntitiesOfClass(HumNpc.class,npc.getBoundingBox().inflate(28.0),
+           g->g!=npc&&g.isAlive()&&g.ally(npc)&&g.balanceStats().tier().rank>=2&&g.validTarget(aggressor))){
+    if(guardian.getTarget()==null)guardian.setTarget(aggressor);
+   }
+  }
+  if(npc.shield()>0f&&npc.balanceStats().shieldSuperArmor())return;
+  if(!npc.technique().isEmpty())return;
   if(CloseCombat.begin(npc,Skills.get("close_"+npc.characterId+"_flinch"),null)){
    var at=npc.getBoundingBox().getCenter();
    Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,at,at,.45f);

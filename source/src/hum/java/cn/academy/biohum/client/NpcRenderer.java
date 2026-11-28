@@ -104,7 +104,7 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
 
   private final List<Piece> pieces = new ArrayList<>();
   private final RenderType renderType;
-  private final AccessoryMesh scabbard, drawnBlade, drawnHilt, sheathedHilt, ascalon, spearPoint;
+  private final AccessoryMesh scabbard, drawnBlade, drawnHilt, sheathedHilt, ascalon, spearPoint, satenBat;
   private final java.util.Map<Integer,AccessoryMesh> flightWings;
   private final net.minecraft.client.renderer.ItemInHandRenderer heldItems;
 
@@ -148,6 +148,8 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
        new float[]{0,9.4f,-.35f},new float[]{1.396f,0,0},87,6,27,new float[]{1,1,1,1}):null;
    spearPoint=profile.id().equals("itsuwa")?stripProp("spear_tip",new float[]{-.56f,9.1f,-15.65f,1.12f,.45f,3.1f},
        new float[]{0,9.4f,-.35f},new float[]{1.396f,0,0},102,4,8,new float[]{.66f,1,1,1}):null;
+   satenBat=profile.id().equals("saten")?stripProp("baseball_bat",new float[]{-.62f,9.1f,-17.8f,1.24f,1.24f,18.2f},
+       new float[]{0,9.4f,-.35f},new float[]{1.396f,0,0},16,6,20,new float[]{.52f,.52f,1.15f,1.15f}):null;
    flightWings=profile.id().equals("floris")?java.util.Map.of(-1,flightWing(-1),1,flightWing(1)):java.util.Map.of();
   }
 
@@ -197,14 +199,19 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
    }
    if(swordHeld){
     var skill=Skills.get(npc.technique());
-    boolean drawn=skill!=null&&(skill.id().equals("saint_intercept")||skill.id().equals("yuisen")||skill.id().startsWith("close_kanzaki"))
+    boolean drawn=skill!=null&&(skill.id().equals("saint_intercept")||skill.id().equals("yuisen")
+            ||skill.id().equals("nana_wire_dome")||skill.id().startsWith("close_kanzaki"))
          &&!skill.id().endsWith("_flinch")&&npc.signatureAge()+partial>=Math.max(2,skill.windup()-3)
-         &&npc.signatureAge()+partial<skill.length()-4;
+         &&npc.signatureAge()+partial<skill.length()-3;
     drawSheathed(scabbard,model,pose,vertices,light,overlay);
     if(drawn){
      drawHeld(drawnBlade,model,pose,vertices,light,overlay);
      drawHeld(drawnHilt,model,pose,vertices,light,overlay);
     }else drawSheathed(sheathedHilt,model,pose,vertices,light,overlay);
+   }
+   if(satenBat!=null&&(npc.technique().equals("bat_home_run_deflect")||npc.getTarget()!=null)){
+    var batBuf=buffers.getBuffer(RenderType.entitySolid(ResourceLocation.fromNamespaceAndPath("minecraft","textures/block/iron_block.png")));
+    drawHeld(satenBat,model,pose,batBuf,light,overlay);
    }
    if(ascalonPhase)drawHeld(ascalon,model,pose,vertices,light,overlay);
    if(spearPoint!=null)drawHeld(spearPoint,model,pose,vertices,light,overlay);

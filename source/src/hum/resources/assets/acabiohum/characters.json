@@ -5,8 +5,8 @@
     "phase": "ot03",
     "slim": false,
     "scale": 1,
-    "health": 24,
-    "attack": 4,
+    "health": 90.0,
+    "attack": 3.4,
     "esper": false,
     "abilities": [
       "imagine_breaker",
@@ -260,8 +260,8 @@
     "phase": "ot07",
     "slim": true,
     "scale": 0.88,
-    "health": 20,
-    "attack": 1,
+    "health": 75.0,
+    "attack": 3.8,
     "esper": false,
     "abilities": [
       "analysis",
@@ -614,8 +614,8 @@
     "phase": "ot03",
     "slim": true,
     "scale": 0.92,
-    "health": 24,
-    "attack": 3,
+    "health": 2000.0,
+    "attack": 26.4,
     "esper": true,
     "abilities": [
       "electric_shock",
@@ -903,8 +903,8 @@
     "phase": "ot03_preinjury",
     "slim": false,
     "scale": 0.99,
-    "health": 26,
-    "attack": 4,
+    "health": 2200.0,
+    "attack": 34.8,
     "esper": true,
     "abilities": [
       "vector_impact",
@@ -1191,8 +1191,8 @@
     "phase": "nt11",
     "slim": true,
     "scale": 0.96,
-    "health": 20,
-    "attack": 1,
+    "health": 1500.0,
+    "attack": 21.1,
     "esper": true,
     "abilities": [
       "mental_stop",
@@ -1612,8 +1612,8 @@
     "phase": "ot08",
     "slim": true,
     "scale": 0.87,
-    "health": 20,
-    "attack": 3,
+    "health": 580.0,
+    "attack": 18.2,
     "esper": true,
     "abilities": [
       "teleport_self",
@@ -1999,8 +1999,8 @@
     "phase": "ot19",
     "slim": false,
     "scale": 1.02,
-    "health": 24,
-    "attack": 3,
+    "health": 160.0,
+    "attack": 6.7,
     "esper": false,
     "abilities": [
       "gunshot",
@@ -2288,8 +2288,8 @@
     "phase": "ot15",
     "slim": true,
     "scale": 0.92,
-    "health": 20,
-    "attack": 1,
+    "health": 320.0,
+    "attack": 11.5,
     "esper": true,
     "abilities": [
       "aim_track"
@@ -2542,8 +2542,8 @@
     "phase": "ot16",
     "slim": true,
     "scale": 1.03,
-    "health": 32,
-    "attack": 5,
+    "health": 3400.0,
+    "attack": 42.0,
     "esper": false,
     "abilities": [
       "seven_flash",
@@ -2929,8 +2929,8 @@
     "phase": "ot07",
     "slim": false,
     "scale": 1.12,
-    "health": 28,
-    "attack": 4,
+    "health": 1750.0,
+    "attack": 24.5,
     "esper": false,
     "abilities": [
       "flame_sword",
@@ -3316,8 +3316,8 @@
     "phase": "nt10_after",
     "slim": true,
     "scale": 0.08333333333333333,
-    "health": 12,
-    "attack": 0,
+    "health": 90.0,
+    "attack": 2.9,
     "esper": false,
     "abilities": [
       "tactics"
@@ -3768,8 +3768,8 @@
     "phase": "gt02",
     "slim": true,
     "scale": 0.78,
-    "health": 30,
-    "attack": 3,
+    "health": 5800.0,
+    "attack": 58.8,
     "esper": false,
     "abilities": [
       "rose_spell",
@@ -4320,8 +4320,8 @@
     "phase": "ot03_sisters",
     "slim": true,
     "scale": 0.92,
-    "health": 22,
-    "attack": 2,
+    "health": 420.0,
+    "attack": 12.5,
     "esper": true,
     "abilities": [
       "sisters_arc"
@@ -4706,8 +4706,8 @@
     "phase": "ot05_escape",
     "slim": true,
     "scale": 0.73,
-    "health": 18,
-    "attack": 0,
+    "health": 180.0,
+    "attack": 4.3,
     "esper": true,
     "abilities": [
       "network_alert"
@@ -5125,8 +5125,8 @@
     "phase": "ot21_third_season",
     "slim": true,
     "scale": 0.95,
-    "health": 28,
-    "attack": 3,
+    "health": 1450.0,
+    "attack": 22.1,
     "esper": true,
     "abilities": [
       "worst_discharge"
@@ -5346,8 +5346,8 @@
     "phase": "ot15_group",
     "slim": false,
     "scale": 1.02,
-    "health": 25,
-    "attack": 3,
+    "health": 680.0,
+    "attack": 16.3,
     "esper": true,
     "abilities": [
       "onmyo_seal"
@@ -5534,8 +5534,8 @@
     "phase": "ot08_escort",
     "slim": true,
     "scale": 0.91,
-    "health": 22,
-    "attack": 2,
+    "health": 1550.0,
+    "attack": 23.0,
     "esper": true,
     "abilities": [
       "coordinate_shift"
@@ -5920,8 +5920,8 @@
     "phase": "ot15_unabara",
     "slim": false,
     "scale": 0.99,
-    "health": 23,
-    "attack": 2,
+    "health": 620.0,
+    "attack": 17.3,
     "esper": false,
     "abilities": [
       "venus_reflection"
@@ -6108,8 +6108,8 @@
     "phase": "ot15_preinjury",
     "slim": true,
     "scale": 1.04,
-    "health": 28,
-    "attack": 3,
+    "health": 2000.0,
+    "attack": 39.6,
     "esper": true,
     "abilities": [
       "meltdowner"
@@ -6395,8 +6395,8 @@
     "phase": "ot15_item",
     "slim": true,
     "scale": 0.86,
-    "health": 25,
-    "attack": 3,
+    "health": 1900.0,
+    "attack": 22.6,
     "esper": true,
     "abilities": [
       "nitrogen_armor"
@@ -6682,8 +6682,8 @@
     "phase": "ot15_item",
     "slim": true,
     "scale": 0.89,
-    "health": 20,
-    "attack": 2,
+    "health": 540.0,
+    "attack": 17.8,
     "esper": false,
     "abilities": [
       "toy_charge"
@@ -6969,8 +6969,8 @@
     "phase": "ot15_human",
     "slim": false,
     "scale": 1.04,
-    "health": 32,
-    "attack": 4,
+    "health": 2400.0,
+    "attack": 33.1,
     "esper": true,
     "abilities": [
       "dark_matter_wings"
@@ -7289,8 +7289,8 @@
     "phase": "daihasei",
     "slim": false,
     "scale": 1.0,
-    "health": 30,
-    "attack": 4,
+    "health": 2800.0,
+    "attack": 34.1,
     "esper": true,
     "abilities": [
       "amazing_punch"
@@ -7510,8 +7510,8 @@
     "phase": "ot06_school",
     "slim": true,
     "scale": 0.94,
-    "health": 21,
-    "attack": 0,
+    "health": 650.0,
+    "attack": 13.9,
     "esper": false,
     "abilities": [
       "aim_shelter"
@@ -7830,8 +7830,8 @@
     "phase": "ot12_hound_dog",
     "slim": false,
     "scale": 1.08,
-    "health": 28,
-    "attack": 3,
+    "health": 720.0,
+    "attack": 19.7,
     "esper": false,
     "abilities": [
       "hound_feint"
@@ -8051,8 +8051,8 @@
     "phase": "nt04_baggage",
     "slim": true,
     "scale": 0.93,
-    "health": 25,
-    "attack": 3,
+    "health": 680.0,
+    "attack": 15.8,
     "esper": false,
     "abilities": [
       "byouri_reach"
@@ -8272,8 +8272,8 @@
     "phase": "nt04_baggage",
     "slim": true,
     "scale": 0.83,
-    "health": 17,
-    "attack": 0,
+    "health": 480.0,
+    "attack": 13.9,
     "esper": false,
     "abilities": [
       "enshuu_guidance"
@@ -8394,8 +8394,8 @@
     "phase": "nt04_baggage",
     "slim": false,
     "scale": 1.06,
-    "health": 27,
-    "attack": 3,
+    "health": 560.0,
+    "attack": 15.4,
     "esper": false,
     "abilities": [
       "ransuu_burst"
@@ -8648,8 +8648,8 @@
     "phase": "nt14_researcher",
     "slim": true,
     "scale": 0.99,
-    "health": 26,
-    "attack": 3,
+    "health": 2900.0,
+    "attack": 41.3,
     "esper": false,
     "abilities": [
       "yuiitsu_protocol"
@@ -8869,8 +8869,8 @@
     "phase": "nt04_bercy",
     "slim": false,
     "scale": 1.05,
-    "health": 27,
-    "attack": 3,
+    "health": 1350.0,
+    "attack": 23.0,
     "esper": false,
     "abilities": [
       "bercy_rune"
@@ -9024,8 +9024,8 @@
     "phase": "nt01_newcomers",
     "slim": true,
     "scale": 0.83,
-    "health": 23,
-    "attack": 3,
+    "health": 640.0,
+    "attack": 18.7,
     "esper": true,
     "abilities": [
       "nitrogen_lance"
@@ -9245,8 +9245,8 @@
     "phase": "nt07_unit029",
     "slim": true,
     "scale": 0.96,
-    "health": 25,
-    "attack": 3,
+    "health": 2500.0,
+    "attack": 35.0,
     "esper": true,
     "abilities": [
       "aim_copy_discharge"
@@ -9499,8 +9499,8 @@
     "phase": "ot15_school",
     "slim": true,
     "scale": 0.91,
-    "health": 24,
-    "attack": 3,
+    "health": 460.0,
+    "attack": 10.1,
     "esper": true,
     "abilities": [
       "heart_distance"
@@ -9786,8 +9786,8 @@
     "phase": "nt01_rescue",
     "slim": true,
     "scale": 0.68,
-    "health": 16,
-    "attack": 0,
+    "health": 90.0,
+    "attack": 2.0,
     "esper": false,
     "abilities": [
       "fremea_help"
@@ -10139,8 +10139,8 @@
     "phase": "ot08_judgment",
     "slim": true,
     "scale": 0.85,
-    "health": 17,
-    "attack": 0,
+    "health": 120.0,
+    "attack": 3.4,
     "esper": true,
     "abilities": [
       "judgment_report"
@@ -10525,8 +10525,8 @@
     "phase": "ot08_school",
     "slim": true,
     "scale": 0.91,
-    "health": 18,
-    "attack": 0,
+    "health": 135.0,
+    "attack": 4.3,
     "esper": false,
     "abilities": [
       "saten_route"
@@ -10845,8 +10845,8 @@
     "phase": "ot04_teacher",
     "slim": true,
     "scale": 0.69,
-    "health": 16,
-    "attack": 0,
+    "health": 110.0,
+    "attack": 2.4,
     "esper": false,
     "abilities": [
       "komoe_first_aid"
@@ -11033,8 +11033,8 @@
     "phase": "ot02_miko",
     "slim": true,
     "scale": 0.94,
-    "health": 19,
-    "attack": 0,
+    "health": 210.0,
+    "attack": 6.2,
     "esper": false,
     "abilities": [
       "deep_blood_seal"
@@ -11287,8 +11287,8 @@
     "phase": "ot09_daihasei",
     "slim": true,
     "scale": 0.96,
-    "health": 19,
-    "attack": 0,
+    "health": 145.0,
+    "attack": 3.8,
     "esper": false,
     "abilities": [
       "daihasei_organize"
@@ -11442,8 +11442,8 @@
     "phase": "ot09_school",
     "slim": false,
     "scale": 1.04,
-    "health": 21,
-    "attack": 0,
+    "health": 150.0,
+    "attack": 3.8,
     "esper": false,
     "abilities": [
       "aogami_tip"
@@ -11663,8 +11663,8 @@
     "phase": "ot05_dorm",
     "slim": true,
     "scale": 0.88,
-    "health": 18,
-    "attack": 0,
+    "health": 130.0,
+    "attack": 3.4,
     "esper": false,
     "abilities": [
       "dorm_care"
@@ -11917,8 +11917,8 @@
     "phase": "ot19_security",
     "slim": true,
     "scale": 1.02,
-    "health": 20,
-    "attack": 0,
+    "health": 420.0,
+    "attack": 10.6,
     "esper": false,
     "abilities": [
       "anti_skill_cover"
@@ -12138,8 +12138,8 @@
     "phase": "ot05_lab",
     "slim": true,
     "scale": 0.97,
-    "health": 19,
-    "attack": 0,
+    "health": 260.0,
+    "attack": 7.7,
     "esper": false,
     "abilities": [
       "network_triage"
@@ -12392,8 +12392,8 @@
     "phase": "ot03_hospital",
     "slim": false,
     "scale": 0.99,
-    "health": 20,
-    "attack": 0,
+    "health": 320.0,
+    "attack": 3.6,
     "esper": false,
     "abilities": [
       "frog_doctor_care"
@@ -12514,8 +12514,8 @@
     "phase": "ot_ss2_adviser",
     "slim": true,
     "scale": 1.02,
-    "health": 20,
-    "attack": 0,
+    "health": 280.0,
+    "attack": 6.7,
     "esper": false,
     "abilities": [
       "seria_briefing"
@@ -12834,8 +12834,8 @@
     "phase": "nt04_baggage",
     "slim": true,
     "scale": 0.88,
-    "health": 24,
-    "attack": 3,
+    "health": 620.0,
+    "attack": 17.8,
     "esper": false,
     "abilities": [
       "maria_counter"
@@ -13055,8 +13055,8 @@
     "phase": "ot04_family",
     "slim": false,
     "scale": 1.03,
-    "health": 21,
-    "attack": 0,
+    "health": 140.0,
+    "attack": 2.9,
     "esper": false,
     "abilities": [
       "souvenir_care"
@@ -13144,8 +13144,8 @@
     "phase": "ot04_family",
     "slim": true,
     "scale": 0.98,
-    "health": 20,
-    "attack": 0,
+    "health": 125.0,
+    "attack": 2.4,
     "esper": false,
     "abilities": [
       "shiina_reassure"
@@ -13398,8 +13398,8 @@
     "phase": "ot09_family",
     "slim": true,
     "scale": 1.01,
-    "health": 20,
-    "attack": 0,
+    "health": 135.0,
+    "attack": 3.4,
     "esper": false,
     "abilities": [
       "misuzu_encourage"
@@ -13553,8 +13553,8 @@
     "phase": "ot_ss2_investigator",
     "slim": false,
     "scale": 1.12,
-    "health": 22,
-    "attack": 0,
+    "health": 340.0,
+    "attack": 9.1,
     "esper": false,
     "abilities": [
       "tabigake_survey"
@@ -13642,8 +13642,8 @@
     "phase": "ot22_original_body",
     "slim": false,
     "scale": 1.02,
-    "health": 26,
-    "attack": 3,
+    "health": 3800.0,
+    "attack": 46.8,
     "esper": false,
     "abilities": [
       "blasting_rod"
@@ -13896,8 +13896,8 @@
     "phase": "ot19_manifestation",
     "slim": true,
     "scale": 1.02,
-    "health": 26,
-    "attack": 3,
+    "health": 7200.0,
+    "attack": 74.4,
     "esper": false,
     "abilities": [
       "aiwass_manifest"
@@ -14249,8 +14249,8 @@
     "phase": "ot17_archbishop",
     "slim": true,
     "scale": 1.01,
-    "health": 26,
-    "attack": 3,
+    "health": 1800.0,
+    "attack": 26.9,
     "esper": false,
     "abilities": [
       "archbishop_seal"
@@ -14470,8 +14470,8 @@
     "phase": "ot02_alchemist",
     "slim": false,
     "scale": 1.04,
-    "health": 27,
-    "attack": 3,
+    "health": 2600.0,
+    "attack": 39.6,
     "esper": false,
     "abilities": [
       "ars_magna"
@@ -14559,8 +14559,8 @@
     "phase": "ot06_intrusion",
     "slim": true,
     "scale": 0.98,
-    "health": 26,
-    "attack": 3,
+    "health": 780.0,
+    "attack": 20.2,
     "esper": false,
     "abilities": [
       "ellis_command"
@@ -14813,8 +14813,8 @@
     "phase": "ot09_courier",
     "slim": true,
     "scale": 1.04,
-    "health": 27,
-    "attack": 3,
+    "health": 1450.0,
+    "attack": 23.5,
     "esper": false,
     "abilities": [
       "shorthand_cast"
@@ -15067,8 +15067,8 @@
     "phase": "ot10_cross",
     "slim": true,
     "scale": 0.98,
-    "health": 20,
-    "attack": 0,
+    "health": 1200.0,
+    "attack": 20.6,
     "esper": false,
     "abilities": [
       "apostles_cross"
@@ -15288,8 +15288,8 @@
     "phase": "ot07_oratory",
     "slim": true,
     "scale": 0.98,
-    "health": 20,
-    "attack": 0,
+    "health": 280.0,
+    "attack": 5.3,
     "esper": false,
     "abilities": [
       "orsola_reading"
@@ -15476,8 +15476,8 @@
     "phase": "ot07_unit",
     "slim": true,
     "scale": 0.82,
-    "health": 22,
-    "attack": 3,
+    "health": 680.0,
+    "attack": 19.7,
     "esper": false,
     "abilities": [
       "lotus_wand"
@@ -15862,8 +15862,8 @@
     "phase": "ot07_unit",
     "slim": true,
     "scale": 0.94,
-    "health": 25,
-    "attack": 3,
+    "health": 740.0,
+    "attack": 20.6,
     "esper": false,
     "abilities": [
       "wheel_relay"
@@ -16116,8 +16116,8 @@
     "phase": "ot07_unit",
     "slim": true,
     "scale": 0.84,
-    "health": 23,
-    "attack": 3,
+    "health": 580.0,
+    "attack": 16.3,
     "esper": false,
     "abilities": [
       "coin_ladder"
@@ -16403,8 +16403,8 @@
     "phase": "ot20_russian_church",
     "slim": true,
     "scale": 0.86,
-    "health": 23,
-    "attack": 3,
+    "health": 760.0,
+    "attack": 18.7,
     "esper": false,
     "abilities": [
       "exorcism_tether"
@@ -16624,8 +16624,8 @@
     "phase": "ot20_russian_church",
     "slim": true,
     "scale": 1.0,
-    "health": 20,
-    "attack": 0,
+    "health": 1500.0,
+    "attack": 25.0,
     "esper": false,
     "abilities": [
       "russian_ward"
@@ -16812,8 +16812,8 @@
     "phase": "ot07_amakusa",
     "slim": false,
     "scale": 1.11,
-    "health": 28,
-    "attack": 3,
+    "health": 1650.0,
+    "attack": 25.2,
     "esper": false,
     "abilities": [
       "amakusa_guard"
@@ -17000,8 +17000,8 @@
     "phase": "ot16_guard",
     "slim": true,
     "scale": 0.93,
-    "health": 25,
-    "attack": 3,
+    "health": 1550.0,
+    "attack": 25.9,
     "esper": false,
     "abilities": [
       "amakusa_spear"
@@ -17188,8 +17188,8 @@
     "phase": "ot13_intrusion",
     "slim": true,
     "scale": 1.0,
-    "health": 26,
-    "attack": 3,
+    "health": 2900.0,
+    "attack": 38.9,
     "esper": false,
     "abilities": [
       "divine_punishment"
@@ -17442,8 +17442,8 @@
     "phase": "ot14_avignon",
     "slim": false,
     "scale": 1.0,
-    "health": 26,
-    "attack": 3,
+    "health": 2700.0,
+    "attack": 37.9,
     "esper": false,
     "abilities": [
       "precedence_cut"
@@ -17762,8 +17762,8 @@
     "phase": "ot16_saint",
     "slim": false,
     "scale": 1.13,
-    "health": 29,
-    "attack": 3,
+    "health": 4500.0,
+    "attack": 50.4,
     "esper": false,
     "abilities": [
       "ascalon_break"
@@ -17983,8 +17983,8 @@
     "phase": "ot22_holy_right",
     "slim": false,
     "scale": 1.02,
-    "health": 26,
-    "attack": 3,
+    "health": 6200.0,
+    "attack": 70.8,
     "esper": false,
     "abilities": [
       "holy_right"
@@ -18138,8 +18138,8 @@
     "phase": "ot14_pope",
     "slim": false,
     "scale": 1.03,
-    "health": 21,
-    "attack": 0,
+    "health": 1500.0,
+    "attack": 21.1,
     "esper": false,
     "abilities": [
       "papal_blessing"
@@ -18359,8 +18359,8 @@
     "phase": "ot19_dawn",
     "slim": true,
     "scale": 0.86,
-    "health": 23,
-    "attack": 3,
+    "health": 1850.0,
+    "attack": 30.7,
     "esper": false,
     "abilities": [
       "dawn_wand"
@@ -18679,8 +18679,8 @@
     "phase": "ot17_new_light",
     "slim": true,
     "scale": 0.86,
-    "health": 23,
-    "attack": 3,
+    "health": 680.0,
+    "attack": 18.2,
     "esper": false,
     "abilities": [
       "steel_glove"
@@ -19032,8 +19032,8 @@
     "phase": "ot17_new_light",
     "slim": true,
     "scale": 0.94,
-    "health": 19,
-    "attack": 0,
+    "health": 720.0,
+    "attack": 18.7,
     "esper": false,
     "abilities": [
       "new_light_screen"
@@ -19253,8 +19253,8 @@
     "phase": "ot17_new_light",
     "slim": true,
     "scale": 0.88,
-    "health": 18,
-    "attack": 0,
+    "health": 640.0,
+    "attack": 17.3,
     "esper": false,
     "abilities": [
       "flight_gear_step"
@@ -19474,8 +19474,8 @@
     "phase": "ot17_new_light",
     "slim": true,
     "scale": 0.94,
-    "health": 19,
-    "attack": 0,
+    "health": 660.0,
+    "attack": 17.8,
     "esper": false,
     "abilities": [
       "lancs_observe"
@@ -19563,8 +19563,8 @@
     "phase": "ot18_curtana",
     "slim": true,
     "scale": 1.02,
-    "health": 26,
-    "attack": 3,
+    "health": 4400.0,
+    "attack": 52.8,
     "esper": false,
     "abilities": [
       "curtana_slice"
@@ -19784,8 +19784,8 @@
     "phase": "ot18_palace",
     "slim": true,
     "scale": 1.0,
-    "health": 20,
-    "attack": 0,
+    "health": 520.0,
+    "attack": 13.0,
     "esper": false,
     "abilities": [
       "rimea_intelligence"
@@ -19906,8 +19906,8 @@
     "phase": "ot18_palace",
     "slim": true,
     "scale": 1.0,
-    "health": 20,
-    "attack": 0,
+    "health": 560.0,
+    "attack": 11.5,
     "esper": false,
     "abilities": [
       "royal_shelter"
@@ -20160,8 +20160,8 @@
     "phase": "ot18_curtana",
     "slim": true,
     "scale": 1.0,
-    "health": 20,
-    "attack": 0,
+    "health": 2100.0,
+    "attack": 31.7,
     "esper": false,
     "abilities": [
       "royal_standard"
@@ -20348,8 +20348,8 @@
     "phase": "ot18_duel",
     "slim": false,
     "scale": 1.09,
-    "health": 28,
-    "attack": 3,
+    "health": 3900.0,
+    "attack": 46.1,
     "esper": false,
     "abilities": [
       "hunting_sword"
@@ -20437,8 +20437,8 @@
     "phase": "ot_ss2_throne",
     "slim": false,
     "scale": 1.04,
-    "health": 27,
-    "attack": 3,
+    "health": 6400.0,
+    "attack": 68.4,
     "esper": false,
     "abilities": [
       "norse_throne"
@@ -20493,8 +20493,8 @@
     "phase": "nt10_maid",
     "slim": true,
     "scale": 1.07,
-    "health": 27,
-    "attack": 3,
+    "health": 3600.0,
+    "attack": 43.7,
     "esper": false,
     "abilities": [
       "maid_wire"
@@ -20648,8 +20648,8 @@
     "phase": "nt10_valkyrie",
     "slim": true,
     "scale": 1.08,
-    "health": 28,
-    "attack": 3,
+    "health": 3800.0,
+    "attack": 45.1,
     "esper": false,
     "abilities": [
       "valkyrie_rune"
@@ -21067,8 +21067,8 @@
     "phase": "nt05_thunder",
     "slim": false,
     "scale": 0.95,
-    "health": 25,
-    "attack": 3,
+    "health": 2100.0,
+    "attack": 32.6,
     "esper": false,
     "abilities": [
       "thunder_blade"
@@ -21222,8 +21222,8 @@
     "phase": "nt04_blacksmith",
     "slim": true,
     "scale": 0.88,
-    "health": 24,
-    "attack": 3,
+    "health": 1950.0,
+    "attack": 30.2,
     "esper": false,
     "abilities": [
       "dvergr_forge"
@@ -21344,8 +21344,8 @@
     "phase": "nt05_escape",
     "slim": true,
     "scale": 1.14,
-    "health": 23,
-    "attack": 0,
+    "health": 3200.0,
+    "attack": 16.3,
     "esper": false,
     "abilities": [
       "fraulein_endurance"
@@ -21565,8 +21565,8 @@
     "phase": "nt13_world_rejecter",
     "slim": false,
     "scale": 0.99,
-    "health": 26,
-    "attack": 3,
+    "health": 3200.0,
+    "attack": 63.6,
     "esper": false,
     "abilities": [
       "world_rejecter"
@@ -21621,8 +21621,8 @@
     "phase": "nt13_magic_god",
     "slim": false,
     "scale": 1.03,
-    "health": 27,
-    "attack": 3,
+    "health": 9200.0,
+    "attack": 86.4,
     "esper": false,
     "abilities": [
       "priest_earth_wave"
@@ -21875,8 +21875,8 @@
     "phase": "nt13_magic_god",
     "slim": true,
     "scale": 1.02,
-    "health": 20,
-    "attack": 0,
+    "health": 8600.0,
+    "attack": 75.6,
     "esper": false,
     "abilities": [
       "nephthys_tears"
@@ -22096,8 +22096,8 @@
     "phase": "nt13_magic_god",
     "slim": true,
     "scale": 0.88,
-    "health": 24,
-    "attack": 3,
+    "health": 8800.0,
+    "attack": 81.6,
     "esper": false,
     "abilities": [
       "immortal_talisman"
@@ -22383,8 +22383,8 @@
     "phase": "gt05_anotherbible",
     "slim": true,
     "scale": 0.76,
-    "health": 21,
-    "attack": 3,
+    "health": 8400.0,
+    "attack": 78.0,
     "esper": false,
     "abilities": [
       "wonderland_link"
@@ -22703,8 +22703,8 @@
     "phase": "gt08_reanimated",
     "slim": true,
     "scale": 0.92,
-    "health": 18,
-    "attack": 0,
+    "health": 7600.0,
+    "attack": 74.4,
     "esper": false,
     "abilities": [
       "elementary_unravel"
@@ -23023,8 +23023,8 @@
     "phase": "gt07_witch",
     "slim": true,
     "scale": 0.96,
-    "health": 25,
-    "attack": 3,
+    "health": 3900.0,
+    "attack": 51.6,
     "esper": false,
     "abilities": [
       "triple_loading"
@@ -23376,8 +23376,8 @@
     "phase": "gt06_shibuya",
     "slim": true,
     "scale": 1.0,
-    "health": 26,
-    "attack": 3,
+    "health": 3600.0,
+    "attack": 45.6,
     "esper": false,
     "abilities": [
       "cold_mistress"
@@ -23828,8 +23828,8 @@
     "phase": "gt06_alchemist",
     "slim": true,
     "scale": 1.0,
-    "health": 20,
-    "attack": 0,
+    "health": 3400.0,
+    "attack": 39.6,
     "esper": false,
     "abilities": [
       "alchemist_rescue"
@@ -24148,8 +24148,8 @@
     "phase": "gt07_steward",
     "slim": false,
     "scale": 1.07,
-    "health": 27,
-    "attack": 3,
+    "health": 3700.0,
+    "attack": 47.5,
     "esper": false,
     "abilities": [
       "steward_cane"
@@ -24369,8 +24369,8 @@
     "phase": "gt08_shadow",
     "slim": true,
     "scale": 0.91,
-    "health": 24,
-    "attack": 3,
+    "health": 3800.0,
+    "attack": 48.5,
     "esper": false,
     "abilities": [
       "shadow_intake"
@@ -24689,8 +24689,8 @@
     "phase": "gt09_rosenkreutz",
     "slim": false,
     "scale": 1.1,
-    "health": 28,
-    "attack": 3,
+    "health": 9000.0,
+    "attack": 88.8,
     "esper": false,
     "abilities": [
       "rose_cross_flash"
@@ -24943,8 +24943,8 @@
     "phase": "nt12_gentleman_host",
     "slim": false,
     "scale": 1.03,
-    "health": 27,
-    "attack": 3,
+    "health": 3100.0,
+    "attack": 42.7,
     "esper": false,
     "abilities": [
       "carbon_form"
@@ -25164,8 +25164,8 @@
     "phase": "nt11_memory",
     "slim": true,
     "scale": 0.82,
-    "health": 22,
-    "attack": 3,
+    "health": 520.0,
+    "attack": 15.8,
     "esper": true,
     "abilities": [
       "mental_stinger"

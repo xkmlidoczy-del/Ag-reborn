@@ -322,19 +322,22 @@ public final class SkillFx {
                 case "othinus_sky_crossbow" -> 87;
                 case "othinus_world_dark" -> 110;
                 case "wind_plasma","gungnir" -> 46;
-                default -> style.quiet()?12:26+style.trails();
+                case "komoe_first_aid","komoe_lesson","komoe_chalk_guard","nana_wire_dome" -> 48;
+                default -> style.quiet()?14:28+style.trails();
             };
             case BEAM,REFLECT -> switch(style.pattern()){
-                case "wire" -> 10;
+                case "wire" -> 16;
                 case "ballistic" -> 6;
-                case "rail" -> 13;
-                case "plasma" -> 21;
-                case "melt" -> 16;
+                case "rail" -> 22;
+                case "plasma" -> 24;
+                case "melt" -> 18;
                 case "dragon" -> 29;
-                case "sword" -> cue.skill().equals("curtana_slice")?29:12;
-                default -> 13;
+                case "sword" -> cue.skill().equals("curtana_slice")||cue.skill().equals("yuisen")?28:15;
+                default -> cue.skill().equals("iron_sand_whip_sweep")||cue.skill().equals("bat_home_run_deflect")?18:14;
             };
             case MOVE -> cue.skill().equals("othinus_black_moon")?35
+                    :cue.skill().equals("saten_route")?44
+                    :cue.skill().equals("saint_intercept")?18
                     :cue.skill().equals("gungnir")?13:cue.skill().equals("world_rejecter")?21:11;
             case IMPACT,CANCEL,WALL,PARRY -> cue.skill().startsWith("mental_")?20:
                     style.pattern().equals("physical")?8:15;
@@ -420,17 +423,17 @@ public final class SkillFx {
             return;
         }
         if(style.pattern().equals("rail")) {
-            // A coin has a solid edge and flips within the reach of Mikoto's thumb.
+            // Coin flips independently 0.56m above Mikoto's thumb with high-frequency spin before entering the rail.
             var coins=buffers.getBuffer(RenderType.entityCutoutNoCull(
                     ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/item/rail_coin.png")));
-            double flip=Mth.clamp((charge-.18)/.82,0,1);
-            Vec3 center=at.add(0,-.04-.26*Math.sin(flip*Math.PI),-.035);
-            coin(coins,pose,center,new Vec3(Math.cos(flip*15),0,Math.sin(flip*15)),Y,.135);
-            if(charge>.5f){
+            double flip=Mth.clamp((charge-.10)/.90,0,1);
+            Vec3 center=at.add(0,-.04-.56*Math.sin(flip*Math.PI),-.05);
+            coin(coins,pose,center,new Vec3(Math.cos(flip*22),0,Math.sin(flip*22)),Y,.155);
+            if(charge>.38f){
                 var discharge=buffers.getBuffer(material("electric_shock",false));
-                double reach=.20+.28*charge;
-                electric(discharge,pose,center.add(-reach,-.12,0),center.add(reach,.03,0),
-                        Z,Y,.13,charge,0xffffff,alpha);
+                double reach=.24+.36*charge;
+                electric(discharge,pose,center.add(-reach,-.14,0),center.add(reach,.05,0),
+                        Z,Y,.15,charge,0xffffff,alpha);
             }
             return;
         }

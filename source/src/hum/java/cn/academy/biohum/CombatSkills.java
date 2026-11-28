@@ -205,7 +205,7 @@ public final class CombatSkills {
                         ? new net.minecraft.world.damagesource.DamageSource(
                             world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(RosterMove.FEINT), npc)
                         : npc.damageSources().mobAttack(npc);
-                boolean hurt = target.hurt(damage, (float) skill.power());
+                boolean hurt = target.hurt(damage, RosterBalance.skillPower(npc, skill));
                 if (hurt) {
                     shove(target, npc.position(), .3 + skill.power() / 24);
                     impact(npc, skill, at);
@@ -521,7 +521,8 @@ public final class CombatSkills {
         var contact=target.getBoundingBox().inflate(.08).clip(from,stop.position()).orElse(null);
         if(contact==null)return;
         // The individual strands can hold their target even during normal damage invulnerability.
-        if(target.hurt(npc.damageSources().mobAttack(npc),(float)skill.power()))
+        target.invulnerableTime = 0;
+        if(target.hurt(npc.damageSources().mobAttack(npc),RosterBalance.skillPower(npc,skill)))
             Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,IMPACT,contact,contact,.52f,wire,target.getUUID());
         if (target instanceof HumNpc saint && saint.characterId.equals("acqua")) {
             saint.getPersistentData().putLong("BioHumSaintPinned", npc.level().getGameTime() + 50);
@@ -649,6 +650,20 @@ public final class CombatSkills {
             state.putBoolean("BioHumCrossSealed", !state.getBoolean("BioHumCrossSealed"));
             if (p != null) npc.tell(p, state.getBoolean("BioHumCrossSealed") ? "十字架已封缚吸血杀手。" : "已解除封缚。");
         }
+        if (skill.id().equals("komoe_lesson")) {
+            long until = level.getGameTime() + Math.max(200, skill.duration());
+            for (var ally : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
+                    a -> a.isAlive() && (npc.ally(a) || a == p))) {
+                if (ally instanceof HumNpc allyNpc) {
+                    allyNpc.getPersistentData().putLong("BioHumKomoeLessonUntil", until);
+                    allyNpc.reduceCooldowns(28);
+                } else {
+                    ally.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, skill.duration(), 0), npc);
+                    ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, skill.duration(), 0), npc);
+                }
+            }
+            field(npc, skill, npc.position(), skill.radius());
+        }
         if (skill.action() == Skills.Action.ANALYZE && target instanceof HumNpc caster) {
             if (p != null) npc.tell(p, skill.label() + " · " + caster.profile().name() + " · "
                     + (caster.casting().isEmpty() ? "当前无咏唱" : Abilities.label(caster.casting())));
@@ -664,9 +679,15 @@ public final class CombatSkills {
         if (!Abilities.safeDestination(npc, floor)) return false;
         if (!npc.getNavigation().moveTo(floor.x, floor.y, floor.z, 1.05)) return false;
         npc.getPersistentData().putLong("BioHumRoute", BlockPos.containing(floor).asLong());
+        if (skill.id().equals("saten_route")) {
+            for (var ally : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
+                    a -> a.isAlive() && (a == npc || npc.ally(a)))) {
+                ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Math.max(120, skill.duration()), 1), npc);
+            }
+        }
         var p = audience(npc, issuer);
         if (p != null) npc.tell(p, skill.label() + " · 路点 " + BlockPos.containing(floor).toShortString());
-        cue(npc, skill, MOVE, npc.position(), floor, .48f);
+        cue(npc, skill, MOVE, npc.position(), floor, (float) Math.max(.65, skill.radius()));
         return true;
     }
 
@@ -774,17 +795,39 @@ public final class CombatSkills {
     }
 
     private static boolean heal(HumNpc npc, Skills.Skill skill, LivingEntity target, UUID issuer) {
+        var level = (ServerLevel) npc.level();
         var p = audience(npc, issuer);
         var patient = target != null ? target : p == null ? npc : p;
         if (patient != p && patient != npc && !npc.ally(patient)) return false;
         if (npc.distanceTo(patient) > skill.range()) return false;
-        patient.heal((float) skill.power());
-        patient.addEffect(new MobEffectInstance(MobEffects.REGENERATION, skill.duration()), npc);
-        if (skill.id().contains("triage") || skill.id().contains("rescue")) {
-            patient.removeEffect(MobEffects.POISON);
-            patient.removeEffect(MobEffects.WEAKNESS);
+        float healAmt = Math.max((float) skill.power(), RosterBalance.skillPower(npc, skill) * 2.4f);
+        if (skill.id().equals("komoe_first_aid")) {
+            double r = Math.max(8.0, skill.radius());
+            for (var ally : level.getEntitiesOfClass(LivingEntity.class, patient.getBoundingBox().inflate(r),
+                    a -> a.isAlive() && (a == patient || a == npc || a == p || npc.ally(a)))) {
+                ally.heal(healAmt);
+                ally.clearFire();
+                ally.removeEffect(MobEffects.POISON);
+                ally.removeEffect(MobEffects.WITHER);
+                ally.removeEffect(MobEffects.WEAKNESS);
+                ally.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                ally.removeEffect(MobEffects.BLINDNESS);
+                ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Math.max(160, skill.duration()), 1), npc);
+                if (ally instanceof HumNpc allyNpc) {
+                    allyNpc.addShield(allyNpc.maxShield() * 0.35f, 1.15f);
+                }
+            }
+            field(npc, skill, patient.position(), r);
+        } else {
+            patient.heal(healAmt);
+            patient.addEffect(new MobEffectInstance(MobEffects.REGENERATION, skill.duration()), npc);
+            if (skill.id().contains("triage") || skill.id().contains("rescue") || skill.id().contains("frog")) {
+                patient.removeEffect(MobEffects.POISON);
+                patient.removeEffect(MobEffects.WEAKNESS);
+                if (patient instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.45f, 1.0f);
+            }
+            impact(npc, skill, patient.getEyePosition());
         }
-        impact(npc, skill, patient.getEyePosition());
         return true;
     }
 
@@ -795,9 +838,18 @@ public final class CombatSkills {
                 a -> npc.ally(a) || a == p);
         for (var member : team) {
             member.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, skill.duration()), npc);
+            if (skill.id().equals("komoe_chalk_guard") && member instanceof HumNpc allyNpc) {
+                allyNpc.addShield(allyNpc.maxShield() * 0.35f, 1.35f);
+            }
             if (skill.action() == Skills.Action.FORMATION && member instanceof HumNpc other && other != npc
                     && other.getTarget() == null && other.distanceTo(npc) > 2) {
                 other.getNavigation().moveTo(npc, 1.1);
+            }
+        }
+        if (skill.id().equals("komoe_chalk_guard")) {
+            for (var rusher : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(5.5),
+                    e -> e != npc && npc.validTarget(e))) {
+                shove(rusher, npc.position(), 0.95);
             }
         }
         if (skill.id().equals("anti_skill_cover")) {
@@ -1049,7 +1101,7 @@ public final class CombatSkills {
             if (distance > skill.radius()) continue;
             if (SkillTrajectory.surface(world, center, e.getBoundingBox().getCenter()).block() != null) continue;
             if (harm) {
-                double damage = skill.power() * (1 - .55 * distance / Math.max(.01, skill.radius()));
+                double damage = RosterBalance.skillPower(npc, skill) * (1 - .55 * distance / Math.max(.01, skill.radius()));
                 e.hurt(npc.damageSources().indirectMagic(npc, npc), (float) damage);
                 shove(e, center, force);
             } else {

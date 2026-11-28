@@ -79,8 +79,8 @@ public final class Payloads {
  static void cue(ServerLevel level,UUID actor,String skill,long started,Cue cue,Vec3 from,Vec3 to,float size,
                  int step,UUID subject){
   var payload=new SkillCue(actor,skill,started,level.getGameTime(),cue,from,to,size,step,subject);
-  // Observe the actual path, including clients near an impact whose caster is outside entity tracking.
-  double view=level.getServer().getPlayerList().getViewDistance()*16.0;
+  // Wide-area grand VFX broadcast: cover full view distance OR up to 144 + 2*radius blocks for cross-chunk skills.
+  double view=Math.max(level.getServer().getPlayerList().getViewDistance()*16.0, 144.0 + Math.min(128.0, size * 2.0));
   Vec3 delta=to.subtract(from);
   for(var p:level.players()){
    double t=delta.lengthSqr()==0?0:Math.clamp(p.position().subtract(from).dot(delta)/delta.lengthSqr(),0,1);

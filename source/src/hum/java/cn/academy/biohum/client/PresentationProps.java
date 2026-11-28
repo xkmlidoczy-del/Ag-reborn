@@ -67,6 +67,7 @@ final class PresentationProps {
                  "onmyo_seal","immortal_talisman","cross_charm" -> Items.PAPER;
             case "aim_track","aim_reacquire" -> BioHum.CRYSTAL.get();
             case "frog_doctor_care","alchemist_rescue","yuiitsu_protocol" -> Items.GLASS_BOTTLE;
+            case "komoe_chalk_guard" -> Items.STICK;
             case "coin_ladder" -> Items.GOLD_NUGGET;
             case "dvergr_forge" -> Items.IRON_INGOT;
             default -> null;

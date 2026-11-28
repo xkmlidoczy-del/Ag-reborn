@@ -15,7 +15,7 @@ import static cn.academy.biohum.Payloads.Cue.*;
 public final class CloseCombat {
     enum Reach {
         FIST(0, .19, 1.18), SHORT(-7, .16, 1.55), SWORD(-12, .13, 1.9),
-        LONG_SWORD(-23, .12, 2.5), SPEAR(-15, .11, 2.12), MACE(-10, .22, 1.83);
+        LONG_SWORD(-23, .12, 2.75), SPEAR(-15, .11, 2.12), MACE(-10, .22, 1.83);
 
         final float depth;
         final double thickness, distance;
@@ -33,6 +33,7 @@ public final class CloseCombat {
         final UUID target;
         Weapon previous;
         boolean contacted;
+        boolean waveEmitted;
         Swing(Skills.Skill skill, LivingEntity target) {
             this.skill=skill;
             this.target=target==null?null:target.getUUID();
@@ -69,6 +70,10 @@ public final class CloseCombat {
 
     static boolean canReach(HumNpc npc, LivingEntity target, Skills.Skill move) {
         if(target==null||!npc.validTarget(target)||!npc.hasLineOfSight(target))return false;
+        // Kanzaki's Yuisen unleashes a 36m Saint Cross-Stigmata Canyon Sword-Pressure Wave!
+        if(move.id().equals("yuisen")) {
+            return npc.distanceToSqr(target) <= move.range() * move.range();
+        }
         var goal=target.getBoundingBox();
         var handHeight=npc.getY()+npc.getBbHeight()*.69;
         return goal.minY<=handHeight+.85*npc.phaseScale()&&goal.maxY>=handHeight-.75*npc.phaseScale()
@@ -162,12 +167,18 @@ public final class CloseCombat {
         if(age==move.windup()) {
             Payloads.cue(npc,move.id(),RELEASE,current.grip,current.tip,1);
             if(move.id().equals("imagine_breaker"))npc.guardUntil=level.getGameTime()+22;
+            // Kanzaki's 36m Yuisen Cross-Stigmata Canyon Slash Wave!
+            if(move.id().equals("yuisen")&&!swing.waveEmitted) {
+                swing.waveEmitted=true;
+                emitYuisenCanyonWave(npc,level,move,target,current.grip);
+            }
         }
         if(age<move.windup()||before==null)return;
 
         Reach reach=reach(npc,move);
         boolean armed=reach!=Reach.FIST;
-        if(!swing.contacted&&armed)Payloads.cue(npc,move.id(),BEAM,before.tip,current.tip,reach==Reach.LONG_SWORD?.24f:.17f);
+        if(!swing.contacted&&armed&&!move.id().equals("yuisen"))
+            Payloads.cue(npc,move.id(),BEAM,before.tip,current.tip,reach==Reach.LONG_SWORD?.24f:.17f);
         if(!swing.contacted&&(target!=null||armed)) {
             var from=current.grip;
             var path=new ArrayList<Vec3>(List.of(from,before.grip,before.tip,current.tip));
@@ -185,10 +196,42 @@ public final class CloseCombat {
             if(hit!=null)apply(npc,level,swing,hit);
         }
         if(age==move.windup()+3){
-            if(!swing.contacted&&target!=null)Payloads.cue(npc,move.id(),WHIFF,current.tip,current.tip,1);
-            else if(target==null)npc.resolved(move.id());
+            if(!swing.contacted&&target!=null&&!move.id().equals("yuisen"))Payloads.cue(npc,move.id(),WHIFF,current.tip,current.tip,1);
+            else if(target==null||move.id().equals("yuisen"))npc.resolved(move.id());
             Payloads.cue(npc,move.id(),RECOVER,current.grip,current.grip,1);
         }
+    }
+
+    private static void emitYuisenCanyonWave(HumNpc npc, ServerLevel level, Skills.Skill move,
+                                             LivingEntity target, Vec3 origin) {
+        Vec3 dir = target != null
+                ? target.getBoundingBox().getCenter().subtract(origin).multiply(1, 0, 1).normalize()
+                : Vec3.directionFromRotation(0, npc.castYaw()).multiply(1, 0, 1).normalize();
+        if (dir.lengthSqr() < 1e-4) dir = Vec3.directionFromRotation(0, npc.getYRot());
+        double range = Math.max(24.0, move.range());
+        Vec3 rawEnd = origin.add(dir.scale(range));
+        Vec3 end = SkillTrajectory.loadedEnd(level, origin, rawEnd);
+
+        // Carve a 20m ground canyon groove in WorldEffects (safe temporary/restore lease)
+        Vec3 grooveStart = CombatSkills.ground(level, npc.position().add(dir.scale(2.0)));
+        Vec3 grooveEnd = CombatSkills.ground(level, npc.position().add(dir.scale(Math.min(22.0, range))));
+        WorldEffects.plane(level, WorldEffects.Source.of(npc, null),
+                grooveStart.add(0, -0.6, 0), grooveEnd.add(0, -0.6, 0), 4.8, move.duration() > 0 ? move.duration() : 320);
+
+        float pwr = RosterBalance.skillPower(npc, move);
+        var obb = ObbSweep.Box3D.alongSegment(origin, end, 1.55, 2.2);
+        for (var foe : ObbSweep.collect(level, LivingEntity.class, obb, e -> e != npc && npc.validTarget(e))) {
+            foe.invulnerableTime = 0;
+            // Yuisen cuts both physical flesh and supernatural/spiritual barriers simultaneously
+            if (foe instanceof HumNpc otherNpc && otherNpc.shield() > 0f) {
+                otherNpc.setShield(Math.max(0f, otherNpc.shield() - pwr * 0.65f));
+            }
+            if (foe.hurt(npc.damageSources().mobAttack(npc), pwr)) {
+                CombatSkills.shove(foe, npc.position(), 1.45);
+                Payloads.cue(npc, "yuisen", IMPACT, foe.getBoundingBox().getCenter(), foe.getBoundingBox().getCenter(), 1.35f);
+            }
+        }
+        Payloads.cue(npc, "yuisen", BEAM, npc.position().add(0, 0.45, 0), end, (float) range);
     }
 
     private static Contact earlier(Contact a,Contact b) {
@@ -220,7 +263,7 @@ public final class CloseCombat {
             var center=hit.at.add(hit.at.subtract(npc.position()).normalize().scale(.025));
             var block=net.minecraft.core.BlockPos.containing(center);
             if(move.id().equals("yuisen")&&WorldEffects.edit(level,WorldEffects.Source.of(npc,null),
-                    block,WorldEffects.Change.BREAK,move.power()/9)) {
+                    block,WorldEffects.Change.BREAK,4.8)) {
                 Payloads.cue(npc,move.id(),TERRAIN,hit.at,hit.at,1);
             } else Payloads.cue(npc,move.id(),WALL,hit.at,hit.at,1);
             return;
@@ -233,6 +276,7 @@ public final class CloseCombat {
                     &&pending.action()!=Skills.Action.SHOT&&pending.action()!=Skills.Action.STRIKE)other.interrupt();
             other.controlledBy=null;
             other.controlUntil=0;
+            other.setShield(0f);
             CharacterArts.clearCurse(other);
             if(other.characterId.equals("acqua"))other.getPersistentData().putLong("BioHumMercySuppressed",level.getGameTime()+100);
         }
@@ -246,7 +290,8 @@ public final class CloseCombat {
             defender.riposteUntil=level.getGameTime()+28;
             return;
         }
-        if(victim.hurt(npc.damageSources().mobAttack(npc),(float)move.power())) {
+        float dmg = RosterBalance.skillPower(npc, move);
+        if(victim.hurt(npc.damageSources().mobAttack(npc), dmg)) {
             npc.resolved(move.id());
             npc.getPersistentData().putLong("BioHumCloseHitAt",level.getGameTime());
             Payloads.cue(npc,move.id(),IMPACT,hit.at,hit.at,npc.characterId.equals("acqua")?1.4f:.74f);

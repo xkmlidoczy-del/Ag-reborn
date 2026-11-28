@@ -14,14 +14,17 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Takes one threat snapshot per decision and runs the original server cast checks. */
+/** Takes one threat snapshot per decision and runs the server cast & OBB friendly-fire checks. */
 final class CombatTactics {
     private static final Set<String> UTILITY=Set.of("material_body","saint_mercy","aim_track",
-            "teleport_rescue","white_wing_flight","guts_guard","protect_takitsubo","frog_doctor_care");
+            "teleport_rescue","white_wing_flight","guts_guard","protect_takitsubo","frog_doctor_care",
+            "komoe_first_aid","komoe_lesson","komoe_chalk_guard","bat_home_run_deflect","nana_wire_dome");
     private static final Set<String> SUPPORT_DEVICES=Set.of("judgment_report","network_triage","enshuu_guidance",
-            "ransuu_burst","byouri_switch","coin_ladder","immortal_talisman");
-    private static final Set<String> ALLOW_DEFENSIVE_RANGE=Set.of("imagine_breaker","cover","vector_guard");
-    private static final Set<String> WIDE=Set.of("wind_plasma","meltdowner_scatter","meltdowner_sweep","curtana_slice");
+            "ransuu_burst","byouri_switch","coin_ladder","immortal_talisman","komoe_lesson");
+    private static final Set<String> ALLOW_DEFENSIVE_RANGE=Set.of("imagine_breaker","cover","vector_guard",
+            "bat_home_run_deflect","nana_wire_dome","komoe_chalk_guard");
+    private static final Set<String> WIDE=Set.of("wind_plasma","meltdowner_scatter","meltdowner_sweep",
+            "curtana_slice","railgun","yuisen","iron_sand_whip_sweep");
     private static final Set<String> TERRAIN=Set.of("railgun","wind_plasma","meltdowner",
             "meltdowner_sweep","wounded_beam","meltdowner_scatter","vector_building_throw",
             "iron_sand_lash","iron_sand_colossus","yuisen","curtana_slice","black_wings","white_wings");
@@ -38,28 +41,33 @@ final class CombatTactics {
     static boolean choose(HumNpc npc,LivingEntity enemy) {
         var level=(ServerLevel)npc.level();
         if(npc.controlled())return false;
+        // Ensure Mikoto has arcade coins / iron medium in autonomous combat
+        if(npc.characterId.equals("mikoto")&&npc.tickCount%120==0&&npc.getOffhandItem().isEmpty()){
+            npc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_NUGGET,8));
+        }
         if(npc.riposteUntil>level.getGameTime()&&npc.characterId.equals("kanzaki")
                 &&CloseCombat.react(npc,enemy))return true;
         if(enemy instanceof HumNpc other&&npc.distanceTo(enemy)<3.5&&CloseCombat.incoming(npc,other)
                 &&CloseCombat.guard(npc,enemy))return true;
-        boolean shot=level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(9),p->{
+        boolean shot=level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(10),p->{
             if(p.getOwner()==npc||p.getOwner()!=null&&npc.ally(p.getOwner())||p.onGround())return false;
             var v=p.getDeltaMovement();
             if(v.lengthSqr()<.024)return false;
             var toward=npc.getBoundingBox().getCenter().subtract(p.position());
-            var closest=p.position().add(v.scale(Math.clamp(toward.dot(v)/v.lengthSqr(),0,9)));
-            return npc.getBoundingBox().inflate(.68).contains(closest)
+            var closest=p.position().add(v.scale(Math.clamp(toward.dot(v)/v.lengthSqr(),0,10)));
+            return npc.getBoundingBox().inflate(1.25).contains(closest)
                     &&SkillTrajectory.surface(level,p.position(),closest).block()==null;
         }).size()>0;
         if(!WorldEffects.inWorld(level,enemy.blockPosition()))return false;
-        int enemies=level.getEntitiesOfClass(Mob.class,enemy.getBoundingBox().inflate(5),
+        int enemies=level.getEntitiesOfClass(Mob.class,enemy.getBoundingBox().inflate(6),
                 other->npc.validTarget(other)&&(other==enemy||other.getTarget()==npc||other.getTarget()==npc.owner()&&npc.owner()!=null)).size();
-        var support=level.getEntitiesOfClass(HumNpc.class,npc.getBoundingBox().inflate(10),
+        var support=level.getEntitiesOfClass(HumNpc.class,npc.getBoundingBox().inflate(24),
                 other->other!=npc&&other.isAlive()&&npc.ally(other)
-                        &&other.getHealth()<other.getMaxHealth()*.65f).stream().min(Comparator.comparingDouble(npc::distanceToSqr)).orElse(null);
+                        &&(other.getHealth()<other.getMaxHealth()*.72f||other.shield()<other.maxShield()*.5f))
+                .stream().min(Comparator.comparingDouble(npc::distanceToSqr)).orElse(null);
         var s=new Situation(npc,enemy,level,npc.distanceTo(enemy),
                 npc.hasLineOfSight(enemy),enemy instanceof HumNpc other?Skills.get(other.casting()):null,shot,enemies,support);
-        // Othinus (nt09_magic_god) local encounter phase domain: autonomous trigger in normal combat
         if(npc.characterId.equals("othinus")&&npc.phaseId().equals("nt09_magic_god")
                 &&OthinusRewrite.get(level).phase()==null
                 &&s.sight&&s.range>=5.5&&s.range<=22.0
@@ -75,7 +83,7 @@ final class CombatTactics {
         long now=level.getGameTime();
         for(String id:npc.skills()){
             var skill=Skills.get(id);
-            if(npc.readyAt(id)>now)continue;
+            if(skill==null||npc.readyAt(id)>now)continue;
             if(npc.suspended()&&!id.equals("aleister_interlock"))continue;
             if(!skill.combat()&&!UTILITY.contains(id)&&!supportAction(skill))continue;
             if(s.air()&&requiresGround(skill))continue;
@@ -84,13 +92,14 @@ final class CombatTactics {
             if(score<=0)continue;
             LivingEntity target=switch(skill.target()){
                 case SELF,POINT->null;
-                case ALLY->support;
-                case OPTIONAL->skill.action()==Skills.Action.HEAL?support:enemy;
+                case ALLY->support!=null?support:(id.equals("komoe_first_aid")&&s.low()?npc:null);
+                case OPTIONAL->skill.action()==Skills.Action.HEAL?(support!=null?support:npc):enemy;
                 default->enemy;
             };
             Vec3 point=null;
             if(skill.target()==Skills.Target.POINT){
-                if(!s.sight||skill.action()!=Skills.Action.ROUTE&&s.range>skill.range())continue;
+                if(!s.sight&&skill.action()!=Skills.Action.ROUTE)continue;
+                if(skill.action()!=Skills.Action.ROUTE&&s.range>skill.range())continue;
                 point=skill.action()==Skills.Action.ROUTE?evacuation(npc,enemy):enemy.position();
                 if(point==null)continue;
                 if(id.equals("rune_relay")){
@@ -98,12 +107,11 @@ final class CombatTactics {
                     point=npc.position().add(side.scale(3));
                 }
             }
-            if(target!=null&&target!=support&&s.range>skill.range()
+            if(target!=null&&target!=support&&target!=npc&&s.range>skill.range()
                     &&!ALLOW_DEFENSIVE_RANGE.contains(id))continue;
             if(TERRAIN.contains(id)&&!clearFriendlies(s,skill,point))continue;
             if(skill.action()!=Skills.Action.LEGACY&&skill.action()!=Skills.Action.CLOSE
                     &&!CombatSkills.available(npc,skill,target,point))continue;
-            // Vary the chain without randomly selecting a bad action. The server sees the same last resolution.
             if(id.equals(npc.getPersistentData().getString("BioHumResolved")))score-=12;
             if(score>0)choices.add(new Choice(skill,target,point,score));
         }
@@ -120,20 +128,23 @@ final class CombatTactics {
 
     private static boolean supportAction(Skills.Skill skill){
         return switch(skill.action()){
-            case REPORT,ANALYZE,ROUTE,HEAL,FORMATION,NETWORK -> true;
+            case REPORT,ANALYZE,ROUTE,HEAL,SHIELD,FORMATION,NETWORK -> true;
             case DEVICE -> SUPPORT_DEVICES.contains(skill.id());
             default -> false;
         };
     }
 
     private static Vec3 evacuation(HumNpc npc,LivingEntity enemy){
-        if(npc.distanceTo(enemy)>8)return null;
+        if(npc.distanceTo(enemy)>12)return null;
         Vec3 back=npc.position().subtract(enemy.position()).multiply(1,0,1).normalize();
-        for(float angle:new float[]{0,.63f,-.63f}){
-            var site=Movement.stand(npc,npc.position().add(back.yRot(angle).scale(4)));
-            if(site!=null){
-                var path=npc.getNavigation().createPath(site,0);
-                if(path!=null&&path.canReach())return Vec3.atBottomCenterOf(site);
+        if(back.lengthSqr()<.01)back=Vec3.directionFromRotation(0,npc.getYRot());
+        for(double dist:new double[]{9.0,6.5,4.5}){
+            for(float angle:new float[]{0,.58f,-.58f}){
+                var site=Movement.stand(npc,npc.position().add(back.yRot(angle).scale(dist)));
+                if(site!=null){
+                    var path=npc.getNavigation().createPath(site,0);
+                    if(path!=null&&path.canReach())return Vec3.atBottomCenterOf(site);
+                }
             }
         }
         return null;
@@ -153,13 +164,23 @@ final class CombatTactics {
         boolean occult=s.enemyCast!=null&&(s.enemyCast.prop().startsWith("rite")
                 ||s.enemyCast.action()==Skills.Action.RITUAL||s.enemyCast.action()==Skills.Action.VOICE);
         double authored=switch(k.id()){
+            case "komoe_first_aid" -> (s.support!=null&&n.distanceTo(s.support)<=k.range())||s.low()?164:0;
+            case "komoe_chalk_guard" -> (d<=7.5||s.projectile||s.low())?152:0;
+            case "komoe_lesson" -> n.getPersistentData().getLong("BioHumKomoeLessonUntil")<=now?128:0;
+            case "bat_home_run_deflect" -> s.projectile?176:(s.sight&&d<=6.8?158:0);
+            case "saten_route" -> (d<=9.5&&(s.attacking()||s.low()))?132:0;
+            case "iron_sand_whip_sweep" -> s.sight&&(d<=11.5||s.enemies>=2&&d<=18.0||s.projectile)?148:0;
+            case "railgun" -> d>=9.0&&d<=k.range()&&s.sight?136:0;
+            case "electric_shock" -> s.sight&&d<=k.range()?96:0;
+            case "nana_wire_dome" -> (s.air()||s.projectile||s.enemies>=2&&d<=16.0)?154:0;
+            case "seven_flash" -> s.sight&&d>=5.0&&d<=k.range()?(s.enemy instanceof HumNpc other&&other.characterId.equals("acqua")?132:114):0;
+            case "yuisen" -> s.sight&&d<=k.range()&&(d<=7.5||d>=12.0&&s.enemies>=1)?138:0;
+            case "saint_intercept" -> s.sight&&d>=7.5&&d<=k.range()&&(s.remote()||d>=11)?134:0;
             case "imagine_breaker" -> s.projectile||s.enemyCast!=null&&d<=3?150:0;
             case "punch" -> s.sight&&d<=2.6?75:0;
             case "spell_intercept","sheol_fear" -> s.sight&&occult?142:0;
             case "sister_plasma_interrupt","plasma_interrupt" -> s.sight&&s.enemyCast!=null
                     &&s.enemyCast.id().equals("wind_plasma")?184:0;
-            case "railgun" -> d>=9.5&&s.sight?100:0;
-            case "electric_shock" -> s.sight&&d<=12?86:0;
             case "magnetism","electro_magnetic_dash" -> 0;
             case "vector_guard","choker_calculate" -> !CombatSkills.reflects(n)
                     &&(s.remote()||d<8||s.attacking())?158:0;
@@ -168,7 +189,7 @@ final class CombatTactics {
             case "vector_headwind" -> s.sight&&d>3&&d<=25?(s.projectile?153:96):0;
             case "wind_plasma" -> s.sight&&d>=12&&(s.enemies>=2||d>24)
                     &&!s.projectile&&s.enemyCast==null&&!s.low()?122:0;
-            case "vector_building_throw","iron_sand_colossus","bethlehem_star" -> 0; // player-directed structural changes
+            case "vector_building_throw","iron_sand_colossus","bethlehem_star" -> 0;
             case "meltdowner" -> s.sight&&d>5&&(s.enemies<2||d>17)?103:0;
             case "meltdowner_sweep" -> s.sight&&(s.enemies>=2||d<=7)?99:63;
             case "meltdowner_scatter" -> s.sight&&s.enemies>=2&&d>8?137:0;
@@ -196,9 +217,6 @@ final class CombatTactics {
             case "rune_relay" -> n.hasFragileFamiliar(s.world)&&s.sight&&d>=4.5?151:0;
             case "flame_sword" -> d<7&&n.flameUntil<=now?134:0;
             case "fire_sever" -> s.sight&&d>=1.5?112:0;
-            case "seven_flash" -> s.sight&&d>=3.4?(s.enemy instanceof HumNpc other&&other.characterId.equals("acqua")?118:97):0;
-            case "yuisen" -> s.sight&&d<5.8?118:0;
-            case "saint_intercept" -> s.sight&&d>=6&&d<=13&&(s.remote()||d>=9)?128:0;
             case "saint_mercy" -> n.getPersistentData().getLong("BioHumMercySuppressed")>now?159:0;
             case "saint_water_guard" -> s.projectile||s.low()?145:0;
             case "holy_right_intercept" -> s.sight&&s.attacking()&&s.remote()?149:0;
@@ -224,7 +242,6 @@ final class CombatTactics {
             case "divine_punishment" -> s.attacking()?150:0;
             case "gungnir" -> 0;
             case "priest_earth_wave" -> {
-                // High Priest only stomps to raise the tectonic ridge when enemy has an open retreat lane to cut off
                 if(!s.sight||d<5.0||d>38.0||s.air())yield 0;
                 if(EncounterDomainManager.get(s.world).hasActiveDomain(EncounterDomainManager.KIND_PRIEST))yield 0;
                 yield hasRetreatLane(s.world,n,s.enemy)?154:0;
@@ -234,8 +251,8 @@ final class CombatTactics {
         if(authored>=0)return authored;
         if(supportAction(k))return switch(k.action()){
             case HEAL -> s.support!=null&&n.hasLineOfSight(s.support)&&n.distanceTo(s.support)<k.range()?133:0;
-            case FORMATION -> s.support!=null&&n.distanceTo(s.support)<k.radius()?104:0;
-            case ROUTE -> s.attacking()&&s.sight&&d<=7.5&&!CloseCombat.hasAttack(n)?98:0;
+            case SHIELD,FORMATION -> (s.support!=null&&n.distanceTo(s.support)<k.radius())||s.low()?108:0;
+            case ROUTE -> s.attacking()&&s.sight&&d<=9.5&&!CloseCombat.hasAttack(n)?98:0;
             case NETWORK,ANALYZE,REPORT,DEVICE -> s.attacking()&&s.sight&&d>2.4?82:0;
             default -> 0;
         };
@@ -261,7 +278,6 @@ final class CombatTactics {
         Vec3 away = enemy.position().subtract(npc.position()).multiply(1, 0, 1);
         if (away.lengthSqr() < 1e-4) return false;
         Vec3 dir = away.normalize();
-        // Check 4..9 blocks behind enemy for open walkable ground (confirming a real retreat route to cut off)
         int openSteps = 0;
         for (int dist : new int[]{4, 6, 8}) {
             BlockPos check = BlockPos.containing(enemy.position().add(dir.scale(dist)));
@@ -278,16 +294,14 @@ final class CombatTactics {
         Vec3 from=s.npc.getEyePosition();
         Vec3 aim=point==null?s.enemy.getBoundingBox().getCenter():point;
         Vec3 delta=aim.subtract(from);
+        if(delta.lengthSqr()<1e-5)return true;
         Vec3 end=from.add(delta.normalize().scale(skill.range()));
         if(skill.id().equals("wind_plasma"))end=SkillTrajectory.surface(s.world,from,end).position();
         double footprint=WIDE.contains(skill.id())
-                ? Math.max(.75,skill.radius()):.45;
-        for(var ally:s.world.getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(footprint),
-                other->other!=s.npc&&s.npc.ally(other)&&other.isAlive())){
-            if(ally.getBoundingBox().inflate(footprint).clip(from,end).isPresent()
-                    ||ally.getBoundingBox().inflate(footprint).contains(end))return false;
-        }
-        return true;
+                ? Math.max(1.15,Math.min(skill.radius(),3.2)):.55;
+        var obb=ObbSweep.Box3D.alongSegment(from,end,footprint,footprint);
+        return ObbSweep.collect(s.world,LivingEntity.class,obb,
+                other->other!=s.npc&&s.npc.ally(other)&&other.isAlive()).isEmpty();
     }
 
     static final class Movement {
@@ -321,8 +335,8 @@ final class CombatTactics {
             boolean sight=npc.hasLineOfSight(enemy);
             boolean airborne=!enemy.onGround()&&enemy.getBoundingBox().minY>npc.getY()+1.65*npc.phaseScale();
             boolean civilian=!CloseCombat.hasAttack(npc)&&npc.skills().stream().map(Skills::get)
-                    .noneMatch(skill->skill.combat()&&skill.target()!=Skills.Target.SELF);
-            if(civilian)preferred=Math.max(preferred,6);
+                    .noneMatch(skill->skill!=null&&skill.combat()&&skill.target()!=Skills.Target.SELF);
+            if(civilian)preferred=Math.max(preferred,8.5);
             boolean retreat=range<preferred*(civilian?.93:.56)&&(preferred>3||airborne);
             boolean pursue=!civilian&&(!sight||range>preferred+(preferred<=3?.06:3.6));
             if(airborne&&preferred<=3){
@@ -352,7 +366,7 @@ final class CombatTactics {
             Vec3 front=enemy.position().subtract(npc.position()).multiply(1,0,1).normalize();
             if(front.lengthSqr()<.01)front=Vec3.directionFromRotation(0,npc.getYRot());
             Vec3 side=new Vec3(-front.z,0,front.x);
-            Vec3 center=retreat?npc.position().subtract(front.scale(civilian?5:3.6)):enemy.position().subtract(front.scale(preferred));
+            Vec3 center=retreat?npc.position().subtract(front.scale(civilian?5.5:3.6)):enemy.position().subtract(front.scale(preferred));
             if(airborne)center=new Vec3(center.x,npc.getY(),center.z);
             int sign=(npc.getId()&1)==0?1:-1;
             for(int i=0;i<3;i++){
@@ -363,7 +377,7 @@ final class CombatTactics {
                 if(floor==null)continue;
                 var path=path(npc,floor);
                 if(path==null||!path.canReach())continue;
-                if(npc.getNavigation().moveTo(path,retreat?1.12:1.06)){
+                if(npc.getNavigation().moveTo(path,retreat?1.15:1.08)){
                     if(stalled>=20||!sight)npc.getPersistentData().putLong("BioHumRoutedAt",level.getGameTime());
                     break;
                 }
@@ -374,7 +388,9 @@ final class CombatTactics {
         private static double preferred(HumNpc npc){
             if(npc.controlled())return 1.08;
             return switch(npc.characterId){
-                case "mugino","mikoto","kakine","fiamma","crc" -> 13;
+                case "mugino","mikoto","kakine","fiamma","crc" -> 16;
+                case "kanzaki" -> 7.5;
+                case "komoe","saten" -> 9.0;
                 case "stiyl" -> npc.flameUntil>npc.level().getGameTime()?1.46:4;
                 case "hamazura" -> npc.getOffhandItem().isEmpty()?1.4:8.5;
                 case "takitsubo","index","aleister" -> 8;

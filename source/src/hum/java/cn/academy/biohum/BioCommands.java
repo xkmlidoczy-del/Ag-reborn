@@ -57,12 +57,68 @@ public final class BioCommands {
     return 1;
    }))
    .then(Commands.literal("street").executes(c->buildTestStreet(c.getSource()))));
+  root.then(Commands.literal("balance").requires(s->s.hasPermission(2))
+   .executes(c->{
+    c.getSource().sendSuccess(()->Component.literal("当前六阶数值模式："+RosterBalance.mode().title+" · 已载入 "+RosterBalance.size()+" 阶段"),false);
+    return 1;
+   })
+   .then(Commands.literal("mode").then(Commands.argument("scaleMode",StringArgumentType.word())
+    .suggests((c,b)->SharedSuggestionProvider.suggest(java.util.List.of("standard","a382","ledger"),b))
+    .executes(c->switchBalanceMode(c.getSource(),StringArgumentType.getString(c,"scaleMode")))))
+   .then(Commands.literal("inspect").then(Commands.argument("character",StringArgumentType.word())
+    .suggests((c,b)->SharedSuggestionProvider.suggest(Profiles.ALL.keySet(),b))
+    .executes(c->inspectBalance(c.getSource(),StringArgumentType.getString(c,"character"),null))
+    .then(Commands.argument("phase",StringArgumentType.word())
+     .suggests((c,b)->SharedSuggestionProvider.suggest(Skills.phases(StringArgumentType.getString(c,"character")).stream().map(Skills.Phase::id),b))
+     .executes(c->inspectBalance(c.getSource(),StringArgumentType.getString(c,"character"),StringArgumentType.getString(c,"phase")))))));
+  root.then(Commands.literal("showcase").requires(s->s.hasPermission(2))
+   .then(Commands.literal("p3").executes(c->spawnP3Prototypes(c.getSource()))));
   root.then(Commands.literal("return").requires(s->s.hasPermission(2)).then(Commands.argument("target",EntityArgument.entity()).executes(c->
    EntityArgument.getEntity(c,"target") instanceof net.minecraft.world.entity.LivingEntity target
     &&CombatSkills.returnFromExile(target)?1:0)));
   root.then(Commands.literal("target").requires(s->s.hasPermission(2)).then(Commands.argument("npc",EntityArgument.entity()).then(Commands.argument("enemy",EntityArgument.entity()).executes(c->{var a=EntityArgument.getEntity(c,"npc");var t=EntityArgument.getEntity(c,"enemy");if(a instanceof HumNpc n&&t instanceof net.minecraft.world.entity.LivingEntity l&&n.validTarget(l)){n.setTarget(l);return 1;}return 0;}))));
-  root.then(Commands.literal("status").requires(s->s.hasPermission(2)).then(Commands.argument("npc",EntityArgument.entity()).executes(c->{if(EntityArgument.getEntity(c,"npc") instanceof HumNpc a){c.getSource().sendSuccess(()->Component.literal(a.profile().name()+" / "+a.phaseId()+" / HP "+a.getHealth()+" / mode "+a.mode()+" / cast "+a.casting()),false);return 1;}return 0;})));
+  root.then(Commands.literal("status").requires(s->s.hasPermission(2)).then(Commands.argument("npc",EntityArgument.entity()).executes(c->{if(EntityArgument.getEntity(c,"npc") instanceof HumNpc a){var st=a.balanceStats();c.getSource().sendSuccess(()->Component.literal(a.profile().name()+" ["+st.tier().name()+"] / "+a.phaseId()+" / HP "+Math.round(a.getHealth())+"/"+Math.round(a.getMaxHealth())+" / 盾 "+Math.round(a.shield())+"/"+Math.round(a.maxShield())+" / D="+Math.round(st.basePower())+" / mode "+a.mode()+" / cast "+a.casting()),false);return 1;}return 0;})));
   e.getDispatcher().register(root);
+ }
+ private static int switchBalanceMode(CommandSourceStack source,String key){
+  var next=RosterBalance.ScaleMode.byKey(key);
+  RosterBalance.setMode(next);
+  var level=source.getLevel();
+  int updated=0;
+  for(var entity:level.getAllEntities()){
+   if(entity instanceof HumNpc npc){npc.refreshBalanceStats();updated++;}
+  }
+  int total=updated;
+  source.sendSuccess(()->Component.literal("已切换六阶数值模式为："+next.title+"（已实时刷新 "+total+" 名在场角色）"),true);
+  return 1;
+ }
+ private static int inspectBalance(CommandSourceStack source,String character,String phase){
+  if(!Profiles.ALL.containsKey(character)){source.sendFailure(Component.literal("未知角色："+character));return 0;}
+  String pid=phase!=null?phase:Profiles.get(character).phase();
+  if(Skills.phase(character,pid)==null){source.sendFailure(Component.literal("未知阶段："+pid));return 0;}
+  var st=RosterBalance.resolve(character,pid);
+  var ph=Skills.phase(character,pid);
+  source.sendSuccess(()->Component.literal("§b"+Profiles.get(character).name()+"§r ("+character+" / "+pid+") · 层级 "+st.tier().name()
+   +" · HP "+Math.round(st.maxHealth())+" · 基础盾 "+Math.round(st.maxShield())+" · 强度D "+Math.round(st.basePower())
+   +" · 范围 "+Math.round(st.grandRadius())+"m · 技能 "+String.join(", ",ph.skills())),false);
+  return 1;
+ }
+ private static int spawnP3Prototypes(CommandSourceStack source){
+  WorldEffects.setTemporary(source.getLevel(),true);
+  var pos=source.getPosition();
+  String[] ids={"komoe","saten","mikoto","kanzaki"};
+  double[] offsets={-4.5,-1.5,1.5,4.5};
+  int count=0;
+  for(int i=0;i<ids.length;i++){
+   var npc=BioHum.NPCS.get(ids[i]).get().create(source.getLevel());
+   npc.moveTo(pos.x+offsets[i],pos.y,pos.z+4.0,180,0);
+   npc.setCustomName(Component.literal(npc.profile().name()+" ["+npc.balanceStats().tier().name()+"]"));
+   npc.setCustomNameVisible(true);
+   if(source.getLevel().addFreshEntity(npc))count++;
+  }
+  int spawned=count;
+  source.sendSuccess(()->Component.literal("已在街口部署 P3 跨度四样板（月咏小萌 T0 / 佐天泪子 T0 / 御坂美琴 T3 / 神裂火织 T4，共 "+spawned+" 名，环境已设为自动恢复）"),false);
+  return spawned;
  }
  private static int startOthinusDomain(CommandSourceStack source){
   var level=source.getLevel();
@@ -110,7 +166,6 @@ public final class BioCommands {
   var trim=net.minecraft.world.level.block.Blocks.GRAY_TERRACOTTA.defaultBlockState();
   var glass=net.minecraft.world.level.block.Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
   var air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-  // Clear volume & lay asphalt street + sidewalks + crosswalk
   for(int x=-22;x<=22;x++)for(int z=-16;z<=24;z++){
    for(int y=0;y<=16;y++)level.setBlock(o.offset(x,y,z),air,3);
    for(int y=-3;y<=-1;y++)level.setBlock(o.offset(x,y,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),3);
@@ -120,19 +175,16 @@ public final class BioCommands {
    var top=zebra?stripe:(isCurb?curb:(side?sidewalk:asphalt));
    level.setBlock(o.offset(x,-1,z),top,3);
   }
-  // Corner Streetlamp (Anchor at o + (-10, 0, 1))
   var lamp=o.offset(-10,0,1);
   level.setBlock(lamp,curb,3);
   for(int y=1;y<=5;y++)level.setBlock(lamp.above(y),net.minecraft.world.level.block.Blocks.IRON_BARS.defaultBlockState(),3);
   level.setBlock(lamp.offset(1,5,0),net.minecraft.world.level.block.Blocks.IRON_BARS.defaultBlockState(),3);
   level.setBlock(lamp.offset(1,4,0),net.minecraft.world.level.block.Blocks.SEA_LANTERN.defaultBlockState(),3);
-  // Opposite Streetlamp at o + (10, 0, 1)
   var lamp2=o.offset(10,0,1);
   level.setBlock(lamp2,curb,3);
   for(int y=1;y<=5;y++)level.setBlock(lamp2.above(y),net.minecraft.world.level.block.Blocks.IRON_BARS.defaultBlockState(),3);
   level.setBlock(lamp2.offset(-1,5,0),net.minecraft.world.level.block.Blocks.IRON_BARS.defaultBlockState(),3);
   level.setBlock(lamp2.offset(-1,4,0),net.minecraft.world.level.block.Blocks.SEA_LANTERN.defaultBlockState(),3);
-  // Opposite 3-story Windowed Building (z = 12..19, x = -11..11, y = 0..11)
   for(int x=-11;x<=11;x++)for(int z=12;z<=19;z++)for(int y=0;y<=11;y++){
    boolean shell=(x==-11||x==11||z==12||z==19||y==11);
    if(!shell)continue;
@@ -140,7 +192,6 @@ public final class BioCommands {
    boolean window=(z==12&&!floorBand&&Math.abs(x)<=9&&(Math.floorMod(x+11,4)==1||Math.floorMod(x+11,4)==2));
    level.setBlock(o.offset(x,y,z),window?glass:(floorBand?trim:wall),3);
   }
-  // Left corner building (x = -19..-12, z = -10..8, y = 0..9)
   for(int x=-19;x<=-12;x++)for(int z=-10;z<=8;z++)for(int y=0;y<=9;y++){
    boolean shell=(x==-19||x==-12||z==-10||z==8||y==9);
    if(!shell)continue;

@@ -73,6 +73,7 @@ public final class EncounterPhaseRenderer {
         if (state.kind() == null || state.kind().isEmpty()) {
             ACTIVE.remove(state.id());
         } else {
+            BioGrandMaterial.setGlowEnabled(state.glowEnabled());
             ACTIVE.put(state.id(), state);
         }
     }
