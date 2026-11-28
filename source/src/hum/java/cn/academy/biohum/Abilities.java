@@ -46,8 +46,10 @@ public final class Abilities {
   var active=Skills.get(a.technique());
   if(a.readyAt(id)>now||!a.casting().isEmpty()||a.closeSwing!=null
           ||active!=null&&a.abortAge()<0&&a.signatureAge()<active.windup())return false;
-  if(skill.action()==Skills.Action.CLOSE||id.equals("imagine_breaker"))
+  if(skill.action()==Skills.Action.CLOSE||id.equals("imagine_breaker")){
+   if(id.equals("imagine_breaker"))EncounterDomainManager.get(s).dispelNear(s,a.position(),7.5);
    return CloseCombat.begin(a,skill,id.equals("imagine_breaker")&&!CloseCombat.canReach(a,t,skill)?null:t);
+  }
   if(skill.action()!=Skills.Action.LEGACY)return CombatSkills.start(a,skill,t,point,issuer);
   var signature=NpcMove.find(id);
   if(signature!=null)return signature.start(a,t);

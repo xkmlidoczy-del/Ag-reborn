@@ -59,6 +59,18 @@ final class CombatTactics {
                         &&other.getHealth()<other.getMaxHealth()*.65f).stream().min(Comparator.comparingDouble(npc::distanceToSqr)).orElse(null);
         var s=new Situation(npc,enemy,level,npc.distanceTo(enemy),
                 npc.hasLineOfSight(enemy),enemy instanceof HumNpc other?Skills.get(other.casting()):null,shot,enemies,support);
+        // Othinus (nt09_magic_god) local encounter phase domain: autonomous trigger in normal combat
+        if(npc.characterId.equals("othinus")&&npc.phaseId().equals("nt09_magic_god")
+                &&OthinusRewrite.get(level).phase()==null
+                &&s.sight&&s.range>=5.5&&s.range<=22.0
+                &&EncounterDomainManager.get(level).canCastOthinus(level,npc,false)){
+            Vec3 forward=enemy.position().subtract(npc.position()).multiply(1,0,1);
+            BlockPos origin=npc.blockPosition();
+            EncounterDomainManager.get(level).startOthinusDomain(level,npc.getUUID(),null,origin,origin.offset(-2,0,0),forward);
+            npc.getPersistentData().putString("BioHumAiSkill","othinus_phase_domain");
+            npc.getPersistentData().putLong("BioHumAiSkillAt",level.getGameTime());
+            return true;
+        }
         var choices=new ArrayList<Choice>();
         long now=level.getGameTime();
         for(String id:npc.skills()){
@@ -211,6 +223,12 @@ final class CombatTactics {
             case "lotus_wand" -> s.sight||s.attacking()?95:0;
             case "divine_punishment" -> s.attacking()?150:0;
             case "gungnir" -> 0;
+            case "priest_earth_wave" -> {
+                // High Priest only stomps to raise the tectonic ridge when enemy has an open retreat lane to cut off
+                if(!s.sight||d<5.0||d>38.0||s.air())yield 0;
+                if(EncounterDomainManager.get(s.world).hasActiveDomain(EncounterDomainManager.KIND_PRIEST))yield 0;
+                yield hasRetreatLane(s.world,n,s.enemy)?154:0;
+            }
             default -> -1;
         };
         if(authored>=0)return authored;
@@ -237,6 +255,23 @@ final class CombatTactics {
                 -k.windup()*(d<4?.82:.47);
         if(k.range()>0&&d>k.range()*.87)score-=8;
         return score;
+    }
+
+    private static boolean hasRetreatLane(ServerLevel world, HumNpc npc, LivingEntity enemy) {
+        Vec3 away = enemy.position().subtract(npc.position()).multiply(1, 0, 1);
+        if (away.lengthSqr() < 1e-4) return false;
+        Vec3 dir = away.normalize();
+        // Check 4..9 blocks behind enemy for open walkable ground (confirming a real retreat route to cut off)
+        int openSteps = 0;
+        for (int dist : new int[]{4, 6, 8}) {
+            BlockPos check = BlockPos.containing(enemy.position().add(dir.scale(dist)));
+            if (WorldEffects.inWorld(world, check)
+                    && world.getBlockState(check).getCollisionShape(world, check).isEmpty()
+                    && world.getBlockState(check.above()).getCollisionShape(world, check.above()).isEmpty()) {
+                openSteps++;
+            }
+        }
+        return openSteps >= 2;
     }
 
     private static boolean clearFriendlies(Situation s,Skills.Skill skill,Vec3 point){

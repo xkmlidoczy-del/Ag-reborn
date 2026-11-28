@@ -322,6 +322,16 @@ public final class CombatSkills {
             case RETURN -> returnFromExile(target == null ? npc : target);
             case UPHEAVE -> {
                 Vec3 floor = ground(world, at);
+                if (npc.characterId.equals("high_priest")) {
+                    // Orient the tectonic mountain ridge transversely across the enemy's retreat direction
+                    Vec3 away = at.subtract(npc.position()).multiply(1, 0, 1);
+                    Vec3 perp = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-away.z, 0, away.x).normalize();
+                    EncounterDomainManager.get(world).startPriestRidge(world, npc.getUUID(), issuer,
+                            BlockPos.containing(floor), perp);
+                    burst(npc, skill, floor, true, .85);
+                    field(npc, skill, floor, radius);
+                    yield true;
+                }
                 WorldEffects.area(world, edit, floor.add(0, Math.max(1, radius * .15), 0), radius,
                         Math.max(1, radius * .15), WorldEffects.Change.UPLIFT, skill.power(), duration);
                 burst(npc, skill, floor, true, .8);

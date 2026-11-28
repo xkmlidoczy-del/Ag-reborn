@@ -72,10 +72,12 @@ public final class BioClient {
  @SubscribeEvent public static void phaseClient(FMLClientSetupEvent event){
   event.enqueueWork(()->{
    Payloads.phaseClient=OthinusSky::receive;
+   Payloads.domainClient=EncounterPhaseRenderer::receive;
    var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
    bus.addListener(OthinusSky::color);
    bus.addListener(OthinusSky::fog);
    bus.addListener(OthinusSky::render);
+   bus.addListener(EncounterPhaseRenderer::render);
   });
  }
 }

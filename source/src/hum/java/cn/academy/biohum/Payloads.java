@@ -16,6 +16,7 @@ public final class Payloads {
  public static IntConsumer openClient=id->{};
  public static Consumer<SkillCue> cueClient=cue->{};
  public static Consumer<PhaseState> phaseClient=state->{};
+ public static Consumer<DomainState> domainClient=state->{};
  public record Open(int entity) implements CustomPacketPayload {
   public static final Type<Open> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"open"));
   public static final StreamCodec<RegistryFriendlyByteBuf,Open> CODEC=StreamCodec.of((b,p)->b.writeVarInt(p.entity),b->new Open(b.readVarInt()));
@@ -34,6 +35,22 @@ public final class Payloads {
    b.writeUtf(p.phase,32);b.writeBlockPos(p.anchor);b.writeVarInt(p.radius);b.writeVarLong(p.began);b.writeBoolean(p.ready);
   },b->new PhaseState(b.readUtf(32),b.readBlockPos(),b.readVarInt(),b.readVarLong(),b.readBoolean()));
   public static PhaseState clear(){return new PhaseState("",BlockPos.ZERO,0,0,true);}
+  @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ }
+ public record DomainState(UUID id, String kind, BlockPos origin, BlockPos anchor, float dirX, float dirZ,
+                           int radius, long started, int duration, boolean restoring, long restoreStarted,
+                           boolean glowEnabled) implements CustomPacketPayload {
+  public static final Type<DomainState> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"encounter_domain"));
+  public static final StreamCodec<RegistryFriendlyByteBuf,DomainState> CODEC=StreamCodec.of((b,p)->{
+   b.writeUUID(p.id);b.writeUtf(p.kind,32);b.writeBlockPos(p.origin);b.writeBlockPos(p.anchor);
+   b.writeFloat(p.dirX);b.writeFloat(p.dirZ);b.writeVarInt(p.radius);b.writeVarLong(p.started);
+   b.writeVarInt(p.duration);b.writeBoolean(p.restoring);b.writeVarLong(p.restoreStarted);b.writeBoolean(p.glowEnabled);
+  },b->new DomainState(b.readUUID(),b.readUtf(32),b.readBlockPos(),b.readBlockPos(),
+   b.readFloat(),b.readFloat(),b.readVarInt(),b.readVarLong(),
+   b.readVarInt(),b.readBoolean(),b.readVarLong(),b.readBoolean()));
+  public static DomainState remove(UUID id){
+   return new DomainState(id,"",BlockPos.ZERO,BlockPos.ZERO,1f,0f,0,0,0,false,0,true);
+  }
   @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
  }
  public record Cast(UUID actor, String skill, long started) {}
@@ -76,10 +93,11 @@ public final class Payloads {
           actor.level().getGameTime(),cue,at,at,1,-1,player.getUUID()));
  }
  public static void register(RegisterPayloadHandlersEvent e){
-  var r=e.registrar("7");
+  var r=e.registrar("8");
   r.playToClient(Open.TYPE,Open.CODEC,(p,c)->c.enqueueWork(()->openClient.accept(p.entity)));
   r.playToClient(SkillCue.TYPE,SkillCue.CODEC,(p,c)->c.enqueueWork(()->cueClient.accept(p)));
   r.playToClient(PhaseState.TYPE,PhaseState.CODEC,(p,c)->c.enqueueWork(()->phaseClient.accept(p)));
+  r.playToClient(DomainState.TYPE,DomainState.CODEC,(p,c)->c.enqueueWork(()->domainClient.accept(p)));
   r.playToServer(Action.TYPE,Action.CODEC,(p,c)->c.enqueueWork(()->{
    if(c.player() instanceof net.minecraft.server.level.ServerPlayer sp&&sp.level().getEntity(p.entity) instanceof HumNpc a)
     a.request(sp,p.action);
