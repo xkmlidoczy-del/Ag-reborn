@@ -72,7 +72,8 @@ public final class BioCommands {
      .suggests((c,b)->SharedSuggestionProvider.suggest(Skills.phases(StringArgumentType.getString(c,"character")).stream().map(Skills.Phase::id),b))
      .executes(c->inspectBalance(c.getSource(),StringArgumentType.getString(c,"character"),StringArgumentType.getString(c,"phase")))))));
   root.then(Commands.literal("showcase").requires(s->s.hasPermission(2))
-   .then(Commands.literal("p3").executes(c->spawnP3Prototypes(c.getSource()))));
+   .then(Commands.literal("p3").executes(c->spawnP3Prototypes(c.getSource())))
+   .then(Commands.literal("p4").executes(c->spawnP4ApexShowcase(c.getSource()))));
   root.then(Commands.literal("return").requires(s->s.hasPermission(2)).then(Commands.argument("target",EntityArgument.entity()).executes(c->
    EntityArgument.getEntity(c,"target") instanceof net.minecraft.world.entity.LivingEntity target
     &&CombatSkills.returnFromExile(target)?1:0)));
@@ -118,6 +119,29 @@ public final class BioCommands {
   }
   int spawned=count;
   source.sendSuccess(()->Component.literal("已在街口部署 P3 跨度四样板（月咏小萌 T0 / 佐天泪子 T0 / 御坂美琴 T3 / 神裂火织 T4，共 "+spawned+" 名，环境已设为自动恢复）"),false);
+  return spawned;
+ }
+ private static int spawnP4ApexShowcase(CommandSourceStack source){
+  WorldEffects.setTemporary(source.getLevel(),true);
+  var pos=source.getPosition();
+  String[][] entries={
+   {"nephthys","nt13_magic_god"},{"niang_niang","nt13_magic_god"},
+   {"aiwass","ot19_manifestation"},{"fiamma","ot22_holy_right"},
+   {"crc","gt09_rosenkreutz"},{"laura_coronzon","nt22_manifest"},
+   {"alice","gt05_anotherbible"},{"touma","daihasei_dragon"}
+  };
+  int count=0;
+  for(int i=0;i<entries.length;i++){
+   var npc=BioHum.NPCS.get(entries[i][0]).get().create(source.getLevel());
+   npc.selectPhase(entries[i][1]);
+   double ox=(i-3.5)*2.8;
+   npc.moveTo(pos.x+ox,pos.y,pos.z+5.5,180,0);
+   npc.setCustomName(Component.literal(npc.profile().name()+" ["+npc.balanceStats().tier().name()+"]"));
+   npc.setCustomNameVisible(true);
+   if(source.getLevel().addFreshEntity(npc))count++;
+  }
+  int spawned=count;
+  source.sendSuccess(()->Component.literal("已在街口部署 P4 魔神·超越者·神之右席·八龙当麻八大样板（共 "+spawned+" 名，环境已设为自动恢复）"),false);
   return spawned;
  }
  private static int startOthinusDomain(CommandSourceStack source){

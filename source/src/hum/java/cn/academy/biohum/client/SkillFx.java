@@ -321,27 +321,43 @@ public final class SkillFx {
                 case "bethlehem_star" -> 215;
                 case "othinus_sky_crossbow" -> 87;
                 case "othinus_world_dark" -> 110;
-                case "wind_plasma","gungnir" -> 46;
-                case "komoe_first_aid","komoe_lesson","komoe_chalk_guard","nana_wire_dome" -> 48;
+                case "wind_plasma","gungnir","magick_flaming_sword","horus_aeon_refraction","white_wing_halo_lance" -> 48;
+                case "komoe_first_aid","komoe_lesson","komoe_chalk_guard","nana_wire_dome",
+                     "bandage_divide_storm","hlidskjalf_step","norse_throne","seven_walled_tomb",
+                     "artificial_halo_suppression","theosophy_earth_cradle","bain_marie_transmute",
+                     "secret_chief_command","aradia_aid","steward_spatial_tray" -> 44;
                 default -> style.quiet()?14:28+style.trails();
             };
-            case BEAM,REFLECT -> switch(style.pattern()){
-                case "wire" -> 16;
-                case "ballistic" -> 6;
-                case "rail" -> 22;
-                case "plasma" -> 24;
-                case "melt" -> 18;
-                case "dragon" -> 29;
-                case "sword" -> cue.skill().equals("curtana_slice")||cue.skill().equals("yuisen")?28:15;
-                default -> cue.skill().equals("iron_sand_whip_sweep")||cue.skill().equals("bat_home_run_deflect")?18:14;
+            case BEAM,REFLECT -> switch(cue.skill()){
+                case "holy_right","holy_right_cleave_sky","magick_flaming_sword","dragon_eight_jaw_cage",
+                     "dragon_strike","rose_cross_flash","horus_aeon_refraction","dragon_breath_beam",
+                     "st_george_sanctuary","white_wing_halo_lance","black_wing_slam","black_wings",
+                     "white_wings","comet_mudra_crash","taishang_treasure_barrage" -> 34;
+                case "aurora_rising_leap","dark_matter_rhino_wave","valkyrie_swan_charge","zero_thorns_parry",
+                     "maid_sonic_suplex","ib_feint_dash","cyborg_vector_shift","flour_bastion_shift",
+                     "shadow_swallow_counter","fading_crossbow_echo" -> 24;
+                default -> switch(style.pattern()){
+                    case "wire" -> 16;
+                    case "ballistic" -> 6;
+                    case "rail" -> 22;
+                    case "plasma" -> 24;
+                    case "melt" -> 18;
+                    case "dragon" -> 29;
+                    case "sword" -> cue.skill().equals("curtana_slice")||cue.skill().equals("yuisen")?28:15;
+                    default -> cue.skill().equals("iron_sand_whip_sweep")||cue.skill().equals("bat_home_run_deflect")?18:14;
+                };
             };
             case MOVE -> cue.skill().equals("othinus_black_moon")?35
                     :cue.skill().equals("saten_route")?44
+                    :cue.skill().equals("alice_door_bridge")?34
                     :cue.skill().equals("saint_intercept")?18
                     :cue.skill().equals("gungnir")?13:cue.skill().equals("world_rejecter")?21:11;
-            case IMPACT,CANCEL,WALL,PARRY -> cue.skill().startsWith("mental_")?20:
-                    style.pattern().equals("physical")?8:15;
-            case RELEASE -> style.quiet()?8:12;
+            case IMPACT,CANCEL,WALL,PARRY -> cue.skill().startsWith("mental_")?20
+                    :cue.skill().equals("triple_loading")||cue.skill().equals("steward_spatial_tray")
+                     ||cue.skill().equals("aiwass_manifest")||cue.skill().equals("seven_walled_tomb")
+                     ||cue.skill().equals("comet_mudra_crash")||cue.skill().equals("aurora_rising_leap")?28
+                    :style.pattern().equals("physical")?8:15;
+            case RELEASE -> style.quiet()?8:14;
             case TERRAIN -> 18;
             case WINDUP,RECOVER,WHIFF,ILLUSION -> 1;
         };

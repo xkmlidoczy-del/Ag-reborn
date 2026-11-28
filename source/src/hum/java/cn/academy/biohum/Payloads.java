@@ -12,11 +12,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+
 public final class Payloads {
  public static IntConsumer openClient=id->{};
  public static Consumer<SkillCue> cueClient=cue->{};
  public static Consumer<PhaseState> phaseClient=state->{};
  public static Consumer<DomainState> domainClient=state->{};
+ public static Consumer<ApexState> apexClient=state->{};
+
  public record Open(int entity) implements CustomPacketPayload {
   public static final Type<Open> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"open"));
   public static final StreamCodec<RegistryFriendlyByteBuf,Open> CODEC=StreamCodec.of((b,p)->b.writeVarInt(p.entity),b->new Open(b.readVarInt()));
@@ -53,6 +56,29 @@ public final class Payloads {
   }
   @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
  }
+
+ /** Synchronizes persistent interactive T5/T4 phenomena (Nephthys tributaries, Niang-Niang treasures, CRC 7 walls, Coronzon nodes, Alice doors, Aiwass refraction). */
+ public record ApexState(UUID id, String kind, UUID caster, UUID subject, Vec3 primary, Vec3 secondary,
+                         float radius, long started, int duration, int stateMask, int auxData) implements CustomPacketPayload {
+  public static final Type<ApexState> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"apex_state"));
+  public static final StreamCodec<RegistryFriendlyByteBuf,ApexState> CODEC=StreamCodec.of((b,p)->{
+   b.writeUUID(p.id);b.writeUtf(p.kind,32);b.writeUUID(p.caster);
+   b.writeNullable(p.subject,(buf,u)->buf.writeUUID(u));
+   b.writeDouble(p.primary.x);b.writeDouble(p.primary.y);b.writeDouble(p.primary.z);
+   b.writeDouble(p.secondary.x);b.writeDouble(p.secondary.y);b.writeDouble(p.secondary.z);
+   b.writeFloat(p.radius);b.writeVarLong(p.started);b.writeVarInt(p.duration);
+   b.writeVarInt(p.stateMask);b.writeVarInt(p.auxData);
+  },b->new ApexState(b.readUUID(),b.readUtf(32),b.readUUID(),
+   b.readNullable(buf->buf.readUUID()),
+   new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),
+   new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),
+   b.readFloat(),b.readVarLong(),b.readVarInt(),b.readVarInt(),b.readVarInt()));
+  public static ApexState remove(UUID id,UUID caster){
+   return new ApexState(id,"",caster,null,Vec3.ZERO,Vec3.ZERO,0f,0L,0,0,0);
+  }
+  @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ }
+
  public record Cast(UUID actor, String skill, long started) {}
  public record SkillCue(UUID actor, String skill, long started, long time, Cue cue, Vec3 from, Vec3 to,
                         float size, int step, UUID subject) implements CustomPacketPayload {
@@ -79,12 +105,19 @@ public final class Payloads {
  static void cue(ServerLevel level,UUID actor,String skill,long started,Cue cue,Vec3 from,Vec3 to,float size,
                  int step,UUID subject){
   var payload=new SkillCue(actor,skill,started,level.getGameTime(),cue,from,to,size,step,subject);
-  // Wide-area grand VFX broadcast: cover full view distance OR up to 144 + 2*radius blocks for cross-chunk skills.
   double view=Math.max(level.getServer().getPlayerList().getViewDistance()*16.0, 144.0 + Math.min(128.0, size * 2.0));
   Vec3 delta=to.subtract(from);
   for(var p:level.players()){
    double t=delta.lengthSqr()==0?0:Math.clamp(p.position().subtract(from).dot(delta)/delta.lengthSqr(),0,1);
    if(p.position().distanceToSqr(from.add(delta.scale(t)))<=view*view)PacketDistributor.sendToPlayer(p,payload);
+  }
+ }
+ public static void broadcastApex(ServerLevel level, ApexState state) {
+  for(var p:level.players()){
+   if(state.kind().isEmpty()||p.position().distanceToSqr(state.primary)<=220*220
+           ||p.position().distanceToSqr(state.secondary)<=220*220){
+    PacketDistributor.sendToPlayer(p,state);
+   }
   }
  }
  static void privateCue(HumNpc actor,ServerPlayer player,String skill,Cue cue,Vec3 at){
@@ -93,11 +126,12 @@ public final class Payloads {
           actor.level().getGameTime(),cue,at,at,1,-1,player.getUUID()));
  }
  public static void register(RegisterPayloadHandlersEvent e){
-  var r=e.registrar("8");
+  var r=e.registrar("9");
   r.playToClient(Open.TYPE,Open.CODEC,(p,c)->c.enqueueWork(()->openClient.accept(p.entity)));
   r.playToClient(SkillCue.TYPE,SkillCue.CODEC,(p,c)->c.enqueueWork(()->cueClient.accept(p)));
   r.playToClient(PhaseState.TYPE,PhaseState.CODEC,(p,c)->c.enqueueWork(()->phaseClient.accept(p)));
   r.playToClient(DomainState.TYPE,DomainState.CODEC,(p,c)->c.enqueueWork(()->domainClient.accept(p)));
+  r.playToClient(ApexState.TYPE,ApexState.CODEC,(p,c)->c.enqueueWork(()->apexClient.accept(p)));
   r.playToServer(Action.TYPE,Action.CODEC,(p,c)->c.enqueueWork(()->{
    if(c.player() instanceof net.minecraft.server.level.ServerPlayer sp&&sp.level().getEntity(p.entity) instanceof HumNpc a)
     a.request(sp,p.action);

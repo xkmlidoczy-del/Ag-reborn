@@ -71,6 +71,7 @@ public final class BioHum {
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,WorldEffects::placed);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,WorldEffects::drops);
   NeoForge.EVENT_BUS.addListener(EncounterDomainManager::tick);
+  NeoForge.EVENT_BUS.addListener(ApexArtsManager::tick);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onPlayerPlace);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onPlayerBreak);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onDrops);

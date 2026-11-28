@@ -73,11 +73,13 @@ public final class BioClient {
   event.enqueueWork(()->{
    Payloads.phaseClient=OthinusSky::receive;
    Payloads.domainClient=EncounterPhaseRenderer::receive;
+   Payloads.apexClient=ApexGrandFx::receive;
    var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
    bus.addListener(OthinusSky::color);
    bus.addListener(OthinusSky::fog);
    bus.addListener(OthinusSky::render);
    bus.addListener(EncounterPhaseRenderer::render);
+   bus.addListener(ApexGrandFx::renderPersistent);
   });
  }
 }

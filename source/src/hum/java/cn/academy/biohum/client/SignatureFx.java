@@ -34,6 +34,7 @@ final class SignatureFx {
                         Vec3 from,Vec3 to,Vec3 right,Vec3 up,CastMotion.Style style,
                         float age,float alpha,int layers) {
         if (PrototypeGrandFx.draw(event, buffers, pose, from, to, age, alpha)) return true;
+        if (ApexGrandFx.drawCue(event, buffers, pose, from, to, age, alpha)) return true;
         var shot=new Shot(event,buffers,pose,from,to,right,up,style,age,alpha,layers);
         return switch(event.skill()){
             case "railgun" -> railgun(shot);

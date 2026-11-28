@@ -314,8 +314,14 @@ public final class CombatSkills {
                 yield true;
             }
             case PRESSURE -> {
+                if (skill.id().equals("coronzon_manifest")) {
+                    ApexArtsManager.startCoronzonRitual(world, npc, ground(world, at));
+                }
                 burst(npc, skill, at, true, .45);
                 field(npc, skill, at, radius);
+                if (skill.id().equals("rose_cross_flash")) {
+                    cue(npc, skill, BEAM, hand, at, (float) Math.max(1.2, radius * 0.25));
+                }
                 yield true;
             }
             case BANISH -> banish(npc, skill, target);
@@ -342,6 +348,10 @@ public final class CombatSkills {
                 WorldEffects.region(world, at, radius, WorldEffects.RegionKind.WONDERLAND, npc.getUUID(), duration);
                 WorldEffects.area(world, edit, ground(world, at).add(0, 1, 0), radius, .5,
                         WorldEffects.Change.FORM, skill.power(), duration);
+                Vec3 nearDoor = npc.position().add(Vec3.directionFromRotation(0, npc.castYaw()).scale(2.4));
+                if (nearDoor.distanceToSqr(at) >= 25.0) {
+                    ApexArtsManager.startAliceDoors(world, npc, nearDoor, at);
+                }
                 field(npc, skill, at, radius);
                 yield true;
             }
@@ -355,6 +365,7 @@ public final class CombatSkills {
                     field(npc,skill,center,radius);
                 }else if(skill.id().equals("adikalika")){
                     Vec3 ground=ground(world,at);
+                    ApexArtsManager.startCoronzonRitual(world,npc,ground);
                     WorldEffects.area(world,edit,ground,radius,4,WorldEffects.Change.BREAK,skill.power(),duration);
                     burst(npc,skill,ground,true,.85);
                 }else WorldEffects.area(world,edit,ground(world,at).add(0,1,0),radius,.8,
@@ -419,8 +430,21 @@ public final class CombatSkills {
             case AWAKEN -> {
                 if (skill.id().endsWith("_wings")) npc.spreadWings(skill.id(), duration);
                 npc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duration, 1));
-                if (target != null && npc.validTarget(target)) {
+                if (skill.id().equals("dragon_strike")) {
+                    var fan = ObbSweep.Box3D.frontArc(npc.position().add(0, 1.0, 0), npc.castYaw(),
+                            Math.min(36.0, skill.range()), 11.5, 4.2);
+                    float pwr = RosterBalance.skillPower(npc, skill);
+                    for (var foe : ObbSweep.collect(world, LivingEntity.class, fan, e -> e != npc && npc.validTarget(e))) {
+                        if (foe.hurt(npc.damageSources().indirectMagic(npc, npc), pwr)) {
+                            shove(foe, npc.position(), 1.45);
+                            impact(npc, skill, foe.getBoundingBox().getCenter());
+                        }
+                    }
+                    cue(npc, skill, BEAM, hand, at, 2.2f);
+                } else if (target != null && npc.validTarget(target)) {
                     SkillTrajectory.beam(npc, skill, hand, at, issuer, true, WorldEffects.Change.BREAK, true);
+                } else {
+                    cue(npc, skill, BEAM, hand, at, 1.6f);
                 }
                 field(npc, skill, npc.position(), radius);
                 yield true;
@@ -445,6 +469,9 @@ public final class CombatSkills {
             case IRON_COLOSSUS -> ironColossus(npc,skill,world,edit,at);
             case MANIFEST -> {
                 WorldEffects.region(world,npc.position(),radius,WorldEffects.RegionKind.MANIFEST,npc.getUUID(),duration);
+                if(skill.id().equals("aiwass_manifest")){
+                    ApexArtsManager.startAiwassRefraction(world,npc,Math.max(20.0,radius),Math.max(200,duration));
+                }
                 npc.spreadWings(skill.id(),duration);
                 yield report(npc,skill,target,at,issuer);
             }
@@ -487,7 +514,8 @@ public final class CombatSkills {
 
     public static boolean reflects(HumNpc npc) {
         if(npc.level() instanceof ServerLevel level
-                && WorldEffects.inside(level,npc.position(),WorldEffects.RegionKind.MANIFEST))return false;
+                && (WorldEffects.inside(level,npc.position(),WorldEffects.RegionKind.MANIFEST)
+                    || ApexArtsManager.insideAiwassRefraction(level,npc.position())))return false;
         if (!npc.characterId.equals("accelerator") || npc.controlled()) return false;
         return npc.phaseId().equals(npc.profile().phase()) || npc.guardUntil > npc.level().getGameTime();
     }
@@ -646,6 +674,10 @@ public final class CombatSkills {
         state.putUUID("BioHumObservedSubject", subject.getUUID());
         state.putLong("BioHumObservedBlock", BlockPos.containing(point).asLong());
         if (skill.action() == Skills.Action.DEVICE) state.putString("BioHumDevice", skill.prop());
+        if (skill.id().equals("immortal_talisman")) {
+            LivingEntity enemy = target != null && npc.validTarget(target) ? target : npc.getTarget();
+            ApexArtsManager.startNiangTreasures(level, npc, enemy);
+        }
         if (skill.id().equals("cross_charm")) {
             state.putBoolean("BioHumCrossSealed", !state.getBoolean("BioHumCrossSealed"));
             if (p != null) npc.tell(p, state.getBoolean("BioHumCrossSealed") ? "十字架已封缚吸血杀手。" : "已解除封缚。");
@@ -801,7 +833,12 @@ public final class CombatSkills {
         if (patient != p && patient != npc && !npc.ally(patient)) return false;
         if (npc.distanceTo(patient) > skill.range()) return false;
         float healAmt = Math.max((float) skill.power(), RosterBalance.skillPower(npc, skill) * 2.4f);
-        if (skill.id().equals("komoe_first_aid")) {
+        if (skill.id().equals("nephthys_tears")) {
+            ApexArtsManager.startNephthysTears(level, npc, patient);
+            patient.heal(Math.max(6.0f, healAmt * 0.22f));
+            patient.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 1), npc);
+            field(npc, skill, patient.position(), Math.max(4.0, skill.radius()));
+        } else if (skill.id().equals("komoe_first_aid")) {
             double r = Math.max(8.0, skill.radius());
             for (var ally : level.getEntitiesOfClass(LivingEntity.class, patient.getBoundingBox().inflate(r),
                     a -> a.isAlive() && (a == patient || a == npc || a == p || npc.ally(a)))) {
@@ -1030,16 +1067,24 @@ public final class CombatSkills {
     private static boolean triple(HumNpc npc, Skills.Skill skill, LivingEntity target) {
         var data = npc.getPersistentData();
         if (skill.id().equals("aradia_aid")) {
-            if (target == null || !npc.ally(target) || target.getHealth() >= target.getMaxHealth()) return false;
-            target.heal((float) skill.power());
-            data.putInt("BioHumGoodDeeds", data.getInt("BioHumGoodDeeds") + 1);
+            LivingEntity beneficiary = target != null && npc.ally(target) ? target : npc;
+            float heal = Math.max((float) skill.power(), RosterBalance.skillPower(npc, skill) * 1.5f);
+            beneficiary.heal(heal);
+            if (beneficiary instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.2f, 1.1f);
+            int nextDeeds = Math.min(3, data.getInt("BioHumGoodDeeds") + 1);
+            data.putInt("BioHumGoodDeeds", nextDeeds);
+            Payloads.cue(npc, skill.id(), FIELD, beneficiary.position(), beneficiary.position(), 3.6f, 0, beneficiary.getUUID());
             return true;
         }
         int deeds = data.getInt("BioHumGoodDeeds");
-        if (deeds <= 0 || target == null) return false;
+        if (deeds <= 0 || target == null || npc.windDisrupted()) {
+            Payloads.cue(npc, skill.id(), CANCEL, npc.position(), npc.position(), 2.2f, 2, null);
+            return false;
+        }
         data.remove("BioHumGoodDeeds");
-        target.hurt(npc.damageSources().indirectMagic(npc, npc), (float) (skill.power() * deeds * 3));
-        impact(npc, skill, target.getEyePosition());
+        float dmg = RosterBalance.skillPower(npc, skill) * deeds * 3.0f;
+        target.hurt(npc.damageSources().indirectMagic(npc, npc), dmg);
+        Payloads.cue(npc, skill.id(), IMPACT, target.position(), target.position(), 3.8f, 1, target.getUUID());
         return true;
     }
 

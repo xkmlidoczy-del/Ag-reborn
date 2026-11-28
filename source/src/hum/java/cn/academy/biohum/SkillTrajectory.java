@@ -69,8 +69,14 @@ final class SkillTrajectory {
             case "meltdowner", "meltdowner_sweep", "wounded_beam" -> 0.68;
             case "yuisen" -> 1.15;
             case "curtana_slice" -> 1.45;
-            case "dragon_strike" -> 1.60;
-            default -> Math.clamp(skill.radius() * 0.28, 0.14, 0.95);
+            case "dragon_strike", "dragon_eight_jaw_cage" -> 2.45;
+            case "holy_right", "holy_right_cleave_sky" -> 2.25;
+            case "magick_flaming_sword" -> 1.95;
+            case "horus_aeon_refraction", "white_wing_halo_lance" -> 1.65;
+            case "dragon_breath_beam", "st_george_sanctuary", "rose_cross_flash" -> 1.50;
+            case "taishang_treasure_barrage" -> 1.35;
+            case "cyborg_vector_shift", "valkyrie_swan_charge", "flour_bastion_shift", "shadow_swallow_counter", "fading_crossbow_echo" -> 1.12;
+            default -> Math.clamp(skill.radius() * 0.28, 0.14, 1.05);
         };
     }
 
@@ -158,6 +164,12 @@ final class SkillTrajectory {
                 stop = npc.rightHand();
                 Payloads.cue(npc, "imagine_breaker", Payloads.Cue.CANCEL, stop, stop, 1.25f);
                 break;
+            }
+            if (entity instanceof HumNpc npc && npc.characterId.equals("accelerator")
+                    && !CombatSkills.reflects(npc)
+                    && (WorldEffects.inside(level, npc.position(), WorldEffects.RegionKind.MANIFEST)
+                        || ApexArtsManager.insideAiwassRefraction(level, npc.position()))) {
+                Payloads.cue(npc, "aiwass_manifest", Payloads.Cue.CANCEL, hit.position, hit.position, 1.35f);
             }
             if (entity instanceof HumNpc npc && npc.characterId.equals("accelerator")
                     && CombatSkills.reflects(npc) && (skill == null || skill.action() != Skills.Action.PRESSURE)) {

@@ -18,13 +18,18 @@ import net.minecraft.world.phys.Vec3;
 final class CombatTactics {
     private static final Set<String> UTILITY=Set.of("material_body","saint_mercy","aim_track",
             "teleport_rescue","white_wing_flight","guts_guard","protect_takitsubo","frog_doctor_care",
-            "komoe_first_aid","komoe_lesson","komoe_chalk_guard","bat_home_run_deflect","nana_wire_dome");
+            "komoe_first_aid","komoe_lesson","komoe_chalk_guard","bat_home_run_deflect","nana_wire_dome",
+            "seven_walled_tomb","alice_door_bridge","artificial_halo_suppression","bain_marie_transmute",
+            "secret_chief_command","theosophy_earth_cradle","aiwass_manifest","nephthys_tears","immortal_talisman");
     private static final Set<String> SUPPORT_DEVICES=Set.of("judgment_report","network_triage","enshuu_guidance",
             "ransuu_burst","byouri_switch","coin_ladder","immortal_talisman","komoe_lesson");
     private static final Set<String> ALLOW_DEFENSIVE_RANGE=Set.of("imagine_breaker","cover","vector_guard",
-            "bat_home_run_deflect","nana_wire_dome","komoe_chalk_guard");
+            "bat_home_run_deflect","nana_wire_dome","komoe_chalk_guard","seven_walled_tomb",
+            "zero_thorns_parry","succubus_tail_parry","shadow_swallow_counter","bandage_divide_storm",
+            "bain_marie_transmute","artificial_halo_suppression","steward_spatial_tray");
     private static final Set<String> WIDE=Set.of("wind_plasma","meltdowner_scatter","meltdowner_sweep",
-            "curtana_slice","railgun","yuisen","iron_sand_whip_sweep");
+            "curtana_slice","railgun","yuisen","iron_sand_whip_sweep","dragon_eight_jaw_cage",
+            "holy_right_cleave_sky","magick_flaming_sword","horus_aeon_refraction","white_wing_halo_lance");
     private static final Set<String> TERRAIN=Set.of("railgun","wind_plasma","meltdowner",
             "meltdowner_sweep","wounded_beam","meltdowner_scatter","vector_building_throw",
             "iron_sand_lash","iron_sand_colossus","yuisen","curtana_slice","black_wings","white_wings");
@@ -246,6 +251,33 @@ final class CombatTactics {
                 if(EncounterDomainManager.get(s.world).hasActiveDomain(EncounterDomainManager.KIND_PRIEST))yield 0;
                 yield hasRetreatLane(s.world,n,s.enemy)?154:0;
             }
+            case "seven_walled_tomb" -> (s.attacking()||s.projectile||n.shield()<n.maxShield()*0.6f)?178:0;
+            case "rose_cross_flash" -> s.sight&&d<=k.range()?152:0;
+            case "nephthys_tears" -> (s.support!=null||s.low())?168:0;
+            case "bandage_divide_storm" -> (d<=18.0||s.projectile||s.low())?158:0;
+            case "immortal_talisman" -> (s.attacking()||s.projectile)?162:120;
+            case "taishang_treasure_barrage" -> s.sight&&d<=k.range()?156:0;
+            case "aiwass_manifest" -> !ApexArtsManager.insideAiwassRefraction(s.world,n.position())?166:0;
+            case "horus_aeon_refraction" -> s.sight&&d<=k.range()?160:0;
+            case "holy_right_cleave_sky" -> s.sight&&d>=8.0&&d<=k.range()?164:0;
+            case "norse_throne","hlidskjalf_step" -> s.sight&&d<=k.range()?154:0;
+            case "coronzon_manifest" -> s.sight&&d<=k.range()?160:0;
+            case "magick_flaming_sword" -> s.sight&&d<=k.range()?165:0;
+            case "alice_door_bridge" -> (d>=12.0||s.support!=null)?152:0;
+            case "dragon_eight_jaw_cage","dragon_strike" -> s.sight&&d<=k.range()?166:0;
+            case "ib_feint_dash" -> s.sight&&d>=3.0&&d<=k.range()?158:0;
+            case "dragon_breath_beam","st_george_sanctuary" -> s.sight&&d>=6.0&&d<=k.range()?156:0;
+            case "black_wing_slam","white_wing_halo_lance","dark_matter_rhino_wave","comet_mudra_crash" ->
+                    s.sight&&d<=k.range()?158:0;
+            case "aurora_rising_leap","maid_sonic_suplex","valkyrie_swan_charge","cyborg_vector_shift" ->
+                    s.sight&&d>=4.0&&d<=k.range()?150:0;
+            case "zero_thorns_parry","succubus_tail_parry","shadow_swallow_counter","flour_bastion_shift" ->
+                    (s.projectile||s.attacking()&&d<=12.0)?160:(s.sight&&d<=k.range()?136:0);
+            case "steward_spatial_tray" -> s.sight&&d<=k.range()?154:0;
+            case "bain_marie_transmute","theosophy_earth_cradle","secret_chief_command","artificial_halo_suppression" ->
+                    (s.support!=null||s.low()||s.projectile||d<=18.0)?154:0;
+            case "fading_crossbow_echo","sample_shoggoth_wave","wind_hammer_tempest" ->
+                    s.sight&&d<=k.range()?148:0;
             default -> -1;
         };
         if(authored>=0)return authored;
@@ -368,6 +400,8 @@ final class CombatTactics {
             Vec3 side=new Vec3(-front.z,0,front.x);
             Vec3 center=retreat?npc.position().subtract(front.scale(civilian?5.5:3.6)):enemy.position().subtract(front.scale(preferred));
             if(airborne)center=new Vec3(center.x,npc.getY(),center.z);
+            Vec3 doorShortcut=ApexArtsManager.findAliceShortcut(level,npc,center);
+            if(doorShortcut!=null)center=doorShortcut;
             int sign=(npc.getId()&1)==0?1:-1;
             for(int i=0;i<3;i++){
                 int candidate=(sample+i)%9;

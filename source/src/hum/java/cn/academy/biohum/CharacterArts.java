@@ -104,6 +104,16 @@ final class CharacterArts {
             case "wonderland_corridor" -> WorldEffects.inside(level,aim,WorldEffects.RegionKind.WONDERLAND);
             case "ars_magna_mute" -> open&&target instanceof HumNpc other&&!other.casting().isEmpty()
                     &&npc.getOffhandItem().is(Items.GOLD_NUGGET)&&!npc.windDisrupted();
+            case "seven_walled_tomb" -> true;
+            case "secret_chief_command","artificial_halo_suppression","alice_door_bridge","bain_marie_transmute" ->
+                    WorldEffects.inWorld(level,BlockPos.containing(aim));
+            case "zero_thorns_parry","succubus_tail_parry","shadow_swallow_counter","bandage_divide_storm",
+                 "theosophy_earth_cradle","steward_spatial_tray" -> open || hasIncomingProjectile(npc,14.0);
+            case "ib_feint_dash","dragon_eight_jaw_cage","black_wing_slam","white_wing_halo_lance",
+                 "fading_crossbow_echo","dark_matter_rhino_wave","aurora_rising_leap","sample_shoggoth_wave",
+                 "cyborg_vector_shift","horus_aeon_refraction","magick_flaming_sword","wind_hammer_tempest",
+                 "flour_bastion_shift","hlidskjalf_step","maid_sonic_suplex","valkyrie_swan_charge",
+                 "comet_mudra_crash","taishang_treasure_barrage" -> open;
             default -> false;
         };
     }
@@ -502,8 +512,395 @@ final class CharacterArts {
                 cue(npc,skill,BEAM,origin,other.getEyePosition(),.26f);
                 return true;
             }
-            default -> {return false;}
+            default -> {return applyApexP4(npc,skill,target,at,origin,direction,side,issuer,scaledPower);}
         }
+    }
+
+    private static boolean applyApexP4(HumNpc npc,Skills.Skill skill,LivingEntity target,Vec3 at,Vec3 origin,
+                                       Vec3 direction,Vec3 side,UUID issuer,float scaledPower){
+        var level=(ServerLevel)npc.level();
+        long now=level.getGameTime();
+        int time=Math.max(40,skill.duration());
+        var data=npc.getPersistentData();
+        return switch(skill.id()){
+            case "ib_feint_dash" -> {
+                if(target==null)yield false;
+                EncounterDomainManager.get(level).dispelNear(level,npc.position(),9.0);
+                Vec3 land=CombatSkills.ground(level,target.position().subtract(direction.scale(1.65)));
+                if(Abilities.safeDestination(npc,land))Abilities.teleport(npc,land,false);
+                for(var p:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(4.5),
+                        pr->!pr.onGround()&&pr.getOwner()!=npc))p.discard();
+                var feintSrc=new net.minecraft.world.damagesource.DamageSource(
+                        level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                                .getHolderOrThrow(RosterMove.FEINT),npc);
+                if(target instanceof HumNpc other){other.setShield(0f);other.interrupt();}
+                boolean hurt=target.hurt(feintSrc,scaledPower);
+                if(hurt)CombatSkills.shove(target,npc.position(),1.15);
+                npc.guardUntil=now+36;
+                cue(npc,skill,BEAM,origin,target.getBoundingBox().getCenter(),1.35f);
+                yield true;
+            }
+            case "dragon_eight_jaw_cage" -> {
+                var cage=ObbSweep.Box3D.frontArc(npc.position().add(0,1.1,0),npc.castYaw(),
+                        Math.min(42.0,skill.range()),14.5,4.8);
+                for(var pr:ObbSweep.collect(level,Projectile.class,cage,p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                for(var r:level.getEntitiesOfClass(RuneAnchor.class,npc.getBoundingBox().inflate(24.0),
+                        rn->rn.isAlive()&&!npc.getUUID().equals(rn.creator)))r.discard();
+                int hitCount=0;
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,cage,e->e!=npc&&npc.validTarget(e))){
+                    if(foe instanceof HumNpc otherNpc)otherNpc.setShield(Math.max(0f,otherNpc.shield()*0.25f));
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        CombatSkills.shove(foe,npc.position(),1.65);
+                        cue(npc,skill,IMPACT,foe.getBoundingBox().getCenter(),foe.getBoundingBox().getCenter(),1.45f);
+                        hitCount++;
+                    }
+                }
+                npc.addShield(npc.maxShield()*0.35f,1.2f);
+                cue(npc,skill,BEAM,origin,at,2.4f);
+                field(npc,skill,npc.position(),(float)skill.radius());
+                yield hitCount>0||target!=null;
+            }
+            case "black_wing_slam" -> {
+                npc.spreadWings("black_wings",time);
+                var wingArc=ObbSweep.Box3D.frontArc(npc.position().add(0,1.1,0),npc.castYaw(),26.0,11.0,4.5);
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,wingArc,e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        foe.push(direction.x*1.45,0.78,direction.z*1.45);
+                        foe.hurtMarked=true;
+                        cue(npc,skill,IMPACT,foe.getBoundingBox().getCenter(),foe.getBoundingBox().getCenter(),1.35f);
+                    }
+                }
+                WorldEffects.area(level,WorldEffects.Source.of(npc,issuer),CombatSkills.ground(level,at),
+                        Math.min(8.0,skill.radius()*0.5),1.5,WorldEffects.Change.BREAK,scaledPower*0.2,time);
+                cue(npc,skill,BEAM,origin,at,1.85f);
+                field(npc,skill,npc.position(),(float)skill.radius());
+                yield true;
+            }
+            case "white_wing_halo_lance" -> {
+                npc.spreadWings("white_wings",time);
+                npc.addShield(npc.maxShield()*0.45f,1.35f);
+                npc.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,time,0),npc);
+                SkillTrajectory.directed(npc,skill,origin.add(0,2.5,0),at,skill.range(),scaledPower,
+                        issuer,true,WorldEffects.Change.BREAK,true);
+                field(npc,skill,at,(float)skill.radius());
+                yield true;
+            }
+            case "fading_crossbow_echo" -> {
+                for(int i=-2;i<=2;i++){
+                    Vec3 dir=direction.yRot(i*0.085f);
+                    SkillTrajectory.directed(npc,skill,origin,origin.add(dir.scale(skill.range())),
+                            skill.range(),scaledPower*0.52,issuer,true,null,true);
+                }
+                field(npc,skill,at,(float)skill.radius());
+                yield true;
+            }
+            case "secret_chief_command" -> {
+                double r=Math.max(12.0,skill.radius());
+                for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),LivingEntity::isAlive)){
+                    if(e==npc||npc.ally(e)){
+                        e.heal(Math.max(10f,scaledPower*0.5f));
+                        if(e instanceof HumNpc ally)ally.addShield(ally.maxShield()*0.3f,1.2f);
+                    }else if(npc.validTarget(e)){
+                        e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,time,1),npc);
+                        e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,80,1),npc);
+                        e.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower);
+                    }
+                }
+                field(npc,skill,CombatSkills.ground(level,at),(float)r);
+                yield true;
+            }
+            case "dark_matter_rhino_wave" -> {
+                Vec3 end=origin.add(direction.scale(Math.min(38.0,skill.range())));
+                var corr=ObbSweep.Box3D.alongSegment(origin,end,3.6,2.8);
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,corr,e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        CombatSkills.shove(foe,npc.position(),1.6);
+                        cue(npc,skill,IMPACT,foe.getBoundingBox().getCenter(),foe.getBoundingBox().getCenter(),1.25f);
+                    }
+                }
+                WorldEffects.area(level,WorldEffects.Source.of(npc,issuer),CombatSkills.ground(level,at).add(0,0.8,0),
+                        4.5,1.0,WorldEffects.Change.FORM,scaledPower*0.25,time);
+                cue(npc,skill,BEAM,origin,at,1.6f);
+                yield true;
+            }
+            case "aurora_rising_leap" -> {
+                Vec3 dash=CombatSkills.ground(level,at.subtract(direction.scale(2.2)));
+                if(Abilities.safeDestination(npc,dash))Abilities.teleport(npc,dash,false);
+                else npc.push(direction.x*1.35,0.62,direction.z*1.35);
+                double r=Math.max(8.0,skill.radius());
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        CombatSkills.shove(foe,at,1.45);
+                    }
+                }
+                cue(npc,skill,BEAM,origin,at,1.8f);
+                cue(npc,skill,IMPACT,at,at,(float)r);
+                yield true;
+            }
+            case "artificial_halo_suppression" -> {
+                double r=Math.max(16.0,skill.radius());
+                npc.spreadWings("fuse_wings",time);
+                npc.addShield(npc.maxShield()*0.4f,1.3f);
+                for(var e:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),LivingEntity::isAlive)){
+                    if(npc.ally(e)&&e instanceof HumNpc ally){
+                        ally.addShield(ally.maxShield()*0.3f,1.2f);
+                    }else if(e!=npc&&npc.validTarget(e)){
+                        if(e instanceof HumNpc foeNpc&&!foeNpc.casting().isEmpty())foeNpc.interrupt();
+                        e.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower);
+                    }
+                }
+                field(npc,skill,npc.position(),(float)r);
+                yield true;
+            }
+            case "sample_shoggoth_wave" -> {
+                var wave=ObbSweep.Box3D.frontArc(npc.position().add(0,1.0,0),npc.castYaw(),24.0,9.5,3.2);
+                int drained=0;
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,wave,e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,100,2),npc);
+                        foe.addEffect(new MobEffectInstance(MobEffects.WITHER,80,1),npc);
+                        CombatSkills.shove(foe,npc.position(),1.15);
+                        drained++;
+                    }
+                }
+                if(drained>0)npc.addShield(npc.maxShield()*0.18f*drained,1.25f);
+                field(npc,skill,at,(float)skill.radius());
+                yield true;
+            }
+            case "cyborg_vector_shift" -> {
+                Vec3 flank=CombatSkills.ground(level,npc.position().add(side.scale((npc.tickCount&1)==0?4.5:-4.5)));
+                if(Abilities.safeDestination(npc,flank))Abilities.teleport(npc,flank,false);
+                SkillTrajectory.directed(npc,skill,npc.getEyePosition(),at,skill.range(),scaledPower,
+                        issuer,true,WorldEffects.Change.SCORCH,true);
+                yield true;
+            }
+            case "horus_aeon_refraction" -> {
+                ApexArtsManager.startAiwassRefraction(level,npc,Math.max(24.0,skill.radius()),time);
+                WorldEffects.region(level,npc.position(),skill.radius(),WorldEffects.RegionKind.MANIFEST,npc.getUUID(),time);
+                if(target instanceof HumNpc foeNpc)foeNpc.setShield(0f);
+                SkillTrajectory.directed(npc,skill,origin,at,skill.range(),scaledPower,issuer,true,WorldEffects.Change.SCORCH,true);
+                field(npc,skill,npc.position(),(float)skill.radius());
+                yield true;
+            }
+            case "magick_flaming_sword" -> {
+                Vec3 floor=CombatSkills.ground(level,at);
+                ApexArtsManager.startCoronzonRitual(level,npc,floor);
+                double r=Math.max(12.0,skill.radius());
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(floor,floor).inflate(r),
+                        e->e!=npc&&npc.validTarget(e))){
+                    if(foe instanceof HumNpc foeNpc)foeNpc.setShield(Math.max(0f,foeNpc.shield()*0.2f));
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        foe.igniteForSeconds(5);
+                        CombatSkills.shove(foe,floor,1.55);
+                    }
+                }
+                WorldEffects.area(level,WorldEffects.Source.of(npc,issuer),floor,Math.min(10.0,r*0.6),2.0,
+                        WorldEffects.Change.SCORCH,scaledPower*0.25,time);
+                cue(npc,skill,BEAM,floor.add(0,32,0),floor,2.4f);
+                field(npc,skill,floor,(float)r);
+                yield true;
+            }
+            case "wind_hammer_tempest" -> {
+                double r=Math.max(10.0,skill.radius());
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        foe.push(0,0.68,0);
+                        foe.hurtMarked=true;
+                        foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,time,2),npc);
+                    }
+                }
+                field(npc,skill,at,(float)r);
+                yield true;
+            }
+            case "flour_bastion_shift" -> {
+                npc.parryUntil=now+36;
+                npc.addShield(npc.maxShield()*0.35f,1.25f);
+                for(var pr:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(6.5),
+                        p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                SkillTrajectory.directed(npc,skill,origin,at,skill.range(),scaledPower,issuer,true,null,true);
+                field(npc,skill,npc.position(),6.5f);
+                yield true;
+            }
+            case "zero_thorns_parry" -> {
+                npc.parryUntil=now+32;
+                var swordArc=ObbSweep.Box3D.frontArc(npc.position().add(0,1.0,0),npc.castYaw(),12.0,5.5,2.5);
+                for(var pr:ObbSweep.collect(level,Projectile.class,swordArc,p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                for(var foe:ObbSweep.collect(level,LivingEntity.class,swordArc,e->e!=npc&&npc.validTarget(e))){
+                    foe.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+                    if(foe instanceof HumNpc foeNpc)foeNpc.setShield(0f);
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        foe.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,time,2),npc);
+                        CombatSkills.shove(foe,npc.position(),1.25);
+                    }
+                }
+                cue(npc,skill,BEAM,origin,at,1.45f);
+                yield true;
+            }
+            case "hlidskjalf_step" -> {
+                double r=Math.max(9.0,skill.radius());
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        Vec3 pull=at.subtract(foe.position()).multiply(0.35,0.1,0.35);
+                        foe.push(pull.x,0.32,pull.z);
+                        foe.hurtMarked=true;
+                        foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,70,2),npc);
+                    }
+                }
+                Payloads.cue(npc,skill.id(),FIELD,origin,at,(float)r);
+                yield true;
+            }
+            case "maid_sonic_suplex" -> {
+                Vec3 land=CombatSkills.ground(level,at.subtract(direction.scale(1.8)));
+                if(Abilities.safeDestination(npc,land))Abilities.teleport(npc,land,false);
+                double r=Math.max(8.0,skill.radius());
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
+                        foe.push(0,0.72,0);
+                        foe.hurtMarked=true;
+                    }
+                }
+                cue(npc,skill,BEAM,origin,at,1.5f);
+                cue(npc,skill,IMPACT,at,at,(float)r);
+                yield true;
+            }
+            case "valkyrie_swan_charge" -> {
+                Vec3 dashEnd=CombatSkills.ground(level,origin.add(direction.scale(Math.min(18.0,npc.distanceTo(target!=null?target:npc)+2.0))));
+                if(Abilities.safeDestination(npc,dashEnd))Abilities.teleport(npc,dashEnd,false);
+                SkillTrajectory.directed(npc,skill,origin,at,skill.range(),scaledPower,issuer,true,null,false);
+                yield true;
+            }
+            case "comet_mudra_crash" -> {
+                Vec3 floor=CombatSkills.ground(level,at);
+                double r=Math.max(14.0,skill.radius());
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(floor,floor).inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        CombatSkills.shove(foe,floor,1.75);
+                    }
+                }
+                WorldEffects.area(level,WorldEffects.Source.of(npc,issuer),floor,Math.min(10.0,r*0.55),2.2,
+                        WorldEffects.Change.UPLIFT,scaledPower*0.25,time);
+                cue(npc,skill,BEAM,floor.add(-4,24,-4),floor,2.2f);
+                cue(npc,skill,IMPACT,floor,floor,(float)r);
+                yield true;
+            }
+            case "bandage_divide_storm" -> {
+                double r=Math.max(16.0,skill.radius());
+                npc.heal(Math.max(24f,npc.getMaxHealth()*0.06f));
+                npc.addShield(npc.maxShield()*0.30f,1.25f);
+                for(var pr:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(r),
+                        p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        CombatSkills.shove(foe,npc.position(),1.35);
+                    }
+                }
+                ApexArtsManager.startNephthysTears(level,npc,npc);
+                field(npc,skill,npc.position(),(float)r);
+                yield true;
+            }
+            case "taishang_treasure_barrage" -> {
+                ApexArtsManager.startNiangTreasures(level,npc,target);
+                SkillTrajectory.directed(npc,skill,origin.add(0,3.5,0),at,skill.range(),scaledPower,issuer,true,null,true);
+                cue(npc,skill,IMPACT,at,at,2.2f);
+                yield true;
+            }
+            case "alice_door_bridge" -> {
+                Vec3 doorA=npc.position().add(direction.scale(2.4));
+                Vec3 doorB=at.distanceToSqr(doorA)<36.0?npc.position().add(direction.scale(18.0)):at;
+                ApexArtsManager.startAliceDoors(level,npc,doorA,doorB);
+                double r=Math.max(10.0,skill.radius()*0.55);
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(doorB,doorB).inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        foe.addEffect(new MobEffectInstance(MobEffects.LEVITATION,35,1),npc);
+                    }
+                }
+                Payloads.cue(npc,skill.id(),MOVE,doorA,doorB,1.8f);
+                yield true;
+            }
+            case "theosophy_earth_cradle" -> {
+                double r=Math.max(14.0,skill.radius());
+                for(var pr:level.getEntitiesOfClass(Projectile.class,new AABB(at,at).inflate(r),
+                        p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),LivingEntity::isAlive)){
+                    if(e==npc||npc.ally(e)){
+                        e.heal(Math.max(12f,scaledPower*0.45f));
+                        e.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1),npc);
+                    }else if(npc.validTarget(e)){
+                        if(e instanceof HumNpc foeNpc&&!foeNpc.casting().isEmpty())foeNpc.interrupt();
+                        e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,time,1),npc);
+                        e.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower);
+                    }
+                }
+                field(npc,skill,CombatSkills.ground(level,at),(float)r);
+                yield true;
+            }
+            case "steward_spatial_tray" -> {
+                if(npc.windDisrupted()){
+                    Payloads.cue(npc,skill.id(),CANCEL,npc.position(),npc.position(),2.0f,2,null);
+                    yield false;
+                }
+                long trayUntil=data.getLong("BioHumTrayReadyUntil");
+                if(trayUntil<=now){
+                    data.putLong("BioHumTrayReadyUntil",now+240);
+                    npc.parryUntil=now+30;
+                    npc.addShield(npc.maxShield()*0.25f,1.15f);
+                    for(var pr:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(8.0),
+                            p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                    Payloads.cue(npc,skill.id(),FIELD,npc.position(),at,3.6f,0,target==null?null:target.getUUID());
+                    yield true;
+                }
+                data.remove("BioHumTrayReadyUntil");
+                if(target!=null&&npc.validTarget(target)){
+                    target.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower*2.4f);
+                    CombatSkills.shove(target,npc.position(),1.4);
+                }
+                Payloads.cue(npc,skill.id(),IMPACT,origin,at,4.0f,1,target==null?null:target.getUUID());
+                yield true;
+            }
+            case "succubus_tail_parry" -> {
+                npc.parryUntil=now+30;
+                double r=Math.max(9.0,skill.radius());
+                for(var pr:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(r),
+                        p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                for(var foe:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),e->e!=npc&&npc.validTarget(e))){
+                    if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
+                        foe.setTicksFrozen(Math.max(foe.getTicksFrozen(),time));
+                        foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,time,2),npc);
+                    }
+                }
+                field(npc,skill,npc.position(),(float)r);
+                yield true;
+            }
+            case "bain_marie_transmute" -> {
+                double r=Math.max(14.0,skill.radius());
+                for(var pr:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(r),
+                        p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
+                for(var ally:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),
+                        e->e.isAlive()&&(e==npc||npc.ally(e)))){
+                    ally.heal(Math.max(18f,scaledPower*0.85f));
+                    ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION,time,1),npc);
+                    if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.4f,1.3f);
+                }
+                field(npc,skill,npc.position(),(float)r);
+                yield true;
+            }
+            case "shadow_swallow_counter" -> {
+                int swallowed=0;
+                for(var pr:level.getEntitiesOfClass(Projectile.class,npc.getBoundingBox().inflate(12.0),
+                        p->!p.onGround()&&p.getOwner()!=npc)){pr.discard();swallowed++;}
+                double boost=1.0+Math.min(1.2,swallowed*0.25);
+                SkillTrajectory.directed(npc,skill,origin,at,skill.range(),scaledPower*boost,issuer,true,null,true);
+                field(npc,skill,npc.position(),10.0f);
+                yield true;
+            }
+            case "seven_walled_tomb" -> {
+                ApexArtsManager.startCrcSevenWalls(level,npc);
+                npc.addShield(npc.maxShield()*0.55f,1.4f);
+                field(npc,skill,npc.position(),6.8f);
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     private static boolean blockedByRightHand(HumNpc npc,LivingEntity target,Vec3 from,Vec3 to) {

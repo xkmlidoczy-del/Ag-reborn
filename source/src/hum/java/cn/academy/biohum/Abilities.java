@@ -205,9 +205,21 @@ public final class Abilities {
   if(OthinusRewrite.protect(e))return;
   if(CharacterArts.screenDamage(e))return;
   if(CombatSkills.protect(e))return;
-  if(e.getEntity() instanceof HumNpc defender && !defender.level().isClientSide){
-   defender.lastHurtGameTime=defender.level().getGameTime();
-   if(defender.characterId.equals("kinuhata") && defender.guardUntil>defender.level().getGameTime()
+  if(e.getEntity() instanceof HumNpc defender && defender.level() instanceof ServerLevel srvLevel){
+   defender.lastHurtGameTime=srvLevel.getGameTime();
+   if(defender.characterId.equals("accelerator")
+     && (WorldEffects.inside(srvLevel,defender.position(),WorldEffects.RegionKind.MANIFEST)
+         || ApexArtsManager.insideAiwassRefraction(srvLevel,defender.position()))
+     && e.getSource().getEntity()!=null){
+    Payloads.cue(defender,"aiwass_manifest",Payloads.Cue.CANCEL,defender.getEyePosition(),defender.getEyePosition(),1.35f);
+   }
+   boolean ibDirect=e.getSource().getDirectEntity() instanceof HumNpc atk && atk.characterId.equals("touma");
+   if(!ibDirect && !e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
+     && ApexArtsManager.absorbWithCrcWall(srvLevel,defender,e.getSource().getEntity(),e.getAmount())){
+    e.setAmount(e.getAmount()*0.05f);
+    return;
+   }
+   if(defender.characterId.equals("kinuhata") && defender.guardUntil>srvLevel.getGameTime()
      && e.getSource().getEntity()!=null
      && defender.getLookAngle().dot(e.getSource().getEntity().position().subtract(defender.position()).normalize())>-.15){
     e.setAmount(e.getAmount()*.40f);
