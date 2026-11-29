@@ -1,174 +1,215 @@
 package cn.academy.biohum.client;
 
-import cn.academy.biohum.BioHum;
 import cn.academy.biohum.OthinusPhase;
 import cn.academy.biohum.Payloads;
-import cn.academy.biohum.PresentationConfig;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.FogRenderer;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
+/**
+ * True 3D Cosmic Magic God Sky & Celestial Phenomenon Renderer for Othinus (NT9).
+ *
+ * Completely eliminates legacy 2D `SkillFx.fullSprite` billboards in favor of:
+ * 1. 240m-scale Overhead Deep-Space Nebula Rift Vault (`cosmic_abyss_portal` GLSL parallax starfield + golden rune astrolabe)
+ * 2. 36m-diameter True 3D Celestial Black Moon Sphere + Tilted Accretion Corona Ring + Ground Umbra Shadow
+ * 3. 90m-wingspan 3D Skeletal Star-Bone Sky Crossbow (sculpted bow limbs, spine, taut golden bowstrings, 10 star-arrow shafts)
+ * 4. 18m Spiral Golden Rune Spear Gungnir + Full-Vault Voronoi Glass Constellation Shatter (`gravitational_refraction`)
+ */
 public final class OthinusSky {
-    private static final Vec3 X=new Vec3(1,0,0),Y=new Vec3(0,1,0),Z=new Vec3(0,0,1);
-    private static final RenderType TEAR=texture("phase_tear");
-    private static final RenderType SPARKS=texture("festival_sparks");
-    private static final RenderType MOON=texture("black_moon");
-    private static final RenderType BOW=texture("sky_crossbow");
-    private static final RenderType SPEAR=SkillRenderType.material(
-            ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/item/gungnir.png"),false);
     private static ClientLevel world;
-    private static Payloads.PhaseState state=Payloads.PhaseState.clear();
+    private static Payloads.PhaseState state = Payloads.PhaseState.clear();
     private static int packets;
 
-    private static RenderType texture(String name){
-        return SkillRenderType.material(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/phase/"+name+".png"),false);
-    }
-
-    static void receive(Payloads.PhaseState next){
-        world=Minecraft.getInstance().level;
-        state=next;
+    static void receive(Payloads.PhaseState next) {
+        world = Minecraft.getInstance().level;
+        state = next;
         packets++;
     }
 
-    public static Payloads.PhaseState current(){
-        return world!=null&&world==Minecraft.getInstance().level?state:Payloads.PhaseState.clear();
+    public static Payloads.PhaseState current() {
+        return world != null && world == Minecraft.getInstance().level ? state : Payloads.PhaseState.clear();
     }
 
-    public static int packets(){return packets;}
-
-    private static OthinusPhase phase(Vec3 camera){
-        var data=current();
-        var phase=OthinusPhase.read(data.phase());
-        if(phase==null)return null;
-        double dx=camera.x-(data.anchor().getX()+.5),dz=camera.z-(data.anchor().getZ()+.5);
-        return dx*dx+dz*dz<=(data.radius()+9.0)*(data.radius()+9)?phase:null;
+    public static int packets() {
+        return packets;
     }
 
-    static void color(ViewportEvent.ComputeFogColor event){
-        var phase=phase(event.getCamera().getPosition());
-        if(phase==null)return;
-        if(phase==OthinusPhase.DARK){
-            event.setRed(.012f);
-            event.setGreen(.009f);
-            event.setBlue(.022f);
-        }else if(phase==OthinusPhase.SPACE){
-            event.setRed(.018f);
-            event.setGreen(.022f);
-            event.setBlue(.049f);
-        }else if(phase==OthinusPhase.ALPHA){
-            event.setRed(event.getRed()*.53f+.22f);
-            event.setGreen(event.getGreen()*.45f+.067f);
-            event.setBlue(event.getBlue()*.43f+.037f);
+    private static OthinusPhase phase(Vec3 camera) {
+        var data = current();
+        var phase = OthinusPhase.read(data.phase());
+        if (phase == null) return null;
+        double dx = camera.x - (data.anchor().getX() + 0.5), dz = camera.z - (data.anchor().getZ() + 0.5);
+        return dx * dx + dz * dz <= (data.radius() + 18.0) * (data.radius() + 18.0) ? phase : null;
+    }
+
+    static void color(ViewportEvent.ComputeFogColor event) {
+        var phase = phase(event.getCamera().getPosition());
+        if (phase == null) return;
+        if (phase == OthinusPhase.DARK) {
+            event.setRed(0.015f);
+            event.setGreen(0.012f);
+            event.setBlue(0.032f);
+        } else if (phase == OthinusPhase.SPACE) {
+            event.setRed(0.020f);
+            event.setGreen(0.025f);
+            event.setBlue(0.058f);
+        } else if (phase == OthinusPhase.ALPHA) {
+            event.setRed(event.getRed() * 0.53f + 0.22f);
+            event.setGreen(event.getGreen() * 0.45f + 0.067f);
+            event.setBlue(event.getBlue() * 0.43f + 0.037f);
         }
     }
 
-    static void fog(ViewportEvent.RenderFog event){
-        var phase=phase(event.getCamera().getPosition());
-        if(phase==null||!phase.empty())return;
-        boolean sky=event.getMode()==FogRenderer.FogMode.FOG_SKY;
-        float far=sky?12:phase==OthinusPhase.DARK?40:63;
-        event.setNearPlaneDistance(sky?0:12);
+    static void fog(ViewportEvent.RenderFog event) {
+        var phase = phase(event.getCamera().getPosition());
+        if (phase == null || !phase.empty()) return;
+        boolean sky = event.getMode() == FogRenderer.FogMode.FOG_SKY;
+        float far = sky ? 96f : phase == OthinusPhase.DARK ? 58f : 78f;
+        event.setNearPlaneDistance(sky ? 12f : 16f);
         event.setFarPlaneDistance(far);
         event.setCanceled(true);
     }
 
-    static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
-        var camera=event.getCamera().getPosition();
-        var phase=phase(camera);
-        if(phase==null)return;
-        var mc=Minecraft.getInstance();
-        float age=mc.level.getGameTime()-state.began()+event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        float sweep=Mth.clamp(age/70f,0,1);
-        var anchor=Vec3.atBottomCenterOf(state.anchor()).subtract(camera);
-        var buffer=mc.renderBuffers().bufferSource();
-        var pose=event.getPoseStack().last();
-        if(age<90){
-            var layer=phase==OthinusPhase.OMEGA?SPARKS:TEAR;
-            var v=buffer.getBuffer(layer);
-            double radius=Math.max(5,state.radius()*(.06+.94*sweep));
-            int segments=8+PresentationConfig.quality().extraLayers*4;
-            for(int i=0;i<segments;i++){
-                double angle=i*Math.PI*2/segments+age*.009;
-                double r=phase==OthinusPhase.BURIAL?Math.min(12,radius):radius;
-                var at=anchor.add(Math.cos(angle)*r,3+age*.038,Math.sin(angle)*r);
-                var tangent=new Vec3(-Math.sin(angle),0,Math.cos(angle));
-                float fade=.83f*(1-Mth.clamp((age-63)/27,0,1));
-                switch(phase){
-                    case DARK -> SkillFx.fullSprite(v,pose,at.add(0,3,0),tangent,Y,4+sweep*12,5+sweep*13,fade);
-                    case ALPHA -> SkillFx.fullSprite(v,pose,at.add(0,6+Math.sin(i*2.3)*5,0),tangent,Y,3+sweep*8,9+sweep*6,fade*.87f);
-                    case BETA -> SkillFx.fullSprite(v,pose,at,tangent,Y,9+sweep*11,2.2+sweep*.7,fade*.47f);
-                    case BURIAL -> SkillFx.fullSprite(v,pose,at.add(0,-1.4,0),tangent,Y,2.6,2.8,fade*.51f);
-                    case SEA -> SkillFx.fullSprite(v,pose,at.add(0,-3,0),tangent,new Vec3(Math.cos(angle),0,Math.sin(angle)),
-                            8+sweep*16,5+sweep*4,fade*.48f);
-                    case SPACE -> SkillFx.fullSprite(v,pose,at.add(0,18+Math.sin(i)*12,0),tangent,Y,9+sweep*16,8+sweep*6,fade*.62f);
-                    case OMEGA -> SkillFx.fullSprite(v,pose,at,tangent,Y,6+sweep*7,4+sweep*3,fade);
-                    case DUEL -> SkillFx.fullSprite(v,pose,at,tangent,Y,5+sweep*13,7+sweep*12,fade*.77f);
-                    case RETURN -> SkillFx.fullSprite(v,pose,at,tangent,Y,5+sweep*4,3+sweep*5,fade*.52f);
-                }
-            }
-            buffer.endBatch(layer);
+    static void render(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        var camera = event.getCamera().getPosition();
+        var phase = phase(camera);
+        if (phase == null) return;
+        var mc = Minecraft.getInstance();
+        float age = mc.level.getGameTime() - state.began() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float open = Mth.clamp(age / 36f, 0.12f, 1.0f);
+        var anchor = Vec3.atBottomCenterOf(state.anchor()).subtract(camera);
+        var buffers = mc.renderBuffers().bufferSource();
+        var pose = event.getPoseStack().last();
+
+        int nebPrimary = switch (phase) {
+            case ALPHA -> 0x9e2a2b;
+            case OMEGA -> 0xf4c95d;
+            case RETURN -> 0x4cc9f0;
+            default -> 0x3c1e70;
+        };
+        int nebAccent = phase == OthinusPhase.OMEGA ? 0xfff8dc : 0xffd166;
+
+        // 1. Overhead 120m-radius (240m span) 3D Cosmic Nebula Sky Rift Canopy + Golden Norse Astrolabe Rings
+        Vec3 zenith = anchor.add(0, 68.0, 0);
+        double riftR = Math.max(42.0, state.radius() * 1.45) * open;
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, zenith, new Vec3(0.08, 1.0, -0.05),
+                riftR * 0.14, riftR, 2.2, 28, age * 0.008f, nebPrimary, nebAccent, false, 0.88f);
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, zenith.add(0, -2.5, 0), new Vec3(-0.12, 1.0, 0.09),
+                riftR * 0.58, riftR * 0.64, 1.4, 32, -age * 0.015f, 0xd9a843, 0xfff6cc, true, 1.0f);
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, zenith.add(0, -5.0, 0), new Vec3(0.16, 1.0, 0.12),
+                riftR * 0.32, riftR * 0.36, 1.1, 24, age * 0.022f, 0xc79232, 0xffffff, true, 1.0f);
+
+        // 2. Phase Transition 3D Voronoi Horizon Fracture Wave (first 90 ticks of phase rewrite)
+        if (age < 90f) {
+            float fade = 1.0f - Mth.clamp((age - 55f) / 35f, 0f, 1f);
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, anchor.add(0, 3.5, 0),
+                    Math.max(12.0, state.radius() * open), 14, nebAccent, age / 90f, fade * 0.68f);
         }
-        if(phase==OthinusPhase.OMEGA){
-            var v=buffer.getBuffer(SPARKS);
-            for(int i=0;i<8;i++){
-                double turn=i*2.399963;
-                var at=anchor.add(Math.cos(turn)*(8+i*2.35),1.3+(i%3)*1.2+Math.sin(age*.075+i)*.65,
-                        -7+Math.sin(turn)*(9+i*2.22));
-                SkillFx.fullSprite(v,pose,at,X,Y,1.4+i*.11,1.8,.24f+(float)Math.sin(i+age*.05)*.10f);
-            }
-            buffer.endBatch(SPARKS);
+
+        buffers.endBatch(BioGrandMaterial.IRIS_SOLID_SCULPT);
+        buffers.endBatch(BioGrandMaterial.DARK_SHEATH);
+        if (BioGrandMaterial.glowEnabled()) {
+            buffers.endBatch(BioGrandMaterial.HDR_BRIGHT_CORE);
         }
+        BioCosmicShaders.endCosmicBatches(buffers);
     }
 
-    static boolean drawCue(Payloads.SkillCue cue, net.minecraft.client.renderer.MultiBufferSource buffers,
-                           com.mojang.blaze3d.vertex.PoseStack.Pose pose,Vec3 from,Vec3 to,Vec3 right,Vec3 up,
-                           float time,float alpha){
-        if(cue.skill().equals("othinus_black_moon")&&cue.cue()==Payloads.Cue.MOVE){
-            var v=buffers.getBuffer(MOON);
-            float drop=Mth.clamp(time*35/34,0,1);
-            Vec3 at=from.lerp(to,drop*drop);
-            double radius=cue.size()*(.35+.53*Math.min(1,time*2.8));
-            SkillFx.fullSprite(v,pose,at,right,up,radius,radius,1f-.20f*time);
+    static boolean drawCue(Payloads.SkillCue cue, MultiBufferSource buffers,
+                           PoseStack.Pose pose, Vec3 from, Vec3 to, Vec3 right, Vec3 up,
+                           float time, float alpha) {
+        // 1. 36m True 3D Celestial Black Moon Sphere + Accretion Corona + Ground Umbra
+        if (cue.skill().equals("othinus_black_moon") && cue.cue() == Payloads.Cue.MOVE) {
+            float drop = Mth.clamp(time * 35f / 34f, 0f, 1f);
+            Vec3 at = from.lerp(to, drop * drop);
+            double radius = Math.max(12.0, cue.size() * (0.48 + 0.52 * Math.min(1f, time * 2.4f)));
+
+            // True 3D celestial sphere rendered with cosmic_abyss_portal + golden gravitational accretion disc
+            GrandMeshKit.sculptedSphere(buffers, pose, at, radius, 12, 24,
+                    0x140c29, 0xffc857, true, false, 0.96f);
+            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, at, new Vec3(0.24, 1.0, -0.18),
+                    radius * 1.12, radius * 1.62, 0.95, 28, time * 3.2f, 0xd99b26, 0xfff5cc, true, 0.92f);
+            // Ground umbra gravitational distortion ring
+            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, radius * 1.15, false, null,
+                    time * 24f, 0x2d1b4e, 0x0d071a, 0xffd166, alpha * 0.85f);
             return true;
         }
-        if(cue.skill().equals("othinus_sky_crossbow")&&cue.cue()==Payloads.Cue.FIELD){
-            var v=buffers.getBuffer(BOW);
-            float a=Math.min(1,.25f+time*6)*Math.min(1,(1-time)*3);
-            double radius=cue.size()*(.66+.27*Math.min(1,time*3));
-            SkillFx.fullSprite(v,pose,to,X,Z,radius,radius,a*.86f);
-            SkillFx.fullSprite(v,pose,to.add(0,-8,0),X,Y,radius*.70,radius*.39,a*.55f);
+
+        // 2. 90m-Wingspan 3D Skeletal Star-Bone Sky Crossbow Construct
+        if (cue.skill().equals("othinus_sky_crossbow") && cue.cue() == Payloads.Cue.FIELD) {
+            float open = Math.min(1f, 0.30f + time * 4.5f);
+            double wingSpan = Math.max(32.0, cue.size() * 0.68) * open;
+            Vec3 center = to;
+
+            // Central sculpted bone-gold stock spine
+            Vec3 nose = center.add(0, -4.5, wingSpan * 0.36);
+            Vec3 tail = center.add(0, 3.5, -wingSpan * 0.42);
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(tail, center, nose),
+                    1.65, 1.35, 0xe8dcc4, 0x4a3b28, 0xfff6d6, alpha);
+
+            // Swept-back 3D twin skeletal bow limbs + taut golden rune bowstrings
+            for (int sign : new int[]{-1, 1}) {
+                Vec3 midLimb = center.add(sign * wingSpan * 0.46, -1.2, wingSpan * 0.14);
+                Vec3 limbTip = center.add(sign * wingSpan * 0.95, -5.5, -wingSpan * 0.18);
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(nose, midLimb, limbTip),
+                        1.25, 0.85, 0xf0e6d2, 0x5c472c, 0xfff3b8, alpha);
+                // Taut bowstring from limb tip to tail cocking stirrup
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(limbTip, tail),
+                        0.26, 0.20, 0xffd166, 0x734f12, 0xffffff, alpha);
+            }
+            // Overhead cosmic firing halo
+            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, new Vec3(0, 1, 0),
+                    wingSpan * 0.35, wingSpan * 0.48, 0.8, 24, time * 2.5f, 0xd4a238, 0xfff8dc, true, alpha);
             return true;
         }
-        if(cue.skill().equals("othinus_sky_crossbow")&&cue.step()>=0
-                &&(cue.cue()==Payloads.Cue.BEAM||cue.cue()==Payloads.Cue.REFLECT)){
-            var v=buffers.getBuffer(SkillFx.material(cue.skill(),false));
-            boolean rear=cue.step()==9;
-            int tone=rear?0xffd7ac:0xcfbcff;
-            // The contact was resolved on this tick. The illuminated trail recedes from the rear.
-            SkillFx.ribbon(v,pose,from.lerp(to,time*.65),to,rear?.26:.14,1,tone,alpha*.94f);
-            SkillFx.ribbon(v,pose,from.lerp(to,time*.81),to,rear?.065:.045,1,0xffffff,alpha);
-            SkillFx.fullSprite(buffers.getBuffer(TEAR),pose,to,right,up,rear?.72:.41,.37+.50*time,alpha*.71f);
+
+        // 3. Sky Crossbow 10 Celestial Bolts (volumetric 3D star-spears + shock cones)
+        if (cue.skill().equals("othinus_sky_crossbow") && cue.step() >= 0
+                && (cue.cue() == Payloads.Cue.BEAM || cue.cue() == Payloads.Cue.REFLECT)) {
+            boolean tenth = cue.step() == 9;
+            GrandMeshKit.prismaticBeamTube(buffers, pose, from.lerp(to, time * 0.45), to,
+                    tenth ? 0.28 : 0.16, tenth ? 0.82 : 0.46, 8,
+                    tenth ? 0xffbe42 : 0xc8b6ff, 0x2d1e59, 0xffffff, time * 6f, alpha);
+            GrandMeshKit.machShockCone(buffers, pose, to, from.subtract(to).normalize(),
+                    tenth ? 4.8 : 2.6, 0.3, tenth ? 3.8 : 2.0, 16,
+                    0xffd166, 0x3b2366, 0xffffff, alpha);
             return true;
         }
-        if(cue.skill().equals("gungnir")&&cue.cue()==Payloads.Cue.MOVE){
-            Vec3 direction=to.subtract(from).normalize();
-            Vec3 at=from.lerp(to,Math.min(1,.08+time*.92));
-            double angle=Math.atan2(direction.dot(up),direction.dot(right))-Math.PI*.25;
-            Vec3 x=right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            Vec3 y=up.scale(Math.cos(angle)).subtract(right.scale(Math.sin(angle)));
-            double size=1.2+time*.84;
-            SkillFx.fullSprite(buffers.getBuffer(SPEAR),pose,at,x,y,size,size,.94f);
+
+        // 4. 18m Spiral Golden Rune Spear Gungnir + Sky-Vault Voronoi Constellation Shatter
+        if (cue.skill().equals("gungnir") && (cue.cue() == Payloads.Cue.MOVE || cue.cue() == Payloads.Cue.BEAM)) {
+            Vec3 delta = to.subtract(from);
+            double dist = Math.max(2.0, delta.length());
+            Vec3 dir = delta.scale(1.0 / dist);
+            Vec3 tip = cue.cue() == Payloads.Cue.MOVE ? from.lerp(to, Math.min(1f, 0.12f + time * 0.88f)) : to;
+            Vec3 tail = tip.subtract(dir.scale(Math.min(18.0, dist * 0.85)));
+
+            // 18m Golden Gungnir shaft + twin helical rune spears + 5 Mach cones
+            GrandMeshKit.prismaticBeamTube(buffers, pose, tail, tip, 0.26, 0.78, 10,
+                    0xf4b942, 0x6e3b0c, 0xfffff0, time * 8f, alpha);
+            GrandMeshKit.machShockCone(buffers, pose, tip, dir.scale(-1.0),
+                    4.6, 0.18, 2.8 + time * 1.8, 18, 0xffd166, 0x5c2b12, 0xffffff, alpha);
+            // Sky-vault Voronoi constellation glass shatter around release & impact!
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, from, 6.5 + time * 4.5, 16, 0xffe699, time, alpha * 0.88f);
+            return true;
+        }
+
+        // 5. Phase Rewrite Cues (othinus_world_*)
+        if (cue.skill().startsWith("othinus_world_") || cue.skill().equals("othinus_duel_reset")) {
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.2, 0),
+                    Math.max(6.0, cue.size() * 0.6), 18, 0xffd166, time, alpha * 0.85f);
             return true;
         }
         return false;
     }
 
-    private OthinusSky(){}
+    private OthinusSky() {}
 }

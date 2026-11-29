@@ -175,8 +175,7 @@ public record RosterMove(String id, String label, Kind kind, Pose pose, Visual v
                 }
                 case REGEN -> ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, duration, (int) power), npc);
                 case GUARD -> {
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duration, (int) power), npc);
-                    if (ally instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.30f, 1.15f);
+                    if (ally instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.38f, 1.25f);
                 }
                 case SPEED -> ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, duration, 0), npc);
                 case CLEANSE -> ally.getActiveEffects().stream().map(MobEffectInstance::getEffect)

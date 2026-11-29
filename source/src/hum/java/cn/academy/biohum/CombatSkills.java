@@ -429,7 +429,7 @@ public final class CombatSkills {
             }
             case AWAKEN -> {
                 if (skill.id().endsWith("_wings")) npc.spreadWings(skill.id(), duration);
-                npc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duration, 1));
+                npc.addShield(npc.maxShield() * 0.45f, 1.35f);
                 if (skill.id().equals("dragon_strike")) {
                     var fan = ObbSweep.Box3D.frontArc(npc.position().add(0, 1.0, 0), npc.castYaw(),
                             Math.min(36.0, skill.range()), 11.5, 4.2);
@@ -885,8 +885,7 @@ public final class CombatSkills {
         var team = level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
                 a -> npc.ally(a) || a == p);
         for (var member : team) {
-            member.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, skill.duration()), npc);
-            if (skill.id().equals("komoe_chalk_guard") && member instanceof HumNpc allyNpc) {
+            if (member instanceof HumNpc allyNpc) {
                 allyNpc.addShield(allyNpc.maxShield() * 0.35f, 1.35f);
             }
             if (skill.action() == Skills.Action.FORMATION && member instanceof HumNpc other && other != npc
@@ -895,10 +894,14 @@ public final class CombatSkills {
             }
         }
         if (skill.id().equals("komoe_chalk_guard")) {
+            ApexArtsManager.startSmokeOcclusionZone(level, npc, npc.position(), Math.max(5.5, skill.radius()), 90);
             for (var rusher : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(5.5),
                     e -> e != npc && npc.validTarget(e))) {
                 shove(rusher, npc.position(), 0.95);
             }
+        }
+        if (skill.id().contains("triage")) {
+            ApexArtsManager.startSmokeOcclusionZone(level, npc, npc.position(), 6.0, 80);
         }
         if (skill.id().equals("anti_skill_cover")) {
             npc.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
@@ -971,8 +974,8 @@ public final class CombatSkills {
             return false;
         }
         saint.getPersistentData().remove("BioHumSaintPinned");
-        saint.removeEffect(MobEffects.DAMAGE_RESISTANCE);
-        saint.hurt(npc.damageSources().indirectMagic(npc, npc), (float) skill.power());
+        saint.setShield(Math.max(0f, saint.shield() * 0.20f));
+        saint.hurt(npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill) * 2.0f);
         suppress(saint, skill.duration());
         impact(npc, skill, at);
         return true;

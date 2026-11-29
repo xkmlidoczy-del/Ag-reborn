@@ -80,8 +80,22 @@ public final class CloseCombat {
                 &&npc.distanceTo(target)<=reach(npc,move).distance*npc.phaseScale()+target.getBbWidth()*.42;
     }
 
+    private static final java.util.Set<String> MARTIAL_MELEE_ACTORS = java.util.Set.of(
+            "touma", "kamizato", "kanzaki", "acqua", "carissa", "knight_leader", "elizard", "tatemiya",
+            "itsuwa", "sasha", "brunhild", "silvia", "thor", "salome", "gunha", "kinuhata", "kuroyoru",
+            "kihara_amata", "tsuchimikado", "st_germain", "marian"
+    );
+
+    public static boolean allowsCloseStrike(HumNpc npc) {
+        if (RosterBalance.raw(npc.characterId, npc.phaseId()).tier().rank < RosterBalance.Tier.T3.rank) {
+            return true;
+        }
+        return MARTIAL_MELEE_ACTORS.contains(npc.characterId);
+    }
+
     static boolean begin(HumNpc npc, Skills.Skill skill, LivingEntity target) {
         if(skill==null||CombatSkills.divineSuppressed(npc))return false;
+        if(skill.id().startsWith("close_")&&skill.id().endsWith("_strike")&&!allowsCloseStrike(npc))return false;
         long now=npc.level().getGameTime();
         if(!npc.technique().isEmpty()||npc.suspended()||npc.readyAt(skill.id())>now)return false;
         boolean contact=isAttack(skill);
@@ -104,7 +118,7 @@ public final class CloseCombat {
         var strike=Skills.get(id+"_strike");
         boolean danger=target.distanceTo(npc)<3.25&&npc.hasLineOfSight(target);
         if(!danger)return false;
-        if(strike==null)return begin(npc,Skills.get(id+"_react"),target);
+        if(strike==null||!allowsCloseStrike(npc))return begin(npc,Skills.get(id+"_react"),target);
         boolean incoming=target instanceof HumNpc other&&incoming(npc,other);
         if(incoming&&npc.hurtTime>0)return false;
         if(npc.characterId.equals("kanzaki")&&npc.riposteUntil>npc.level().getGameTime()

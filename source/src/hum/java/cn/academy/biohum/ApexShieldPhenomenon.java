@@ -1,0 +1,369 @@
+package cn.academy.biohum;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+
+/**
+ * Explicit, zero-hidden-mitigation 8-tier diegetic defense & Concept-Breaker shatter system.
+ *
+ * Design rules:
+ * 1. NEVER multiply event damage by hidden % scalars (no *0.05f, *0.30f, *0.40f).
+ * 2. Concept Breakers (Touma Imagine Breaker, Kamizato World Rejecter, Aleister 10x Blasting Rod, Aiwass direct)
+ *    shatter 100% of supernatural shields & active cosmic barriers, opening a 4.0s (80t) defense-break window
+ *    with monochrome Voronoi glass-shatter visual cues.
+ * 3. T7..T4 characters manifest explicit, lore-accurate 3D defense spectacles (Voronoi phase refraction, Sumeru golden
+ *    bell shockwave, 32-strand bandage dispersal, openwork dragon jade disc, 7-walled planetary crystal shatter,
+ *    platinum 90-deg refraction snap, Alice mirror-door return-to-sender, Fiamma autonomous 3rd-hand slap, etc.),
+ *    while any non-deflected damage deducts strictly 1:1 from real Shield -> HP pools.
+ */
+public final class ApexShieldPhenomenon {
+    public static final String NBT_CONCEPT_BROKEN_UNTIL = "BioHumConceptBrokenUntil";
+    public static final String NBT_PATTERN_ZERO_UNTIL = "BioHumPatternZeroUntil";
+    private static final String NBT_SPECTACLE_CD = "BioHumSpectacleDefReadyAt";
+    private static final String NBT_DODGE_CHARGE = "BioHumUnderstanderDodgeUntil";
+
+    public static boolean isConceptBroken(HumNpc defender, long now) {
+        return defender.getPersistentData().getLong(NBT_CONCEPT_BROKEN_UNTIL) > now;
+    }
+
+    public static boolean isShieldZeroedByKnightLeader(HumNpc defender, long now) {
+        return defender.getPersistentData().getLong(NBT_PATTERN_ZERO_UNTIL) > now;
+    }
+
+    /** Triggers a full-tier conceptual barrier shatter (Imagine Breaker / World Rejecter / 10x Blasting Rod). */
+    public static void shatterConceptualDefenses(ServerLevel level, LivingEntity breaker, HumNpc defender,
+                                                 String cueSkill, float bonusTrueDmg) {
+        long now = level.getGameTime();
+        defender.setShield(0f);
+        defender.getPersistentData().putLong(NBT_CONCEPT_BROKEN_UNTIL, now + 80L);
+        defender.getPersistentData().remove("BioHumMaterialShell");
+        defender.getPersistentData().remove("BioHumWingScreenUntil");
+        if (!defender.casting().isEmpty()) {
+            defender.interrupt();
+        }
+        ApexArtsManager.dispelCasterPhenomena(level, defender.getUUID());
+        EncounterDomainManager.get(level).dispelNear(level, defender.position(), 8.5);
+        defender.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 2), breaker);
+        Vec3 center = defender.getBoundingBox().getCenter();
+        if (breaker instanceof HumNpc breakerNpc) {
+            Payloads.cue(breakerNpc, cueSkill, Payloads.Cue.CANCEL, center, center, 3.4f);
+        } else {
+            Payloads.cue(defender, cueSkill, Payloads.Cue.CANCEL, center, center, 3.4f);
+        }
+        if (bonusTrueDmg > 0f) {
+            defender.invulnerableTime = 0;
+            defender.hurt(defender.damageSources().generic(), bonusTrueDmg);
+        }
+    }
+
+    /**
+     * Evaluates explicit diegetic defenses and 1:1 shield pool absorption on HumNpc defenders.
+     * Returns true if the incoming hit was completely deflected/parried/canceled by an explicit spectacle.
+     */
+    public static boolean interceptIncoming(LivingIncomingDamageEvent e) {
+        if (!(e.getEntity() instanceof HumNpc defender) || !(defender.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        if (e.getAmount() <= 0f || e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        long now = level.getGameTime();
+        defender.lastHurtGameTime = now;
+
+        Entity direct = e.getSource().getDirectEntity();
+        Entity attacker = e.getSource().getEntity();
+        int attackerRank = attacker instanceof HumNpc atkNpc ? atkNpc.balanceStats().tier().rank : 2;
+        int defRank = defender.balanceStats().tier().rank;
+
+        // 0a. Breakable Golden Royal Coffin Seal (Nephthys royal_coffin_seal): attacks chip coffin HP to free victim early!
+        if (defender.getPersistentData().getLong(Rc9CosmicArts.NBT_COFFIN_UNTIL) > now) {
+            float coffinHp = defender.getPersistentData().getFloat(Rc9CosmicArts.NBT_COFFIN_HP) - e.getAmount();
+            if (coffinHp <= 0f) {
+                defender.getPersistentData().remove(Rc9CosmicArts.NBT_COFFIN_UNTIL);
+                defender.getPersistentData().remove(Rc9CosmicArts.NBT_COFFIN_HP);
+                Vec3 at = defender.getBoundingBox().getCenter();
+                Payloads.cue(defender, "royal_coffin_seal", Payloads.Cue.CANCEL, at, at, 2.2f);
+            } else {
+                defender.getPersistentData().putFloat(Rc9CosmicArts.NBT_COFFIN_HP, coffinHp);
+            }
+        }
+
+        // 0b. Nephthys Inverted Styx Life-Sharing Causal Chain (lethal damage shared to intact reverse-flow streams!)
+        if (e.getAmount() >= defender.getHealth() + defender.shield()
+                && ApexArtsManager.tryShareLethalViaNephthysStyx(level, defender, e.getAmount())) {
+            e.setCanceled(true);
+            return true;
+        }
+
+        // 1. Understander 15cm Othinus pre-warned automatic sidestep dodge frame
+        if (defender.getPersistentData().getLong(NBT_DODGE_CHARGE) > now) {
+            defender.getPersistentData().remove(NBT_DODGE_CHARGE);
+            Vec3 side = defender.getLookAngle().cross(new Vec3(0, 1, 0)).normalize().scale(1.45);
+            Vec3 dest = CombatSkills.ground(level, defender.position().add(side));
+            if (Abilities.safeDestination(defender, dest)) Abilities.teleport(defender, dest, false);
+            Payloads.cue(defender, "understander_dodge_cue", Payloads.Cue.MOVE,
+                    defender.position().add(0, 0.9, 0), dest.add(0, 0.9, 0), 1.4f);
+            e.setCanceled(true);
+            return true;
+        }
+
+        // 2. Touya Souvenir Charm 1-time fatal-blow lock protection
+        if (defender.getPersistentData().getLong("BioHumSouvenirWardUntil") > now
+                && e.getAmount() >= defender.getHealth() + defender.shield()) {
+            defender.getPersistentData().remove("BioHumSouvenirWardUntil");
+            defender.setHealth(Math.max(8.0f, defender.getMaxHealth() * 0.25f));
+            Vec3 at = defender.getBoundingBox().getCenter();
+            Payloads.cue(defender, "occult_souvenir_charm", Payloads.Cue.PARRY, at, at, 1.8f);
+            e.setCanceled(true);
+            return true;
+        }
+
+        // 3. Concept-Breaker Direct Hit Check (Touma IB, Kamizato World Rejecter, Aiwass direct)
+        boolean isToumaDirect = direct instanceof HumNpc atk && atk.characterId.equals("touma");
+        boolean isKamizatoDirect = direct instanceof HumNpc atk && atk.characterId.equals("kamizato");
+        boolean isAiwassDirect = direct instanceof HumNpc atk && atk.characterId.equals("aiwass");
+        if (isToumaDirect || isKamizatoDirect || isAiwassDirect) {
+            HumNpc breaker = (HumNpc) direct;
+            if (defender.shield() > 0f || defRank >= 5) {
+                float rejecterBonus = (isKamizatoDirect && defRank >= 5)
+                        ? defender.getMaxHealth() * 0.18f : 0f;
+                String cueId = isKamizatoDirect ? "world_rejecter" : "imagine_breaker";
+                shatterConceptualDefenses(level, breaker, defender, cueId, rejecterBonus);
+            }
+            return false; // Let raw 1:1 physical hit land directly on unshielded HP!
+        }
+
+        // Kihara FEINT bypasses automatic vector/spectacle deflection and hits 1:1 shield/HP
+        if (e.getSource().is(RosterMove.FEINT) || isConceptBroken(defender, now)) {
+            deductShieldOneToOne(defender, e, now);
+            return false;
+        }
+
+        // 4. CRC 7-Walled Planetary Tomb: 100% explicit wall shatter (7 -> 1) with zero leak!
+        if (ApexArtsManager.absorbWithCrcWall(level, defender, attacker, e.getAmount())) {
+            e.setCanceled(true);
+            return true;
+        }
+
+        // 5. Tier-Specific Explicit 3D Spectacle Defenses (when shield > 0 or innate cosmic law active)
+        long cdReady = defender.getPersistentData().getLong(NBT_SPECTACLE_CD);
+        Vec3 center = defender.getBoundingBox().getCenter();
+        boolean isProj = direct instanceof Projectile;
+
+        if (defRank == 7 && defender.shield() > 0f) {
+            // T7 TRUE MAGIC GODS: Cosmic Diegetic Defenses
+            switch (defender.characterId) {
+                case "othinus" -> {
+                    // 50/50 Infinite Possibility Voronoi Phase-Glass Refraction:
+                    // Projectiles or attacks from T0..T5 refract harmlessly into a street-side explosion!
+                    if (isProj || (attackerRank <= 5 && now >= cdReady)) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 14L);
+                        Vec3 sideBlast = defender.position().add(
+                                (defender.getRandom().nextBoolean() ? 1 : -1) * 5.5, 0.6,
+                                (defender.getRandom().nextDouble() - 0.5) * 6.0);
+                        if (direct instanceof Projectile pr) {
+                            redirectProjectile(pr, defender, sideBlast.subtract(center).normalize(), 1.65);
+                        }
+                        Payloads.cue(defender, "othinus_bone_bolt_volley", Payloads.Cue.REFLECT, center, sideBlast, 2.8f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "high_priest" -> {
+                    // 6m Sculpted Golden Sumeru Bell & Strata Shockwave
+                    if (now >= cdReady && attackerRank <= 6) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 24L);
+                        if (attacker instanceof LivingEntity foe && foe.distanceTo(defender) <= 8.5 && defender.validTarget(foe)) {
+                            CombatSkills.shove(foe, defender.position(), 1.75);
+                        }
+                        if (direct instanceof Projectile pr) {
+                            redirectProjectile(pr, defender, new Vec3(0.3, 0.92, -0.25).normalize(), 1.4);
+                        }
+                        Payloads.cue(defender, "vajra_palm_shock", Payloads.Cue.PARRY, center, center.add(0, 3.0, 0), 3.6f);
+                        if (isProj || attackerRank <= 4) {
+                            e.setCanceled(true);
+                            return true;
+                        }
+                    }
+                }
+                case "nephthys" -> {
+                    // 32-Strand Funerary Linen Bandage Dispersal & Reweave 1.5m Away
+                    if (now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 38L);
+                        Vec3 oldPos = defender.position();
+                        Vec3 lateral = defender.getLookAngle().cross(new Vec3(0, 1, 0)).normalize()
+                                .scale(defender.getRandom().nextBoolean() ? 1.8 : -1.8);
+                        Vec3 reweave = CombatSkills.ground(level, oldPos.add(lateral));
+                        if (Abilities.safeDestination(defender, reweave)) {
+                            Abilities.teleport(defender, reweave, false);
+                        }
+                        Payloads.cue(defender, "bandage_divide_storm", Payloads.Cue.MOVE,
+                                oldPos.add(0, 1.0, 0), defender.position().add(0, 1.0, 0), 2.6f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "niang_niang" -> {
+                    // Orbiting Openwork Dragon Jade Disc & Qiankun Gold Ring Trigram Bounce
+                    if (isProj || (now >= cdReady && attackerRank <= 5)) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 18L);
+                        if (direct instanceof Projectile pr) {
+                            redirectProjectile(pr, defender, new Vec3(0, 1, 0), 1.8);
+                        }
+                        Payloads.cue(defender, "taishang_treasure_barrage", Payloads.Cue.PARRY,
+                                center, center.add(0, 4.5, 0), 2.4f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+            }
+        } else if (defRank == 6 && defender.shield() > 0f) {
+            // T6 ABYSS / SECRET CHIEFS / TRANSCENDENTS
+            switch (defender.characterId) {
+                case "aiwass" -> {
+                    // 90-135 deg Hard Geometric Platinum Coronet Refraction into ground crater
+                    if (isProj || now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 22L);
+                        Vec3 groundSnap = CombatSkills.ground(level, defender.position().add(2.8, 0, 2.2));
+                        if (direct instanceof Projectile pr) {
+                            redirectProjectile(pr, defender, groundSnap.subtract(center).normalize(), 1.9);
+                        }
+                        Payloads.cue(defender, "horus_aeon_refraction", Payloads.Cue.REFLECT, center, groundSnap, 2.2f);
+                        if (isProj || attackerRank <= 4) {
+                            e.setCanceled(true);
+                            return true;
+                        }
+                    }
+                }
+                case "alice" -> {
+                    // Wonderland Red-Hearts Mirror Door Swallows Projectile -> Black-Spades Door Behind Attacker Fires Back!
+                    if (direct instanceof Projectile pr && attacker instanceof LivingEntity foe && foe.isAlive()) {
+                        Vec3 behindFoe = foe.getEyePosition().subtract(foe.getLookAngle().scale(1.8));
+                        Vec3 backToFoe = foe.getBoundingBox().getCenter().subtract(behindFoe).normalize();
+                        pr.setOwner(defender);
+                        pr.setPos(behindFoe.x, behindFoe.y, behindFoe.z);
+                        pr.setDeltaMovement(backToFoe.scale(Math.max(1.4, pr.getDeltaMovement().length() * 1.35)));
+                        pr.hasImpulse = true;
+                        Payloads.cue(defender, "alice_door_bridge", Payloads.Cue.REFLECT, center, behindFoe, 2.0f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "laura_coronzon" -> {
+                    if (isProj && now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 16L);
+                        direct.discard();
+                        Payloads.cue(defender, "coronzon_manifest", Payloads.Cue.PARRY, center, center, 2.0f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "anna_kingsford" -> {
+                    if (isProj && now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 18L);
+                        direct.discard();
+                        Payloads.cue(defender, "theosophy_earth_cradle", Payloads.Cue.PARRY, center, center, 2.1f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+            }
+        } else if (defRank == 5 && defender.shield() > 0f) {
+            // T5 QUASI-MAGIC GODS / ALEISTER / FIAMMA / OLLERUS / 8-DRAGON
+            switch (defender.characterId) {
+                case "fiamma" -> {
+                    if (isProj || (now >= cdReady && attackerRank <= 3)) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 22L);
+                        if (direct instanceof Projectile pr) pr.discard();
+                        Payloads.cue(defender, "holy_right_intercept", Payloads.Cue.PARRY, center,
+                                attacker != null ? attacker.position() : center.add(0, 1.5, 2.0), 2.2f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "ollerus" -> {
+                    if (isProj && now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 20L);
+                        direct.discard();
+                        Payloads.cue(defender, "norse_throne", Payloads.Cue.PARRY, center, center, 1.9f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "aleister" -> {
+                    if (!defender.suspended() && now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 42L);
+                        Vec3 old = defender.position();
+                        Vec3 shift = CombatSkills.ground(level, old.add(
+                                defender.getLookAngle().cross(new Vec3(0, 1, 0)).normalize().scale(1.35)));
+                        if (Abilities.safeDestination(defender, shift)) Abilities.teleport(defender, shift, false);
+                        Payloads.cue(defender, "aleister_spiritual_trip", Payloads.Cue.PARRY,
+                                old.add(0, 1.0, 0), defender.position().add(0, 1.0, 0), 1.7f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+                case "touma" -> {
+                    // 8-Dragon sculpted jaws snap incoming projectiles out of the air
+                    if (isProj && now >= cdReady) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 18L);
+                        direct.discard();
+                        Payloads.cue(defender, "dragon_eight_jaw_cage", Payloads.Cue.PARRY, center, center, 2.0f);
+                        e.setCanceled(true);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // 6. Strictly 1:1 Transparent Shield Pool Absorption (Zero hidden % DR!)
+        deductShieldOneToOne(defender, e, now);
+        return false;
+    }
+
+    private static void deductShieldOneToOne(HumNpc defender, LivingIncomingDamageEvent e, long now) {
+        if (defender.shield() <= 0f || e.getAmount() <= 0f) return;
+        if (isShieldZeroedByKnightLeader(defender, now)) {
+            // Knight Leader's "Defensive Power Zero" temporarily bypasses shield absorption for 3s!
+            return;
+        }
+        float incoming = e.getAmount();
+        float absorbed = Math.min(defender.shield(), incoming);
+        defender.setShield(defender.shield() - absorbed);
+        e.setAmount(Math.max(0f, incoming - absorbed));
+
+        // Emit crisp tier-appropriate 3D shield/parry visual feedback when significant shield impact occurs
+        if (absorbed >= Math.max(4.0f, defender.maxShield() * 0.02f)) {
+            Vec3 at = defender.getBoundingBox().getCenter();
+            String cueSkill = switch (defender.characterId) {
+                case "kanzaki" -> "nana_wire_dome";
+                case "acqua" -> "saint_water_guard";
+                case "carissa" -> "curtana_interpose";
+                case "knight_leader" -> "zero_thorns_parry";
+                case "kinuhata" -> "nitrogen_armor";
+                case "kakine" -> "dark_matter_screen";
+                case "st_germain" -> "carbon_barrier";
+                case "marian" -> "dainsleif_sheath_shock";
+                default -> defender.skills().isEmpty() ? "vector_guard" : defender.skills().getFirst();
+            };
+            Payloads.cue(defender, cueSkill, Payloads.Cue.PARRY, at, at,
+                    Math.min(2.6f, 0.85f + defender.balanceStats().tier().rank * 0.22f));
+        }
+    }
+
+    private static void redirectProjectile(Projectile pr, HumNpc defender, Vec3 newDir, double speedMult) {
+        double spd = Math.max(0.85, pr.getDeltaMovement().length() * speedMult);
+        pr.setOwner(defender);
+        pr.setDeltaMovement(newDir.scale(spd));
+        pr.hasImpulse = true;
+    }
+
+    private ApexShieldPhenomenon() {}
+}

@@ -45,6 +45,14 @@ public final class BioClient {
   e.registerEntityRenderer(BioHum.TOY_CHARGE.get(),ctx->new SpriteRenderer<>(ctx,"toy_charge",.64f));
   e.registerEntityRenderer(BioHum.CONSTRUCT.get(),ctx->new MobRenderer<Construct,HumanoidModel<Construct>>(ctx,
     new HumanoidModel<>(LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE,0),64,64).bakeRoot()),.6f){
+   {
+    addLayer(new net.minecraft.client.renderer.entity.layers.RenderLayer<Construct,HumanoidModel<Construct>>(this){
+     @Override public void render(PoseStack pose,MultiBufferSource buffers,int light,Construct construct,
+             float walk,float amount,float partial,float age,float yaw,float pitch){
+      if(!construct.isInvisible())SkillFx.constructAura(pose,buffers,construct.iron(),age);
+     }
+    });
+   }
    @Override public ResourceLocation getTextureLocation(Construct a){
     return ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/entity/"+(a.iron()?"construct_iron":"construct_ellis")+".png");
    }
@@ -68,6 +76,9 @@ public final class BioClient {
  }
  @SubscribeEvent public static void storyAppearances(RegisterClientReloadListenersEvent event) {
   event.registerReloadListener(StoryYsmAssets.INSTANCE);
+ }
+ @SubscribeEvent public static void cosmicShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
+  BioCosmicShaders.registerShaders(event);
  }
  @SubscribeEvent public static void phaseClient(FMLClientSetupEvent event){
   event.enqueueWork(()->{

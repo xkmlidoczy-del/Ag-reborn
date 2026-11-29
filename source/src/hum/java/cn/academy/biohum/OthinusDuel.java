@@ -70,8 +70,26 @@ final class OthinusDuel {
         }
 
         private boolean moonTick(ServerLevel level,OthinusRewrite state,HumNpc npc,long age){
-            if(age<34)return true;
             int radius=(int)Skills.get("othinus_black_moon").radius();
+            if(age<34){
+                // Substantive Celestial Black Moon Gravity: lifts & pulls foes and mid-air projectiles obliquely toward moon!
+                Vec3 moonNow=start.lerp(end,age/34.0);
+                var pullBox=new net.minecraft.world.phys.AABB(end,end).inflate(radius*1.4,48.0,radius*1.4);
+                for(var pr:level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class,pullBox,
+                        p->!p.onGround()&&p.getOwner()!=npc)){
+                    Vec3 toMoon=moonNow.subtract(pr.position()).normalize();
+                    pr.setDeltaMovement(pr.getDeltaMovement().scale(0.82).add(toMoon.scale(0.32)));
+                    pr.hasImpulse=true;
+                }
+                if(age%3==0){
+                    for(var foe:level.getEntitiesOfClass(LivingEntity.class,pullBox,e->e!=npc&&npc.validTarget(e))){
+                        Vec3 toMoon=moonNow.subtract(foe.position()).normalize();
+                        foe.push(toMoon.x*0.18,0.14,toMoon.z*0.18);
+                        foe.hurtMarked=true;
+                    }
+                }
+                return true;
+            }
             if(cursor==0){
                 Payloads.cue(npc,"othinus_black_moon",Payloads.Cue.IMPACT,end,end,radius);
                 var original=state.subjectEntity(level);

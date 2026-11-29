@@ -8,16 +8,239 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Procedural 3D geometric primitive toolkit for Grand VFX 5.0 (inspired by AAAParticles, Photon 2 Model Mode,
- * and Zoltraak Cinematic volumetric geometry).
+ * Procedural 3D geometric sculpture toolkit for Grand VFX 6.0 (rc9 Cosmic & 8-Tier Remake).
  *
- * Every primitive emits true 3D closed/open triangle meshes with analytical surface normals and Iris-safe
- * opaque cores, avoiding flat 2D cookie-cutter magic-circle billboards.
+ * Provides analytical normal-shaded 3D meshes + BioCosmicShaders GLSL passes (with automatic Iris fallback):
+ * - High-subdivision 3D celestial spheres & cosmic nebula domes (Black Moon, Inverted Styx, 28-Constellation Sky)
+ * - Openwork carved Dragon Jade Discs & Qiankun Trigram Rings (replacing legacy drawShadedBox cubes)
+ * - 28m Sculpted 5-Finger Colossal Buddha Mudra Palm & 6m Golden Sumeru Bell
+ * - Multi-facet Sculpted Dragon Skulls (cranium, snout ridges, fangs, horns, articulated lower jaw)
+ * - 5-Stage Volumetric Plasma Cannons (muzzle rings -> core rod -> GLSL plasma flow -> Mach cones -> ground furrow)
+ * - 3D Voronoi Concept-Shatter Glass Polyhedra (for Imagine Breaker / World Rejecter / 50-50 Phase Refraction)
  */
 public final class GrandMeshKit {
 
     /**
-     * 3D Supersonic Mach Shockwave Cone / Frustum (used for Mikoto's 80m Railgun Mach sheath & Saten's air-burst).
+     * High-subdivision 3D Sculpted Celestial Sphere (used for Othinus's 36m Black Moon, Accelerator's 24m Plasma Sun,
+     * Aradia's 14m Full Moon, and CRC's 24-facet Hyacinth Diamond).
+     */
+    public static void sculptedSphere(MultiBufferSource buffers, PoseStack.Pose pose,
+                                      Vec3 centerCamRel, double radius, int latBands, int lonSegs,
+                                      int baseRgb, int rimRgb, boolean cosmicAbyss, boolean goldRelief, float alpha) {
+        if (radius <= 0.05 || alpha <= 0.01f) return;
+        var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
+
+        for (int i = 0; i < latBands; i++) {
+            double v0 = (double) i / latBands;
+            double v1 = (double) (i + 1) / latBands;
+            double phi0 = (v0 - 0.5) * Math.PI;
+            double phi1 = (v1 - 0.5) * Math.PI;
+            double cp0 = Math.cos(phi0), sp0 = Math.sin(phi0);
+            double cp1 = Math.cos(phi1), sp1 = Math.sin(phi1);
+
+            for (int j = 0; j < lonSegs; j++) {
+                double u0 = (double) j / lonSegs;
+                double u1 = (double) (j + 1) / lonSegs;
+                double th0 = u0 * 2.0 * Math.PI;
+                double th1 = u1 * 2.0 * Math.PI;
+
+                Vec3 n00 = new Vec3(cp0 * Math.cos(th0), sp0, cp0 * Math.sin(th0));
+                Vec3 n10 = new Vec3(cp0 * Math.cos(th1), sp0, cp0 * Math.sin(th1));
+                Vec3 n11 = new Vec3(cp1 * Math.cos(th1), sp1, cp1 * Math.sin(th1));
+                Vec3 n01 = new Vec3(cp1 * Math.cos(th0), sp1, cp1 * Math.sin(th0));
+
+                Vec3 p00 = centerCamRel.add(n00.scale(radius));
+                Vec3 p10 = centerCamRel.add(n10.scale(radius));
+                Vec3 p11 = centerCamRel.add(n11.scale(radius));
+                Vec3 p01 = centerCamRel.add(n01.scale(radius));
+
+                if (cosmicAbyss) {
+                    BioCosmicShaders.quadCosmicPortal(buffers, pose, p00, p10, p11, p01,
+                            (float) u0, (float) v0, (float) u1, (float) v1, baseRgb, rimRgb, alpha);
+                } else if (goldRelief) {
+                    BioCosmicShaders.quadCelestialGold(buffers, pose, p00, p10, p11, p01, n00,
+                            (float) u0, (float) v0, (float) u1, (float) v1, baseRgb, rimRgb);
+                } else {
+                    int c0 = BioGrandMaterial.shadeAnalytical(n00.x, n00.y, n00.z, p00, baseRgb, rimRgb, 2.2, alpha);
+                    int c1 = BioGrandMaterial.shadeAnalytical(n11.x, n11.y, n11.z, p11, baseRgb, rimRgb, 2.2, alpha);
+                    quadGrad(solid, pose, p00, p10, p11, p01, c0, c1);
+                }
+            }
+        }
+    }
+
+    /**
+     * 3D Cosmic Sky Rift / Planetary Ring Torus Band driven by cosmic_abyss_portal or celestial_gold_relief.
+     */
+    public static void cosmicPlanetaryRing(MultiBufferSource buffers, PoseStack.Pose pose,
+                                           Vec3 centerCamRel, Vec3 normal, double innerR, double outerR, double thickness,
+                                           int segs, float spinRad, int primaryRgb, int accentRgb,
+                                           boolean goldRelief, float alpha) {
+        if (outerR <= innerR || alpha <= 0.01f) return;
+        Vec3 n = normal.normalize();
+        Vec3 e1 = orthoA(n);
+        Vec3 e2 = n.cross(e1).normalize();
+
+        for (int i = 0; i < segs; i++) {
+            double u0 = (double) i / segs;
+            double u1 = (double) (i + 1) / segs;
+            double a0 = u0 * 2.0 * Math.PI + spinRad;
+            double a1 = u1 * 2.0 * Math.PI + spinRad;
+            Vec3 r0 = e1.scale(Math.cos(a0)).add(e2.scale(Math.sin(a0)));
+            Vec3 r1 = e1.scale(Math.cos(a1)).add(e2.scale(Math.sin(a1)));
+
+            Vec3 in0 = centerCamRel.add(r0.scale(innerR));
+            Vec3 in1 = centerCamRel.add(r1.scale(innerR));
+            Vec3 out1 = centerCamRel.add(r1.scale(outerR));
+            Vec3 out0 = centerCamRel.add(r0.scale(outerR));
+            Vec3 lift = n.scale(thickness * 0.5);
+
+            if (goldRelief) {
+                BioCosmicShaders.quadCelestialGold(buffers, pose,
+                        in0.add(lift), in1.add(lift), out1.add(lift), out0.add(lift), n,
+                        (float) (u0 * 6.0), 0f, (float) (u1 * 6.0), 1f, primaryRgb, accentRgb);
+                // Outer beveled rim band
+                BioCosmicShaders.quadCelestialGold(buffers, pose,
+                        out0.subtract(lift), out1.subtract(lift), out1.add(lift), out0.add(lift), r0,
+                        (float) (u0 * 6.0), 0f, (float) (u1 * 6.0), 1f, primaryRgb, accentRgb);
+            } else {
+                BioCosmicShaders.quadCosmicPortal(buffers, pose,
+                        in0, in1, out1, out0, (float) u0, 0.1f, (float) u1, 0.9f, primaryRgb, accentRgb, alpha);
+            }
+        }
+    }
+
+    /**
+     * 3D Openwork Carved Dragon Jade Disc ("镂空蟠龙玉璧") with octagonal outer jade ring, central aperture,
+     * and 4 diagonal carved dragon bridge spokes—completely replacing any flat/box placeholder.
+     */
+    public static void openworkJadeDisc(MultiBufferSource buffers, PoseStack.Pose pose,
+                                        Vec3 centerCamRel, Vec3 facing, double radius, float spinRad,
+                                        int jadeRgb, int goldRimRgb) {
+        Vec3 n = facing.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : facing.normalize();
+        Vec3 e1 = orthoA(n);
+        Vec3 e2 = n.cross(e1).normalize();
+        cosmicPlanetaryRing(buffers, pose, centerCamRel, n, radius * 0.42, radius, radius * 0.16,
+                16, spinRad, jadeRgb, goldRimRgb, true, 1.0f);
+        cosmicPlanetaryRing(buffers, pose, centerCamRel, n, radius * 0.18, radius * 0.28, radius * 0.18,
+                12, -spinRad, goldRimRgb, 0xffffff, true, 1.0f);
+        var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
+        int spokeCol = BioGrandMaterial.shadeAnalytical(n.x, n.y, n.z, centerCamRel, goldRimRgb, 0xffffff, 2.4, 1.0f);
+        for (int k = 0; k < 4; k++) {
+            double ang = spinRad + k * (Math.PI * 0.5);
+            Vec3 dir = e1.scale(Math.cos(ang)).add(e2.scale(Math.sin(ang)));
+            Vec3 perp = e1.scale(-Math.sin(ang)).add(e2.scale(Math.cos(ang))).scale(radius * 0.06);
+            Vec3 a = centerCamRel.add(dir.scale(radius * 0.24));
+            Vec3 b = centerCamRel.add(dir.scale(radius * 0.46));
+            quad(solid, pose, a.subtract(perp), a.add(perp), b.add(perp), b.subtract(perp), spokeCol);
+        }
+    }
+
+    /**
+     * Colossal 3D Sculpted 5-Finger Buddha Mudra Palm + Wrist Lotus Cuff (used for High Priest's 28m Comet Mudra).
+     */
+    public static void sculptedBuddhaPalm(MultiBufferSource buffers, PoseStack.Pose pose,
+                                          Vec3 palmCenterCamRel, Vec3 strikeDir, double palmScale,
+                                          int bronzeGoldRgb, int highlightRgb) {
+        Vec3 fwd = strikeDir.lengthSqr() < 1e-4 ? new Vec3(0, -1, 0) : strikeDir.normalize();
+        Vec3 right = orthoA(fwd);
+        Vec3 dorsal = fwd.cross(right).normalize();
+
+        // Lotus wrist cuff ring behind palm
+        cosmicPlanetaryRing(buffers, pose, palmCenterCamRel.subtract(fwd.scale(palmScale * 0.55)),
+                fwd, palmScale * 0.36, palmScale * 0.62, palmScale * 0.18,
+                16, 0f, bronzeGoldRgb, highlightRgb, true, 1.0f);
+
+        // Sculpted hexagonal palm slab
+        sculptedSphere(buffers, pose, palmCenterCamRel, palmScale * 0.48, 5, 10,
+                bronzeGoldRgb, highlightRgb, false, true, 1.0f);
+
+        // 5 3-jointed sculpted fingers extending along fwd + slight mudra curl
+        for (int f = -2; f <= 2; f++) {
+            double spread = f * 0.24;
+            Vec3 fDir = fwd.add(right.scale(spread)).add(dorsal.scale(f == -2 ? 0.18 : -0.06)).normalize();
+            Vec3 base = palmCenterCamRel.add(right.scale(f * palmScale * 0.19)).add(fwd.scale(palmScale * 0.32));
+            Vec3 mid = base.add(fDir.scale(palmScale * 0.34));
+            Vec3 tip = mid.add(fDir.add(dorsal.scale(-0.15)).normalize().scale(palmScale * 0.30));
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, java.util.List.of(base, mid, tip),
+                    palmScale * 0.11, palmScale * 0.09, bronzeGoldRgb, 0x5c3811, highlightRgb, 1.0f);
+        }
+    }
+
+    /**
+     * Sculpted Multi-Facet 3D Dragon Skull (cranium, tapered snout, twin horns, and open lower fang jaw).
+     */
+    public static void sculptedDragonHead(MultiBufferSource buffers, PoseStack.Pose pose,
+                                          Vec3 headBaseCamRel, Vec3 heading, Vec3 upVec, double scale,
+                                          int scaleRgb, int hornRgb) {
+        Vec3 fwd = heading.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : heading.normalize();
+        Vec3 right = fwd.cross(upVec).lengthSqr() < 1e-4 ? orthoA(fwd) : fwd.cross(upVec).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        // Tapered cranium -> upper snout -> nasal crest
+        Vec3 cranium = headBaseCamRel.add(up.scale(0.18 * scale));
+        Vec3 snoutMid = cranium.add(fwd.scale(0.65 * scale)).add(up.scale(0.06 * scale));
+        Vec3 snoutTip = snoutMid.add(fwd.scale(0.55 * scale)).subtract(up.scale(0.08 * scale));
+        SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, java.util.List.of(cranium, snoutMid, snoutTip),
+                0.42 * scale, 0.28 * scale, scaleRgb, 0x1a1d2b, hornRgb, 1.0f);
+
+        // Articulated lower jaw angled open at 28 degrees
+        Vec3 jawHinge = headBaseCamRel.subtract(up.scale(0.12 * scale));
+        Vec3 jawTip = jawHinge.add(fwd.scale(0.96 * scale)).subtract(up.scale(0.38 * scale));
+        SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, java.util.List.of(jawHinge, jawHinge.lerp(jawTip, 0.55), jawTip),
+                0.30 * scale, 0.18 * scale, scaleRgb, 0x141622, hornRgb, 0.96f);
+
+        // Twin swept-back dragon horns
+        for (int s : new int[]{-1, 1}) {
+            Vec3 hornRoot = cranium.add(right.scale(s * 0.24 * scale)).add(up.scale(0.14 * scale));
+            Vec3 hornTip = hornRoot.subtract(fwd.scale(0.72 * scale)).add(right.scale(s * 0.36 * scale)).add(up.scale(0.52 * scale));
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, java.util.List.of(hornRoot, hornRoot.lerp(hornTip, 0.5), hornTip),
+                    0.11 * scale, 0.09 * scale, hornRgb, scaleRgb, 0xffffff, 1.0f);
+        }
+    }
+
+    /**
+     * 3D Voronoi Concept-Shatter Shards + Gravitational Refraction Sphere (used for Touma Imagine Breaker,
+     * Kamizato World Rejecter, and Othinus 50/50 Phase Refraction).
+     */
+    public static void voronoiConceptShatter(MultiBufferSource buffers, PoseStack.Pose pose,
+                                             Vec3 centerCamRel, double radius, int shardCount,
+                                             int refractionRgb, float t, float alpha) {
+        if (alpha <= 0.01f) return;
+        double expandR = radius * (0.42 + 0.78 * Math.sqrt(Mth.clamp(t * 1.8, 0.0, 1.0)));
+        // Outer refractive Voronoi shock shell
+        int bands = 5, segs = 10;
+        for (int i = 0; i < bands; i++) {
+            double v0 = (double) i / bands, v1 = (double) (i + 1) / bands;
+            double p0 = (v0 - 0.5) * Math.PI, p1 = (v1 - 0.5) * Math.PI;
+            for (int j = 0; j < segs; j++) {
+                if ((i + j) % 2 != 0) continue;
+                double u0 = (double) j / segs, u1 = (double) (j + 1) / segs;
+                double a0 = u0 * 2.0 * Math.PI + t * 1.4, a1 = u1 * 2.0 * Math.PI + t * 1.4;
+                Vec3 q00 = centerCamRel.add(Math.cos(p0) * Math.cos(a0) * expandR, Math.sin(p0) * expandR, Math.cos(p0) * Math.sin(a0) * expandR);
+                Vec3 q10 = centerCamRel.add(Math.cos(p0) * Math.cos(a1) * expandR, Math.sin(p0) * expandR, Math.cos(p0) * Math.sin(a1) * expandR);
+                Vec3 q11 = centerCamRel.add(Math.cos(p1) * Math.cos(a1) * expandR, Math.sin(p1) * expandR, Math.cos(p1) * Math.sin(a1) * expandR);
+                Vec3 q01 = centerCamRel.add(Math.cos(p1) * Math.cos(a0) * expandR, Math.sin(p1) * expandR, Math.cos(p1) * Math.sin(a0) * expandR);
+                BioCosmicShaders.quadRefraction(buffers, pose, q00, q10, q11, q01,
+                        (float) u0, (float) v0, (float) u1, (float) v1, refractionRgb, alpha * 0.88f);
+            }
+        }
+        // Tumbling 3D polygonal glass shards flying outward
+        for (int k = 0; k < shardCount; k++) {
+            double az = k * 2.399963 + t * 2.1;
+            double el = ((k % 5) - 2) * 0.32;
+            Vec3 dir = new Vec3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+            Vec3 pos = centerCamRel.add(dir.scale(expandR * (0.65 + (k % 3) * 0.22)));
+            Vec3 u = orthoA(dir).scale(0.28 * (1.0 - t * 0.45));
+            Vec3 w = dir.cross(u).normalize().scale(0.22 * (1.0 - t * 0.45));
+            BioCosmicShaders.quadRefraction(buffers, pose,
+                    pos.subtract(u), pos.add(w), pos.add(u), pos.subtract(w),
+                    0f, 0f, 1f, 1f, 0xffffff, alpha);
+        }
+    }
+
+    /**
+     * 3D Supersonic Mach Shockwave Cone / Frustum.
      */
     public static void machShockCone(MultiBufferSource buffers, PoseStack.Pose pose,
                                      Vec3 apexCamRel, Vec3 axis, double length, double rNear, double rFar,
@@ -43,13 +266,11 @@ public final class GrandMeshKit {
             Vec3 f0 = baseCenter.add(radial0.scale(rFar));
             Vec3 f1 = baseCenter.add(radial1.scale(rFar));
 
-            // Solid leading compression ring lip (always visible in glow-off / Iris)
             Vec3 lip0 = apexCamRel.lerp(f0, 0.14);
             Vec3 lip1 = apexCamRel.lerp(f1, 0.14);
             int cLip = BioGrandMaterial.shadeAnalytical(radial0.x, radial0.y, radial0.z, n0, solidRimRgb, coreRgb, 2.0, 1.0f);
             quad(solid, pose, n0, n1, lip1, lip0, cLip);
 
-            // Translucent shockwave cone sheath with gradient fade toward trailing edge
             int cFront = BioGrandMaterial.argb(sheathRgb, alpha * 0.72f, n0);
             int cBack = BioGrandMaterial.argb(sheathRgb, alpha * 0.08f, f0);
             quadGrad(sheath, pose, n0, n1, f1, f0, cFront, cBack);
@@ -64,8 +285,8 @@ public final class GrandMeshKit {
     }
 
     /**
-     * 3D Multi-Sided Prismatic Energy Beam Tube with solid inner tungsten/plasma rod, Dark-Sheath plasma jacket,
-     * and helical electromagnetic coil ribbons.
+     * 3D Multi-Sided Volumetric Energy Beam Tube with solid inner core rod, Dark-Sheath jacket,
+     * volumetric_plasma_flow GLSL sheath, and helical coil splines.
      */
     public static void prismaticBeamTube(MultiBufferSource buffers, PoseStack.Pose pose,
                                          Vec3 fromCamRel, Vec3 toCamRel, double coreRadius, double jacketRadius,
@@ -79,7 +300,6 @@ public final class GrandMeshKit {
 
         var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-        var hdr = BioGrandMaterial.glowEnabled() ? buffers.getBuffer(BioGrandMaterial.HDR_BRIGHT_CORE) : null;
 
         int spanSlices = Math.max(1, Math.min(24, (int) Math.ceil(len / 4.0)));
         for (int s = 0; s < spanSlices; s++) {
@@ -93,29 +313,24 @@ public final class GrandMeshKit {
                 Vec3 r0 = u.scale(Math.cos(a0)).add(w.scale(Math.sin(a0)));
                 Vec3 r1 = u.scale(Math.cos(a1)).add(w.scale(Math.sin(a1)));
 
-                // 1. Solid inner metallic/plasma core rod
                 int colSolid = BioGrandMaterial.shadeAnalytical(r0.x, r0.y, r0.z, c0, solidRgb, coreRgb, 1.8, 1.0f);
                 quad(solid, pose, c0.add(r0.scale(coreRadius)), c0.add(r1.scale(coreRadius)),
                         c1.add(r1.scale(coreRadius)), c1.add(r0.scale(coreRadius)), colSolid);
 
-                // 2. Dark-Sheath plasma jacket
                 int colSh0 = BioGrandMaterial.argb(sheathRgb, alpha * 0.58f, c0);
                 int colSh1 = BioGrandMaterial.argb(sheathRgb, alpha * 0.58f, c1);
                 quadGrad(sheath, pose, c0.add(r0.scale(jacketRadius)), c0.add(r1.scale(jacketRadius)),
                         c1.add(r1.scale(jacketRadius)), c1.add(r0.scale(jacketRadius)), colSh0, colSh1);
 
-                // 3. HDR overbright inner filament
-                if (hdr != null) {
-                    double hr = coreRadius * 1.55;
-                    int colHdr0 = BioGrandMaterial.argb(coreRgb, alpha * 0.90f, c0);
-                    int colHdr1 = BioGrandMaterial.argb(coreRgb, alpha * 0.90f, c1);
-                    quadGrad(hdr, pose, c0.add(r0.scale(hr)), c0.add(r1.scale(hr)),
-                            c1.add(r1.scale(hr)), c1.add(r0.scale(hr)), colHdr0, colHdr1);
-                }
+                double hr = coreRadius * 1.65;
+                BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
+                        c0.add(r0.scale(hr)), c0.add(r1.scale(hr)),
+                        c1.add(r1.scale(hr)), c1.add(r0.scale(hr)),
+                        (float) (q0 * 3.0), (float) i / sides, (float) (q1 * 3.0), (float) (i + 1) / sides,
+                        coreRgb, solidRgb, alpha * 0.90f);
             }
         }
 
-        // Helical 3D rail coil spline around the beam
         int coilPts = Math.max(8, Math.min(44, (int) (len * 1.4)));
         for (int strand = 0; strand < 2; strand++) {
             var pts = new ArrayList<Vec3>(coilPts + 1);
@@ -135,7 +350,7 @@ public final class GrandMeshKit {
     }
 
     /**
-     * 3D Geodesic / Intersecting Steel-Wire Spatial Cutting Lattice (used for Kanzaki's 64m Seven Flash & Nana Wire Dome).
+     * 3D Geodesic / Intersecting Steel-Wire Spatial Cutting Lattice.
      */
     public static void wireCageDome(MultiBufferSource buffers, PoseStack.Pose pose,
                                     Vec3 centerCamRel, double radius, int greatCircles, float spinPhase,
@@ -173,7 +388,7 @@ public final class GrandMeshKit {
     }
 
     /**
-     * 3D Cross-Stigmata Canyon Slash Trench + Upturned Stone Shard Prisms (used for Kanzaki's 36m Yuisen).
+     * 3D Cross-Stigmata Canyon Slash Trench + Upturned Stone Shard Prisms.
      */
     public static void canyonSlashTrench(MultiBufferSource buffers, PoseStack.Pose pose,
                                          Vec3 startCamRel, Vec3 endCamRel, double trenchHalfWidth, double crestHeight,
@@ -189,7 +404,6 @@ public final class GrandMeshKit {
 
         var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-        var hdr = BioGrandMaterial.glowEnabled() ? buffers.getBuffer(BioGrandMaterial.HDR_BRIGHT_CORE) : null;
 
         int slices = Math.max(6, Math.min(28, (int) (len * 0.85)));
         double activeLen = len * Mth.clamp(progress * 1.45, 0.08, 1.0);
@@ -201,7 +415,6 @@ public final class GrandMeshKit {
             Vec3 p0 = startCamRel.add(fwd.scale(d0));
             Vec3 p1 = startCamRel.add(fwd.scale(d1));
 
-            // Upturned V-berm rock shoulders on both sides of the cleaved ground groove
             for (int sign : new int[]{-1, 1}) {
                 Vec3 inner0 = p0.add(side.scale(sign * trenchHalfWidth * 0.25));
                 Vec3 ridge0 = p0.add(side.scale(sign * trenchHalfWidth)).add(up.scale(crestHeight * 0.42 * env0));
@@ -217,21 +430,19 @@ public final class GrandMeshKit {
                 quad(solid, pose, ridge0, outer0, outer1, ridge1, cOut);
             }
 
-            // Vertical Saint sword-pressure wave fin rising out of the trench
             Vec3 crest0 = p0.add(up.scale(crestHeight * (0.45 + 0.85 * env0)));
             Vec3 crest1 = p1.add(up.scale(crestHeight * (0.45 + 0.85 * env1)));
             int cSheath = BioGrandMaterial.argb(sheathRgb, alpha * 0.72f, crest0);
             quad(sheath, pose, p0, p1, crest1, crest0, cSheath);
-            if (hdr != null) {
-                Vec3 core0 = p0.add(up.scale(crestHeight * 0.72 * env0));
-                Vec3 core1 = p1.add(up.scale(crestHeight * 0.72 * env1));
-                quad(hdr, pose, p0, p1, core1, core0, BioGrandMaterial.argb(bladeCoreRgb, alpha * 0.92f, core0));
-            }
+            Vec3 core0 = p0.add(up.scale(crestHeight * 0.72 * env0));
+            Vec3 core1 = p1.add(up.scale(crestHeight * 0.72 * env1));
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose, p0, p1, core1, core0,
+                    (float) i / slices, 0f, (float) (i + 1) / slices, 1f, bladeCoreRgb, sheathRgb, alpha * 0.92f);
         }
     }
 
     /**
-     * 3D Fractal Branching Lightning Spear / Arc Tree (used for Mikoto's 38m Electric Shock & Railgun discharge).
+     * 3D Fractal Branching Lightning Spear / Arc Tree.
      */
     public static void fractalLightningTree(MultiBufferSource buffers, PoseStack.Pose pose,
                                             Vec3 fromCamRel, Vec3 toCamRel, double jitterAmp, int seed,
@@ -255,7 +466,6 @@ public final class GrandMeshKit {
                     .add(w.scale(h2 * jitterAmp * 0.85 * env));
             trunk.add(pt);
 
-            // Spawn 3D secondary forks at 1/3 and 2/3 stations
             if ((i == nodes / 3 || i == (nodes * 2) / 3) && len > 4.0) {
                 var fork = new ArrayList<Vec3>(5);
                 fork.add(pt);
@@ -275,8 +485,7 @@ public final class GrandMeshKit {
     }
 
     /**
-     * 3D Sanctuary / Classroom Ring & Floating Medical Cross / Route Chevron Prisms
-     * (used for Komoe's 28m First-Aid & Heuristic Lesson, and Saten's 28m Escape Corridor).
+     * 3D Sanctuary / Classroom Ring & Floating Medical Cross / Route Chevron Prisms.
      */
     public static void sanctuaryRingAndChevrons(MultiBufferSource buffers, PoseStack.Pose pose,
                                                 Vec3 centerCamRel, double radius, boolean medicalCrosses,
@@ -287,7 +496,6 @@ public final class GrandMeshKit {
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
         var hdr = BioGrandMaterial.glowEnabled() ? buffers.getBuffer(BioGrandMaterial.HDR_BRIGHT_CORE) : null;
 
-        // 3D stepped octagonal/24-gon perimeter curb & translucent sanctuary wall
         int segs = 28;
         double wallH = Math.min(1.65, 0.55 + radius * 0.045);
         for (int i = 0; i < segs; i++) {
@@ -310,7 +518,6 @@ public final class GrandMeshKit {
         }
 
         if (medicalCrosses) {
-            // 6 floating 3D emerald first-aid cross prisms orbiting inside the sanctuary
             for (int k = 0; k < 6; k++) {
                 double ang = k * (Math.PI / 3.0) + age * 0.08;
                 double r = radius * 0.56;
@@ -321,7 +528,6 @@ public final class GrandMeshKit {
         }
 
         if (routeEndCamRel != null && routeEndCamRel.distanceToSqr(centerCamRel) > 1.0) {
-            // 3D directional escape chevrons marching along Saten's 28m safe route
             Vec3 delta = routeEndCamRel.subtract(centerCamRel);
             double dist = delta.length();
             Vec3 fwd = delta.scale(1.0 / dist);
@@ -361,7 +567,7 @@ public final class GrandMeshKit {
         return c.normalize();
     }
 
-    private static void quad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int col) {
+    public static void quad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int col) {
         v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(col);
         v.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(col);
         v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(col);
@@ -371,8 +577,8 @@ public final class GrandMeshKit {
         v.addVertex(pose, (float) d.x, (float) d.y, (float) d.z).setColor(col);
     }
 
-    private static void quadGrad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
-                                 int colAB, int colCD) {
+    public static void quadGrad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
+                                int colAB, int colCD) {
         v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(colAB);
         v.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(colAB);
         v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(colCD);

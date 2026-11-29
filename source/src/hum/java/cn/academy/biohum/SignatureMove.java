@@ -194,7 +194,9 @@ public enum SignatureMove implements NpcMove {
             }
             case AIM_SHELTER -> {
                 for (LivingEntity ally : sheltered(npc)) {
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 76, 0), npc);
+                    if (ally instanceof HumNpc allyNpc) {
+                        allyNpc.addShield(allyNpc.maxShield() * 0.35f, 1.25f);
+                    }
                     SignatureEffects.ring(level, ally.position().add(0, .11, 0), .48, color, 12);
                 }
                 SignatureEffects.ring(level, npc.position().add(0, .16, 0), range, color, 36);

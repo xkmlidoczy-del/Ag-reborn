@@ -389,7 +389,7 @@ public final class WorldEffects extends SavedData {
                         entity -> entity.isAlive() && region.contains(entity.position()))) {
                     if(region.kind==RegionKind.CROSS){
                         if(e==owner||owner instanceof HumNpc npc&&npc.ally(e)){
-                            e.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,22,0,false,false));
+                            if(e instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.08f,1.25f);
                             e.addEffect(new MobEffectInstance(MobEffects.LUCK,22,0,false,false));
                         }
                     }else{

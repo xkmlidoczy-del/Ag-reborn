@@ -73,7 +73,15 @@ public final class Abilities {
     }
     cooldown=skill.cooldown();
    }
-   case "magnetism" -> {for(var item:s.getEntitiesOfClass(ItemEntity.class,a.getBoundingBox().inflate(skill.range()),e->e.getItem().is(net.minecraft.world.item.Items.IRON_INGOT)||e.getItem().is(net.minecraft.world.item.Items.IRON_NUGGET)||e.getItem().is(net.minecraft.world.item.Items.IRON_SWORD)||e.getItem().is(net.minecraft.world.item.Items.GOLD_INGOT))){item.setDeltaMovement(a.position().add(0,.8,0).subtract(item.position()).normalize().scale(.55));ok=true;}cooldown=50;}
+   case "magnetism" -> {
+    ApexArtsManager.startWindDeflectZone(s,a,a.position(),skill.range()*0.65,55);
+    for(var item:s.getEntitiesOfClass(ItemEntity.class,a.getBoundingBox().inflate(skill.range()),e->e.getItem().is(net.minecraft.world.item.Items.IRON_INGOT)||e.getItem().is(net.minecraft.world.item.Items.IRON_NUGGET)||e.getItem().is(net.minecraft.world.item.Items.IRON_SWORD)||e.getItem().is(net.minecraft.world.item.Items.GOLD_INGOT))){item.setDeltaMovement(a.position().add(0,.8,0).subtract(item.position()).normalize().scale(.55));ok=true;}
+    for(var foe:s.getEntitiesOfClass(LivingEntity.class,a.getBoundingBox().inflate(skill.range()),e->e!=a&&a.validTarget(e))){
+     Vec3 pull=a.position().subtract(foe.position()).multiply(0.28,0,0.28);
+     foe.push(pull.x,0.12,pull.z);foe.hurtMarked=true;ok=true;
+    }
+    cooldown=50;
+   }
    case "vector_impact" -> {if(target(a,t,4)&&a.validTarget(t)){t.hurt(a.damageSources().mobAttack(a),RosterBalance.skillPower(a,7));var v=t.position().subtract(a.position()).normalize().scale(1.35);t.push(v.x,.35,v.z);particles(s,t.position().add(0,1,0),ParticleTypes.CRIT,15);ok=true;}cooldown=45;}
    case "vector_guard","choker_calculate" -> {a.guardUntil=now+(id.equals("choker_calculate")?skill.duration():80);particles(s,a.getEyePosition(),ParticleTypes.CRIT,8);ok=true;cooldown=skill.cooldown();}
    case "mental_stop","mental_retreat","mental_assist" -> {if(target(a,t,skill.range())&&t instanceof HumNpc n&&n!=a&&!Set.of("mikoto","accelerator","touma","anna","othinus").contains(n.characterId)&&!n.controlled()){n.control(a,100,id.equals("mental_retreat")?1:id.equals("mental_assist")?2:0);particles(s,n.getEyePosition(),ParticleTypes.ENCHANT,12);ok=true;}cooldown=120;}
@@ -206,37 +214,13 @@ public final class Abilities {
   if(CharacterArts.screenDamage(e))return;
   if(CombatSkills.protect(e))return;
   if(e.getEntity() instanceof HumNpc defender && defender.level() instanceof ServerLevel srvLevel){
-   defender.lastHurtGameTime=srvLevel.getGameTime();
    if(defender.characterId.equals("accelerator")
      && (WorldEffects.inside(srvLevel,defender.position(),WorldEffects.RegionKind.MANIFEST)
          || ApexArtsManager.insideAiwassRefraction(srvLevel,defender.position()))
      && e.getSource().getEntity()!=null){
     Payloads.cue(defender,"aiwass_manifest",Payloads.Cue.CANCEL,defender.getEyePosition(),defender.getEyePosition(),1.35f);
    }
-   boolean ibDirect=e.getSource().getDirectEntity() instanceof HumNpc atk && atk.characterId.equals("touma");
-   if(!ibDirect && !e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
-     && ApexArtsManager.absorbWithCrcWall(srvLevel,defender,e.getSource().getEntity(),e.getAmount())){
-    e.setAmount(e.getAmount()*0.05f);
-    return;
-   }
-   if(defender.characterId.equals("kinuhata") && defender.guardUntil>srvLevel.getGameTime()
-     && e.getSource().getEntity()!=null
-     && defender.getLookAngle().dot(e.getSource().getEntity().position().subtract(defender.position()).normalize())>-.15){
-    e.setAmount(e.getAmount()*.40f);
-   }
-   HumNpc breaker=e.getSource().getDirectEntity() instanceof HumNpc atk
-           &&(atk.characterId.equals("touma")||atk.characterId.equals("aiwass"))?atk:null;
-   if(breaker!=null&&defender.shield()>0f&&(defender.profile().esper()||defender.balanceStats().tier()!=RosterBalance.Tier.T0)){
-    defender.setShield(0f);
-    Payloads.cue(breaker,"imagine_breaker",Payloads.Cue.CANCEL,defender.getBoundingBox().getCenter(),defender.getBoundingBox().getCenter(),1.1f);
-   }else if(breaker==null&&defender.shield()>0f&&e.getAmount()>0f
-           &&!e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)){
-    float ratio=RosterBalance.shieldAbsorptionRatio(defender.balanceStats().tier());
-    float wantAbsorb=e.getAmount()*ratio;
-    float absorbed=Math.min(defender.shield(),wantAbsorb);
-    defender.setShield(defender.shield()-absorbed);
-    e.setAmount(Math.max(0f,e.getAmount()-absorbed));
-   }
+   if(ApexShieldPhenomenon.interceptIncoming(e))return;
   }
   if(REFLECTING.get()||!(e.getEntity() instanceof HumNpc a)||a.level().isClientSide||!CombatSkills.reflects(a))return;
   var src=e.getSource();var direct=src.getDirectEntity();

@@ -14,6 +14,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
@@ -21,27 +22,28 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
- * Server-authoritative state machine for P4 interactive T5/T4 high-tier phenomena:
- * - Nephthys ("nephthys_tears"): 3 multi-elevation reverse-flow water tributaries toward beneficiary;
- *   hostiles/projectiles crossing a stream sever that tributary (reducing final heal/shield restore).
- * - Niang-Niang ("niang_treasures"): 3 spatial Daoist treasures (front Jade Shield intercepting projectiles,
- *   ground Dragon-Binding Rope immobilizing enemy, high Whip/Fan breaking spell nodes & interrupting casts),
- *   each with independent hit-flash feedback.
- * - CRC ("crc_tomb"): 7 concentric planetary walls ("Seven-Walled Tomb") shattering sequentially in hit order (7->1).
- * - Coronzon ("coronzon_ritual"): 3-4 real destructible RuneAnchor ritual nodes linked to overhead Qliphoth tree;
- *   destroying a node disables its ritual branch & lightning sector.
- * - Alice ("alice_doors"): Two connected spatial Wonderland doors (Door A <-> Door B) actually teleporting
- *   entities/projectiles and rerouting allied AI navigation.
- * - Aiwass ("aiwass_refract"): Platinum refraction zone suppressing vector reflection and emitting visible
- *   reflection-snap break cues at exact failure coordinates.
+ * Server-authoritative state machine for interactive T7..T0 cosmic & tactical field phenomena:
+ * - High Priest ("priest_dharma"): 160m tilted Sanskrit Dharma ring imposing 2.5x strong-gravity anti-air & projectile drop
+ * - Nephthys ("nephthys_tears" & "nephthys_styx"): 65m inverted Styx wave sea + 3 severable causal life-sharing streams + reverse quicksand
+ * - Niang-Niang ("niang_treasures" & "niang_qiankun"): 150m 28-constellation compass + 3 Daoist treasures + 18m Qiankun furnace repulsion wall (+80% enemy windup)
+ * - CRC ("crc_tomb"): 7 concentric planetary walls ("Seven-Walled Tomb") shattering sequentially in hit order (7->1)
+ * - Coronzon ("coronzon_ritual"): 4 real destructible RuneAnchor ritual nodes linked to overhead 26m Qliphoth tree
+ * - Alice ("alice_doors"): Dual connected Wonderland doors (Door A <-> Door B) teleporting entities/projectiles & AI routing
+ * - Aiwass ("aiwass_refract"): Platinum coronet refraction zone suppressing vector reflection & bending projectiles
+ * - Tactical Field Physics ("wind_deflect_zone", "smoke_occlusion_zone"): Real projectile vector deflection & AI line-of-sight blocking
  */
 public final class ApexArtsManager {
     public static final String KIND_NEPHTHYS = "nephthys_tears";
+    public static final String KIND_NEPHTHYS_STYX = "nephthys_styx";
     public static final String KIND_NIANG = "niang_treasures";
+    public static final String KIND_NIANG_QIANKUN = "niang_qiankun";
+    public static final String KIND_PRIEST_DHARMA = "priest_dharma";
     public static final String KIND_CRC_TOMB = "crc_tomb";
     public static final String KIND_CORONZON = "coronzon_ritual";
     public static final String KIND_ALICE_DOORS = "alice_doors";
     public static final String KIND_AIWASS = "aiwass_refract";
+    public static final String KIND_WIND_DEFLECT = "wind_deflect_zone";
+    public static final String KIND_SMOKE_OCCLUDE = "smoke_occlusion_zone";
 
     public static final class Phenomenon {
         public final UUID id;
@@ -90,6 +92,57 @@ public final class ApexArtsManager {
         return map(level).size();
     }
 
+    /** Dispels all active phenomena owned by a specific caster (triggered on Concept-Breaker shatter). */
+    public static void dispelCasterPhenomena(ServerLevel level, UUID casterId) {
+        var active = map(level);
+        Iterator<Map.Entry<UUID, Phenomenon>> it = active.entrySet().iterator();
+        while (it.hasNext()) {
+            var phen = it.next().getValue();
+            if (phen.caster.equals(casterId)) {
+                for (UUID anchorId : phen.anchors) {
+                    if (level.getEntity(anchorId) instanceof RuneAnchor r && r.isAlive()) {
+                        r.discard();
+                    }
+                }
+                Payloads.broadcastApex(level, Payloads.ApexState.remove(phen.id, phen.caster));
+                it.remove();
+            }
+        }
+    }
+
+    /** Returns live destructible anchor/tributary target coordinates for Concept-Breaker AI priority targeting. */
+    public static Vec3 findPriorityBreakPoint(ServerLevel level, HumNpc breaker) {
+        Vec3 best = null;
+        double bestDistSq = 36.0 * 36.0;
+        for (var p : map(level).values()) {
+            if (level.getEntity(p.caster) instanceof HumNpc owner && (owner == breaker || breaker.ally(owner))) {
+                continue;
+            }
+            if (p.kind.equals(KIND_CORONZON)) {
+                for (UUID aid : p.anchors) {
+                    if (level.getEntity(aid) instanceof RuneAnchor r && r.isAlive()) {
+                        double d2 = breaker.distanceToSqr(r);
+                        if (d2 < bestDistSq) {
+                            bestDistSq = d2;
+                            best = r.position();
+                        }
+                    }
+                }
+            } else if ((p.kind.equals(KIND_NEPHTHYS) || p.kind.equals(KIND_NEPHTHYS_STYX)) && p.stateMask != 0) {
+                for (int i = 0; i < 3; i++) {
+                    if ((p.stateMask & (1 << i)) == 0) continue;
+                    Vec3 mid = nephthysTributaryStart(p.secondary, p.auxData, i).lerp(p.secondary, 0.5);
+                    double d2 = breaker.position().distanceToSqr(mid);
+                    if (d2 < bestDistSq) {
+                        bestDistSq = d2;
+                        best = mid;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
     /** Computes the start point of Nephthys's i-th tributary (0: low street, 1: mid curb/wall, 2: high facade ledge). */
     public static Vec3 nephthysTributaryStart(Vec3 targetPos, float baseYawDeg, int index) {
         double angle = Math.toRadians(baseYawDeg) + index * (2.0 * Math.PI / 3.0) + 0.42;
@@ -99,9 +152,9 @@ public final class ApexArtsManager {
             default -> 20.5;
         };
         double heightOffset = switch (index) {
-            case 0 -> 0.12;  // street gutter reverse stream
-            case 1 -> 2.35;  // mid-wall / streetlamp reverse stream
-            default -> 5.40; // upper building facade reverse stream
+            case 0 -> 0.12;
+            case 1 -> 2.35;
+            default -> 5.40;
         };
         return targetPos.add(Math.cos(angle) * dist, heightOffset, Math.sin(angle) * dist);
     }
@@ -110,10 +163,52 @@ public final class ApexArtsManager {
         var active = map(level);
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NEPHTHYS));
         UUID id = UUID.randomUUID();
-        // stateMask bits 0..2 = intact tributaries (0b111 = all 3 intact); auxData = baseYawDeg
         int yawDeg = Math.round(caster.castYaw());
         var phen = new Phenomenon(id, KIND_NEPHTHYS, caster.getUUID(), beneficiary.getUUID(),
-                caster.rightHand(), beneficiary.position(), 22.0f, level.getGameTime(), 56, 0b111, yawDeg);
+                caster.rightHand(), beneficiary.position(), 28.0f, level.getGameTime(), 80, 0b111, yawDeg);
+        active.put(id, phen);
+        Payloads.broadcastApex(level, phen.toPayload());
+    }
+
+    public static void startNephthysInvertedStyx(ServerLevel level, HumNpc caster, Vec3 center, int duration) {
+        var active = map(level);
+        active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NEPHTHYS_STYX));
+        UUID id = UUID.randomUUID();
+        int yawDeg = Math.round(caster.castYaw());
+        var phen = new Phenomenon(id, KIND_NEPHTHYS_STYX, caster.getUUID(), caster.getUUID(),
+                caster.position(), center, 34.0f, level.getGameTime(), Math.max(160, duration), 0b111, yawDeg);
+        active.put(id, phen);
+        Payloads.broadcastApex(level, phen.toPayload());
+    }
+
+    /** Nephthys Causal Life-Sharing Law: sacrifices an intact reverse-flow tributary to save an ally from fatal blow! */
+    public static boolean tryShareLethalViaNephthysStyx(ServerLevel level, HumNpc victim, float fatalDmg) {
+        for (var p : map(level).values()) {
+            if (!p.kind.equals(KIND_NEPHTHYS) && !p.kind.equals(KIND_NEPHTHYS_STYX)) continue;
+            if ((p.stateMask & 0b111) == 0) continue;
+            if (!(level.getEntity(p.caster) instanceof HumNpc nephthys) || !nephthys.isAlive()) continue;
+            if (victim != nephthys && !nephthys.ally(victim)) continue;
+            if (victim.position().distanceToSqr(p.secondary) > (p.radius + 8.0) * (p.radius + 8.0)) continue;
+
+            int lowestIntactBit = Integer.numberOfTrailingZeros(p.stateMask & 0b111);
+            p.stateMask &= ~(1 << lowestIntactBit);
+            p.dirty = true;
+            Payloads.broadcastApex(level, p.toPayload());
+            victim.setHealth(Math.max(victim.getHealth(), victim.getMaxHealth() * 0.45f));
+            victim.setShield(victim.maxShield() * 0.65f);
+            Payloads.cue(nephthys, "nephthys_tears", Payloads.Cue.IMPACT,
+                    nephthys.getEyePosition(), victim.getBoundingBox().getCenter(), 2.6f);
+            return true;
+        }
+        return false;
+    }
+
+    public static void startPriestDharmaRing(ServerLevel level, HumNpc caster, Vec3 center, int duration) {
+        var active = map(level);
+        active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_PRIEST_DHARMA));
+        UUID id = UUID.randomUUID();
+        var phen = new Phenomenon(id, KIND_PRIEST_DHARMA, caster.getUUID(), null,
+                caster.position(), center, 36.0f, level.getGameTime(), Math.max(180, duration), 1, 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
     }
@@ -123,21 +218,78 @@ public final class ApexArtsManager {
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NIANG));
         UUID id = UUID.randomUUID();
         Vec3 targetPos = enemy != null ? enemy.position() : caster.position().add(caster.getLookAngle().scale(12.0));
-        // stateMask bits 0..2 = active treasures (0: Jade Shield, 1: Binding Rope, 2: God-Striking Whip/Fan)
-        // auxData bits = hit-flash timers per treasure
         var phen = new Phenomenon(id, KIND_NIANG, caster.getUUID(), enemy == null ? null : enemy.getUUID(),
-                caster.position(), targetPos, 26.0f, level.getGameTime(), 130, 0b111, 0);
+                caster.position(), targetPos, 28.0f, level.getGameTime(), 150, 0b111, 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
+    }
+
+    public static void startNiangQiankunFurnace(ServerLevel level, HumNpc caster, Vec3 center, double radius, int duration) {
+        var active = map(level);
+        active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NIANG_QIANKUN));
+        UUID id = UUID.randomUUID();
+        var phen = new Phenomenon(id, KIND_NIANG_QIANKUN, caster.getUUID(), null,
+                caster.position(), CombatSkills.ground(level, center), (float) Math.max(9.0, radius),
+                level.getGameTime(), Math.max(140, duration), 1, 0);
+        active.put(id, phen);
+        Payloads.broadcastApex(level, phen.toPayload());
+    }
+
+    /** Returns windup multiplier (>1.0 slows down enemy spell windups inside Niang-Niang's Qiankun Furnace!). */
+    public static float enemyWindupMultiplier(ServerLevel level, HumNpc actor) {
+        for (var p : map(level).values()) {
+            if (p.kind.equals(KIND_NIANG_QIANKUN)
+                    && p.secondary.distanceToSqr(actor.position()) <= p.radius * p.radius
+                    && level.getEntity(p.caster) instanceof HumNpc niang
+                    && niang != actor && !niang.ally(actor)) {
+                return 1.80f;
+            }
+        }
+        return 1.0f;
+    }
+
+    public static void startWindDeflectZone(ServerLevel level, HumNpc caster, Vec3 center, double radius, int duration) {
+        UUID id = UUID.randomUUID();
+        var phen = new Phenomenon(id, KIND_WIND_DEFLECT, caster.getUUID(), null,
+                caster.position(), center, (float) Math.max(5.0, radius), level.getGameTime(), Math.max(50, duration), 1, 0);
+        map(level).put(id, phen);
+    }
+
+    public static void startSmokeOcclusionZone(ServerLevel level, HumNpc caster, Vec3 center, double radius, int duration) {
+        UUID id = UUID.randomUUID();
+        var phen = new Phenomenon(id, KIND_SMOKE_OCCLUDE, caster.getUUID(), null,
+                caster.position(), center, (float) Math.max(4.5, radius), level.getGameTime(), Math.max(70, duration), 1, 0);
+        map(level).put(id, phen);
+    }
+
+    /** Checks if line of sight from observer to target is blocked by chalk dust, medical smoke, or flashbang veil. */
+    public static boolean isSightOccluded(ServerLevel level, LivingEntity observer, LivingEntity target) {
+        long now = level.getGameTime();
+        if (observer.getPersistentData().getLong("BioHumBlindUntil") > now
+                || observer.hasEffect(MobEffects.BLINDNESS)) {
+            return observer.distanceToSqr(target) > 3.2 * 3.2;
+        }
+        Vec3 a = observer.getEyePosition();
+        Vec3 b = target.getBoundingBox().getCenter();
+        for (var p : map(level).values()) {
+            if (!p.kind.equals(KIND_SMOKE_OCCLUDE)) continue;
+            if (level.getEntity(p.caster) instanceof HumNpc owner && (owner == observer || owner.ally(observer))) {
+                continue;
+            }
+            var smokeBox = new AABB(p.secondary, p.secondary).inflate(p.radius);
+            if (smokeBox.contains(a) || smokeBox.contains(b) || smokeBox.clip(a, b).isPresent()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void startCrcSevenWalls(ServerLevel level, HumNpc caster) {
         var active = map(level);
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_CRC_TOMB));
         UUID id = UUID.randomUUID();
-        // 7 concentric planetary walls: stateMask = 0b1111111 (127)
         var phen = new Phenomenon(id, KIND_CRC_TOMB, caster.getUUID(), caster.getUUID(),
-                caster.position(), caster.position(), 6.5f, level.getGameTime(), 320, 0b1111111, 0);
+                caster.position(), caster.position(), 6.8f, level.getGameTime(), 360, 0b1111111, 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
     }
@@ -149,11 +301,11 @@ public final class ApexArtsManager {
             if (p.kind.equals(KIND_CRC_TOMB) && p.caster.equals(crc.getUUID()) && p.stateMask != 0) {
                 int highestBit = 31 - Integer.numberOfLeadingZeros(p.stateMask);
                 p.stateMask &= ~(1 << highestBit);
-                p.auxData = highestBit + 1; // index of just-shattered wall for visual burst
+                p.auxData = highestBit + 1;
                 p.dirty = true;
                 Payloads.broadcastApex(level, p.toPayload());
                 Vec3 at = crc.getBoundingBox().getCenter();
-                Payloads.cue(crc, "seven_walled_tomb", Payloads.Cue.PARRY, at, at, 1.4f + highestBit * 0.25f);
+                Payloads.cue(crc, "seven_walled_tomb", Payloads.Cue.PARRY, at, at, 1.5f + highestBit * 0.28f);
                 if (attacker instanceof LivingEntity foe && crc.validTarget(foe) && foe.distanceTo(crc) <= 28.0) {
                     foe.hurt(crc.damageSources().indirectMagic(crc, crc), RosterBalance.skillPower(crc, 14.0));
                 }
@@ -168,16 +320,15 @@ public final class ApexArtsManager {
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_CORONZON));
         UUID id = UUID.randomUUID();
         var phen = new Phenomenon(id, KIND_CORONZON, caster.getUUID(), null,
-                caster.position(), center, 28.0f, level.getGameTime(), 240, 0b1111, 0);
-        // Spawn 4 real destructible RuneAnchor ritual nodes around the street
-        double nodeHp = Math.max(40.0, caster.getMaxHealth() * 0.015);
+                caster.position(), center, 28.0f, level.getGameTime(), 260, 0b1111, 0);
+        double nodeHp = Math.max(60.0, caster.getMaxHealth() * 0.012);
         for (int i = 0; i < 4; i++) {
             double ang = i * (Math.PI * 0.5) + 0.38;
             Vec3 candidate = CombatSkills.ground(level, center.add(Math.cos(ang) * 11.5, 0, Math.sin(ang) * 11.5));
             var node = BioHum.RUNE.get().create(level);
             if (node != null && WorldEffects.inWorld(level, BlockPos.containing(candidate))) {
                 node.creator = caster.getUUID();
-                node.expires = level.getGameTime() + 240;
+                node.expires = level.getGameTime() + 260;
                 node.setPos(candidate);
                 var hpAttr = node.getAttribute(Attributes.MAX_HEALTH);
                 if (hpAttr != null) hpAttr.setBaseValue(nodeHp);
@@ -203,12 +354,11 @@ public final class ApexArtsManager {
         Vec3 floorA = CombatSkills.ground(level, doorA);
         Vec3 floorB = CombatSkills.ground(level, doorB);
         var phen = new Phenomenon(id, KIND_ALICE_DOORS, caster.getUUID(), null,
-                floorA, floorB, 2.2f, level.getGameTime(), 260, 0b11, 0);
+                floorA, floorB, 2.2f, level.getGameTime(), 280, 0b11, 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
     }
 
-    /** Returns Door A if an allied NPC can save >= 8 blocks of travel toward goal by stepping through Alice's Door A -> Door B. */
     public static Vec3 findAliceShortcut(ServerLevel level, HumNpc traveler, Vec3 goal) {
         double direct = traveler.position().distanceTo(goal);
         if (direct < 10.0) return null;
@@ -260,14 +410,19 @@ public final class ApexArtsManager {
                 if (phen.kind.equals(KIND_NEPHTHYS) && caster != null && age >= phen.duration && phen.stateMask != 0) {
                     completeNephthysTears(level, caster, phen);
                 }
-                Payloads.broadcastApex(level, Payloads.ApexState.remove(phen.id, phen.caster));
+                if (!phen.kind.equals(KIND_WIND_DEFLECT) && !phen.kind.equals(KIND_SMOKE_OCCLUDE)) {
+                    Payloads.broadcastApex(level, Payloads.ApexState.remove(phen.id, phen.caster));
+                }
                 it.remove();
                 continue;
             }
 
             switch (phen.kind) {
                 case KIND_NEPHTHYS -> tickNephthys(level, caster, phen, age);
+                case KIND_NEPHTHYS_STYX -> tickNephthysStyx(level, caster, phen, age);
+                case KIND_PRIEST_DHARMA -> tickPriestDharma(level, caster, phen, age);
                 case KIND_NIANG -> tickNiangTreasures(level, caster, phen, age);
+                case KIND_NIANG_QIANKUN -> tickNiangQiankun(level, caster, phen, age);
                 case KIND_CRC_TOMB -> {
                     if (phen.stateMask == 0) {
                         Payloads.broadcastApex(level, Payloads.ApexState.remove(phen.id, phen.caster));
@@ -288,12 +443,89 @@ public final class ApexArtsManager {
                         phen.dirty = true;
                     }
                 }
+                case KIND_WIND_DEFLECT -> tickWindDeflect(level, caster, phen);
+                default -> {}
             }
 
-            if (phen.dirty && now % 3 == 0) {
+            if (phen.dirty && now % 3 == 0
+                    && !phen.kind.equals(KIND_WIND_DEFLECT)
+                    && !phen.kind.equals(KIND_SMOKE_OCCLUDE)) {
                 phen.dirty = false;
                 Payloads.broadcastApex(level, phen.toPayload());
             }
+        }
+    }
+
+    /** High Priest 160m Sanskrit Dharma Planetary Ring: 2.5x strong gravity anti-air & enemy projectile drop! */
+    private static void tickPriestDharma(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
+        phen.primary = caster.position();
+        AABB zone = new AABB(phen.secondary, phen.secondary).inflate(phen.radius, 28.0, phen.radius);
+        for (var pr : level.getEntitiesOfClass(Projectile.class, zone,
+                p -> !p.onGround() && p.getOwner() != caster && (p.getOwner() == null || !caster.ally(p.getOwner())))) {
+            Vec3 v = pr.getDeltaMovement();
+            pr.setDeltaMovement(v.x * 0.90, v.y - 0.16, v.z * 0.90);
+            pr.hasImpulse = true;
+        }
+        if (age % 4 == 0) {
+            for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone, e -> e != caster && caster.validTarget(e))) {
+                if (!foe.onGround()) {
+                    Vec3 v = foe.getDeltaMovement();
+                    foe.setDeltaMovement(v.x * 0.62, Math.min(v.y - 0.38, -0.55), v.z * 0.62);
+                    foe.hurtMarked = true;
+                }
+            }
+        }
+    }
+
+    /** Nephthys 65m Inverted Styx Celestial Wave Sea: reverse-quicksand drag on foes + severable causal tributaries! */
+    private static void tickNephthysStyx(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
+        phen.primary = caster.position();
+        tickNephthys(level, caster, phen, Math.min(48, age));
+        if (age % 6 == 0) {
+            AABB zone = new AABB(phen.secondary, phen.secondary).inflate(phen.radius, 12.0, phen.radius);
+            for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone, e -> e != caster && caster.validTarget(e))) {
+                Vec3 pull = phen.secondary.subtract(foe.position()).multiply(1, 0, 1);
+                if (pull.lengthSqr() > 1.0) {
+                    Vec3 dir = pull.normalize().scale(0.14);
+                    foe.push(dir.x, -0.04, dir.z);
+                    foe.hurtMarked = true;
+                }
+                foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 1), caster);
+            }
+        }
+    }
+
+    /** Niang-Niang 18m Purple-Gold Qiankun Furnace Dome: physical ring-wall repulsion bouncing escapees back to center! */
+    private static void tickNiangQiankun(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
+        phen.primary = caster.position();
+        double r = phen.radius;
+        AABB zone = new AABB(phen.secondary, phen.secondary).inflate(r + 2.5, 14.0, r + 2.5);
+        for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone, e -> e != caster && caster.validTarget(e))) {
+            Vec3 delta = foe.position().subtract(phen.secondary).multiply(1, 0, 1);
+            double dist = delta.length();
+            if (dist >= r - 1.35 && dist <= r + 1.85) {
+                Vec3 inward = delta.scale(-1.0 / Math.max(0.1, dist));
+                foe.setDeltaMovement(inward.x * 0.95, 0.28, inward.z * 0.95);
+                foe.hurtMarked = true;
+                if (age % 8 == 0) {
+                    foe.hurt(caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 8.5));
+                    Payloads.cue(caster, "qiankun_furnace_dome", Payloads.Cue.PARRY,
+                            foe.getBoundingBox().getCenter(), phen.secondary.add(0, 1.0, 0), 1.6f);
+                }
+            }
+        }
+    }
+
+    /** Real aerodynamic / magnetic vector deflection altering projectile (vx, vy, vz) mid-flight! */
+    private static void tickWindDeflect(ServerLevel level, HumNpc caster, Phenomenon phen) {
+        AABB zone = new AABB(phen.secondary, phen.secondary).inflate(phen.radius);
+        for (var pr : level.getEntitiesOfClass(Projectile.class, zone,
+                p -> !p.onGround() && p.getOwner() != caster && (p.getOwner() == null || !caster.ally(p.getOwner())))) {
+            Vec3 away = pr.position().subtract(phen.secondary);
+            Vec3 tangent = new Vec3(-away.z, 0.35, away.x).normalize();
+            double spd = Math.max(0.65, pr.getDeltaMovement().length());
+            pr.setDeltaMovement(pr.getDeltaMovement().scale(0.55).add(tangent.scale(spd * 0.65)));
+            pr.hasImpulse = true;
         }
     }
 
@@ -309,9 +541,8 @@ public final class ApexArtsManager {
             phen.secondary = patient.position();
             phen.dirty = true;
         }
-        // Beat 2 (12..54t): Hostiles or hostile projectiles crossing a tributary stream sever that stream!
-        if (age >= 12 && age <= 52 && phen.stateMask != 0) {
-            float progress = Mth.clamp((age - 12f) / 40f, 0.05f, 1.0f);
+        if (age >= 12 && age <= 72 && phen.stateMask != 0) {
+            float progress = Mth.clamp((age - 12f) / 48f, 0.05f, 1.0f);
             for (int i = 0; i < 3; i++) {
                 if ((phen.stateMask & (1 << i)) == 0) continue;
                 Vec3 start = nephthysTributaryStart(phen.secondary, phen.auxData, i);
@@ -345,7 +576,7 @@ public final class ApexArtsManager {
         patient.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         patient.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 2), caster);
         if (patient instanceof HumNpc allyNpc) {
-            allyNpc.addShield(allyNpc.maxShield() * (0.25f * intact), 1.25f);
+            allyNpc.addShield(allyNpc.maxShield() * (0.28f * intact), 1.30f);
         }
         Payloads.cue(caster, "nephthys_tears", Payloads.Cue.IMPACT, patient.getBoundingBox().getCenter(),
                 patient.getBoundingBox().getCenter(), 2.2f);
@@ -362,25 +593,22 @@ public final class ApexArtsManager {
         if (fwd.lengthSqr() < 1e-4) fwd = Vec3.directionFromRotation(0, caster.getYRot());
         else fwd = fwd.normalize();
 
-        // Treasure 0 (Front Jade Aegis Disc): intercepts projectiles in front sector
         Vec3 shieldPos = phen.primary.add(fwd.scale(2.8)).add(0, 1.15, 0);
         for (var proj : level.getEntitiesOfClass(Projectile.class, new AABB(shieldPos, shieldPos).inflate(2.8),
                 p -> !p.onGround() && p.getOwner() != caster && (p.getOwner() == null || !caster.ally(p.getOwner())))) {
             Vec3 hitAt = proj.position();
             proj.discard();
-            phen.auxData = (phen.auxData & ~0xF) | 0x6; // flash Jade Shield
+            phen.auxData = (phen.auxData & ~0xF) | 0x6;
             phen.dirty = true;
             Payloads.cue(caster, "taishang_treasure_barrage", Payloads.Cue.PARRY, hitAt, hitAt, 1.1f);
         }
 
-        // Treasure 1 (Ground Golden Dragon-Binding Rope): sweeps along ground to immobilize target every 20t
         if (age >= 12 && age % 20 == 0 && target != null && caster.validTarget(target) && target.distanceTo(caster) <= 42.0) {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 32, 3), caster);
             phen.auxData = (phen.auxData & ~0xF0) | 0x50;
             phen.dirty = true;
         }
 
-        // Treasure 2 (High God-Striking Whip / Fan): destroys nearby enemy RuneAnchors & interrupts enemy casts every 25t
         if (age >= 16 && age % 25 == 0) {
             for (var rune : level.getEntitiesOfClass(RuneAnchor.class, new AABB(phen.secondary, phen.secondary).inflate(18.0),
                     r -> r.isAlive() && !caster.getUUID().equals(r.creator))) {
@@ -388,6 +616,10 @@ public final class ApexArtsManager {
                 rune.discard();
                 Payloads.cue(caster, "taishang_treasure_barrage", Payloads.Cue.BEAM,
                         phen.secondary.add(0, 8.5, 0), rPos, 0.85f);
+            }
+            for (var con : level.getEntitiesOfClass(Construct.class, new AABB(phen.secondary, phen.secondary).inflate(18.0),
+                    c -> c.isAlive() && !c.belongsTo(caster))) {
+                con.hurt(caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 24.0));
             }
             if (target != null && caster.validTarget(target)) {
                 if (target instanceof HumNpc otherNpc && !otherNpc.casting().isEmpty()) {
@@ -399,7 +631,6 @@ public final class ApexArtsManager {
                 }
             }
         }
-        // Decay hit-flash nibbles
         if (phen.auxData != 0 && age % 4 == 0) {
             int n0 = Math.max(0, (phen.auxData & 0xF) - 1);
             int n1 = Math.max(0, ((phen.auxData >> 4) & 0xF) - 1);
@@ -422,16 +653,14 @@ public final class ApexArtsManager {
             Payloads.broadcastApex(level, phen.toPayload());
         }
         if (mask == 0) {
-            // All ritual nodes destroyed -> ritual collapses immediately!
             phen.stateMask = 0;
             Payloads.cue(caster, "coronzon_manifest", Payloads.Cue.CANCEL, phen.secondary, phen.secondary, 2.5f);
             return;
         }
-        // Active ritual sectors strike enemies every 20t scaled by surviving node count (1..4)
         if (age % 20 == 0) {
             int liveNodes = Integer.bitCount(mask);
             float strikeDmg = RosterBalance.skillPower(caster, 7.5 * liveNodes);
-            caster.addShield(caster.maxShield() * 0.02f * liveNodes, 1.15f);
+            caster.addShield(caster.maxShield() * 0.025f * liveNodes, 1.15f);
             for (var foe : level.getEntitiesOfClass(LivingEntity.class, new AABB(phen.secondary, phen.secondary).inflate(phen.radius),
                     e -> e != caster && caster.validTarget(e))) {
                 if (foe.hurt(caster.damageSources().indirectMagic(caster, caster), strikeDmg)) {
@@ -445,7 +674,6 @@ public final class ApexArtsManager {
     private static void tickAliceDoors(ServerLevel level, HumNpc caster, Phenomenon phen, long now) {
         Vec3 a = phen.primary;
         Vec3 b = phen.secondary;
-        // Transfer LivingEntities & Projectiles stepping into Door A (< 1.45m) -> Door B, and Door B -> Door A
         transferPortal(level, caster, a, b, now);
         transferPortal(level, caster, b, a, now);
     }

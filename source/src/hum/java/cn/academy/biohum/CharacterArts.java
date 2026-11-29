@@ -124,7 +124,7 @@ final class CharacterArts {
             case "board_tactical_veto","flaw_expose_shot","hallucination_clone_step","bomber_lance_vault",
                  "heart_scale_repel","lotus_vault_strike","krest_saw_cleave","steel_wing_dive",
                  "royal_decoy_dispatch","whistle_redirect","necessarius_hair_whip" -> open;
-            default -> false;
+            default -> Rc9CosmicArts.allows(npc,skill,target,aim);
         };
     }
 
@@ -171,6 +171,7 @@ final class CharacterArts {
                 return deflected>0||struck>0||target!=null;
             }
             case "iron_sand_whip_sweep" -> {
+                ApexArtsManager.startWindDeflectZone(level,npc,npc.position(),8.5,55);
                 // Mikoto's 22m 130-degree magnetized iron-sand whip fan sweep (mid-close crowd & projectile control)
                 var whipObb=ObbSweep.Box3D.frontArc(npc.position().add(0,0.85,0),npc.castYaw(),
                         Math.min(18.5,skill.range()),7.6,2.6);
@@ -350,7 +351,7 @@ final class CharacterArts {
                 var source=water(npc);
                 if(source==null)return false;
                 npc.clearFire();
-                npc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1,false,false),npc);
+                npc.addShield(npc.maxShield()*0.45f,1.35f);
                 cue(npc,skill,BEAM,Vec3.atCenterOf(source),npc.getEyePosition(),.31f);
                 field(npc,skill,npc.position(),(float)skill.radius());
                 return true;
@@ -385,7 +386,7 @@ final class CharacterArts {
                 npc.chamberSignal(2,80);
                 if(target instanceof HumNpc other)other.interrupt();
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,time,1),npc);
-                npc.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1,false,false),npc);
+                npc.addShield(npc.maxShield()*0.45f,1.35f);
                 cue(npc,skill,BEAM,origin,at,.34f);
                 field(npc,skill,target.position(),(float)skill.radius());
                 return true;
@@ -496,7 +497,7 @@ final class CharacterArts {
             case "amakusa_lance_cover" -> {
                 LivingEntity threat=target instanceof Mob other&&other.getTarget()!=null?other.getTarget():target.getLastHurtByMob();
                 if(!npc.validTarget(threat))return false;
-                target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,0),npc);
+                if(target instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.35f,1.25f);
                 npc.setTarget(threat);
                 cue(npc,skill,MOVE,origin,target.getEyePosition(),.41f);
                 return true;
@@ -712,6 +713,7 @@ final class CharacterArts {
             }
             case "wind_hammer_tempest" -> {
                 double r=Math.max(10.0,skill.radius());
+                ApexArtsManager.startWindDeflectZone(level,npc,at,r,time);
                 for(var foe:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),e->e!=npc&&npc.validTarget(e))){
                     if(foe.hurt(npc.damageSources().indirectMagic(npc,npc),scaledPower)){
                         foe.push(0,0.68,0);
@@ -736,7 +738,7 @@ final class CharacterArts {
                 var swordArc=ObbSweep.Box3D.frontArc(npc.position().add(0,1.0,0),npc.castYaw(),12.0,5.5,2.5);
                 for(var pr:ObbSweep.collect(level,Projectile.class,swordArc,p->!p.onGround()&&p.getOwner()!=npc))pr.discard();
                 for(var foe:ObbSweep.collect(level,LivingEntity.class,swordArc,e->e!=npc&&npc.validTarget(e))){
-                    foe.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+                    if(foe instanceof HumNpc fn)fn.getPersistentData().putLong(ApexShieldPhenomenon.NBT_PATTERN_ZERO_UNTIL,now+60L);
                     if(foe instanceof HumNpc foeNpc)foeNpc.setShield(0f);
                     if(foe.hurt(npc.damageSources().mobAttack(npc),scaledPower)){
                         foe.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,time,2),npc);
@@ -834,7 +836,7 @@ final class CharacterArts {
                 for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(at,at).inflate(r),LivingEntity::isAlive)){
                     if(e==npc||npc.ally(e)){
                         e.heal(Math.max(12f,scaledPower*0.45f));
-                        e.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1),npc);
+                        if(e instanceof HumNpc an)an.addShield(an.maxShield()*0.42f,1.35f);
                     }else if(npc.validTarget(e)){
                         if(e instanceof HumNpc foeNpc&&!foeNpc.casting().isEmpty())foeNpc.interrupt();
                         e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,time,1),npc);
@@ -924,6 +926,7 @@ final class CharacterArts {
         return switch(skill.id()){
             case "delusion_decoy_toss" -> {
                 Vec3 floor=CombatSkills.ground(level,at);
+                ApexArtsManager.startSmokeOcclusionZone(level,npc,floor,r*0.75,70);
                 for(var mob:level.getEntitiesOfClass(Mob.class,new AABB(floor,floor).inflate(r),
                         m->m!=npc&&npc.validTarget(m))){
                     mob.getNavigation().moveTo(floor.x,floor.y,floor.z,1.15);
@@ -958,7 +961,7 @@ final class CharacterArts {
                 }
                 for(var ally:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),
                         a->a.isAlive()&&(a==npc||a==player||npc.ally(a)))){
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,0),npc);
+                    ally.getPersistentData().putLong("BioHumSouvenirWardUntil",now+time);
                     ally.addEffect(new MobEffectInstance(MobEffects.LUCK,time,0),npc);
                     if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.35f,1.2f);
                 }
@@ -1036,8 +1039,7 @@ final class CharacterArts {
             case "church_sanctuary_hymn" -> {
                 for(var ally:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),
                         a->a.isAlive()&&(a==npc||a==player||npc.ally(a)))){
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1),npc);
-                    if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.45f,1.3f);
+                                        if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.45f,1.3f);
                 }
                 for(var foe:level.getEntitiesOfClass(HumNpc.class,npc.getBoundingBox().inflate(r),
                         f->f!=npc&&npc.validTarget(f)&&!f.casting().isEmpty())){
@@ -1055,7 +1057,8 @@ final class CharacterArts {
                         a->a.isAlive()&&(a==npc||a==player||npc.ally(a)))){
                     ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,time,1),npc);
                     if(ally instanceof HumNpc allyNpc){
-                        allyNpc.reduceCooldowns(24);
+                        allyNpc.getPersistentData().putLong("BioHumUnderstanderDodgeUntil",now+time);
+                        allyNpc.reduceCooldowns(28);
                         allyNpc.addShield(allyNpc.maxShield()*0.30f,1.2f);
                     }
                 }
@@ -1070,8 +1073,7 @@ final class CharacterArts {
                 for(var ally:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),
                         a->a.isAlive()&&(a==npc||a==player||npc.ally(a)))){
                     ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,time,0),npc);
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,0),npc);
-                    if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.48f,1.35f);
+                                        if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.48f,1.35f);
                 }
                 field(npc,skill,npc.position(),(float)r);
                 yield true;
@@ -1088,13 +1090,13 @@ final class CharacterArts {
                     ally.removeEffect(MobEffects.WEAKNESS);
                     ally.removeEffect(MobEffects.CONFUSION);
                     ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,time,0),npc);
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,0),npc);
-                    if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.32f,1.2f);
+                                        if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.32f,1.2f);
                 }
                 field(npc,skill,npc.position(),(float)r);
                 yield true;
             }
             case "antiskill_flashbang" -> {
+                ApexArtsManager.startSmokeOcclusionZone(level,npc,at,r,65);
                 for(var pr:level.getEntitiesOfClass(Projectile.class,new AABB(origin,at).inflate(4.5),
                         p->!p.onGround()&&p.getOwner()!=npc&&(p.getOwner()==null||!npc.ally(p.getOwner())))){
                     pr.discard();
@@ -1128,6 +1130,7 @@ final class CharacterArts {
                 yield true;
             }
             case "camera_flash_blind" -> {
+                ApexArtsManager.startSmokeOcclusionZone(level,npc,npc.position().add(direction.scale(4.0)),5.5,60);
                 var flashCone=ObbSweep.Box3D.frontArc(npc.position().add(0,0.9,0),npc.castYaw(),9.5,4.2,2.2);
                 for(var foe:ObbSweep.collect(level,LivingEntity.class,flashCone,e->e!=npc&&npc.validTarget(e))){
                     if(foe instanceof HumNpc foeNpc&&!foeNpc.casting().isEmpty())foeNpc.interrupt();
@@ -1298,8 +1301,7 @@ final class CharacterArts {
                 for(var ally:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),
                         a->a.isAlive()&&(a==npc||a==player||npc.ally(a)))){
                     ally.heal(Math.max(12.0f,scaledPower*1.6f));
-                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1),npc);
-                    if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.48f,1.35f);
+                                        if(ally instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.48f,1.35f);
                 }
                 field(npc,skill,npc.position(),(float)r);
                 yield true;
@@ -1365,7 +1367,7 @@ final class CharacterArts {
                 for(var e:level.getEntitiesOfClass(LivingEntity.class,npc.getBoundingBox().inflate(r),LivingEntity::isAlive)){
                     if(e==npc||e==player||npc.ally(e)){
                         e.heal(Math.max(16.0f,scaledPower*0.95f));
-                        e.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,time,1),npc);
+                        if(e instanceof HumNpc an)an.addShield(an.maxShield()*0.42f,1.35f);
                         if(e instanceof HumNpc allyNpc)allyNpc.addShield(allyNpc.maxShield()*0.45f,1.35f);
                     }else if(npc.validTarget(e)){
                         CombatSkills.shove(e,npc.position(),1.4);
@@ -1406,7 +1408,7 @@ final class CharacterArts {
                 field(npc,skill,npc.position(),(float)r);
                 yield true;
             }
-            default -> false;
+            default -> Rc9CosmicArts.apply(npc,skill,target,at,origin,direction,side,issuer,scaledPower);
         };
     }
 
@@ -1487,9 +1489,10 @@ final class CharacterArts {
                 &&event.getSource().getEntity() instanceof LivingEntity attacker
                 &&material.getLookAngle().dot(attacker.position().subtract(material.position()).normalize())>.32) {
             material.getPersistentData().remove("BioHumMaterialShell");
-            event.setAmount(event.getAmount()*.42f);
+            material.addShield(material.maxShield()*0.28f,1.35f);
             var point=material.getBoundingBox().getCenter();
-            Payloads.cue(material,"material_counterform",PARRY,point,point,.75f);
+            Payloads.cue(material,"material_counterform",PARRY,point,point,1.45f);
+            event.setCanceled(true);
             return true;
         }
         if(!(event.getEntity() instanceof HumNpc npc)||npc.level().isClientSide
@@ -1503,10 +1506,17 @@ final class CharacterArts {
         if(from==null&&source instanceof Projectile p)from=p.position().subtract(p.getDeltaMovement().scale(3));
         if(from==null||npc.getLookAngle().multiply(1,0,1).normalize().dot(from.subtract(npc.position()).multiply(1,0,1).normalize())<.31)return false;
         if(attacker instanceof LivingEntity living&&!npc.validTarget(living))return false;
-        event.setAmount(event.getAmount()*.30f);
-        Vec3 at=npc.getEyePosition();
-        cue(npc,Skills.get("dark_matter_screen"),IMPACT,at,at,1.10f);
-        return true;
+        if(source instanceof Projectile proj){
+            Vec3 refractDir=proj.getDeltaMovement().yRot(1.22f).add(0,0.32,0).normalize();
+            proj.setOwner(npc);
+            proj.setDeltaMovement(refractDir.scale(Math.max(0.95,proj.getDeltaMovement().length())));
+            proj.hasImpulse=true;
+            Vec3 at=npc.getEyePosition();
+            cue(npc,Skills.get("dark_matter_screen"),REFLECT,at,at.add(refractDir.scale(3.0)),1.35f);
+            event.setCanceled(true);
+            return true;
+        }
+        return false;
     }
 
     private static SkillTrajectory.Hit magneticContact(HumNpc npc,Vec3 aim) {

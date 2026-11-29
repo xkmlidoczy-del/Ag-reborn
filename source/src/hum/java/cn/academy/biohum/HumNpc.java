@@ -318,7 +318,13 @@ public class HumNpc extends PathfinderMob {
  public void tell(ServerPlayer p,String s){p.sendSystemMessage(Component.literal("§b"+profile().name()+"§r："+s));}
  public boolean windup(String id,LivingEntity target,int ticks){
   if(!pending.isEmpty())return false;
-  pending=id;pendingTarget=target==null?null:target.getUUID();pendingAt=level().getGameTime()+ticks;
+  float mult=1.0f;
+  if(level() instanceof ServerLevel sl){
+   mult*=ApexArtsManager.enemyWindupMultiplier(sl,this);
+   if(!profile().esper()&&getPersistentData().getLong(Rc9CosmicArts.NBT_FUSE_SLOW_UNTIL)>sl.getGameTime())mult*=1.40f;
+  }
+  int effTicks=Math.max(1,Math.round(ticks*mult));
+  pending=id;pendingTarget=target==null?null:target.getUUID();pendingAt=level().getGameTime()+effTicks;
   pendingPoint=null;pendingIssuer=null;pendingHealth=getHealth();entityData.set(CAST,id);return true;
  }
  void aimPending(Vec3 point,ServerPlayer player){pendingPoint=point;pendingIssuer=player==null?null:player.getUUID();}
@@ -356,6 +362,12 @@ public class HumNpc extends PathfinderMob {
    }
   }
   super.tick();if(!(level() instanceof ServerLevel level))return;long now=level.getGameTime();
+  if(getPersistentData().getLong(Rc9CosmicArts.NBT_COFFIN_UNTIL)>now){
+   setDeltaMovement(Vec3.ZERO);getNavigation().stop();return;
+  }
+  if(getPersistentData().getLong(Rc9CosmicArts.NBT_NO_JUMP_UNTIL)>now&&getDeltaMovement().y>0.05){
+   setDeltaMovement(getDeltaMovement().x,-0.35,getDeltaMovement().z);hurtMarked=true;
+  }
   // Passive base shield/barrier recovery & Komoe heuristic classroom CDR/shield boost
   if(now%10==0){
    boolean komoeBoost=getPersistentData().getLong("BioHumKomoeLessonUntil")>now;

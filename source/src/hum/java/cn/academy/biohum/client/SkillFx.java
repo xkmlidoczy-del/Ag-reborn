@@ -237,6 +237,7 @@ public final class SkillFx {
             if(seen!=null && submittedQuads>before)seen.add(e.skill());
         }
         if(seen!=null)for(String id:seen)DRAWN.merge(id,1,Integer::sum);
+        BioCosmicShaders.endCosmicBatches(buffers);
         buffers.endBatch();
     }
 
@@ -540,34 +541,40 @@ public final class SkillFx {
     }
 
     static void familiar(PoseStack stack,MultiBufferSource buffers,float age,float facing){
-        var v=buffers.getBuffer(material("rune_summon",false));
         var p=stack.last();
-        var skill=Skills.get("rune_summon");
-        var style=CastMotion.style(skill);
         Vec3 side=X.yRot(facing), depth=Z.yRot(facing);
-        for(int i=0;i<6;i++){
-            double cycle=(age*.056+i*.173)%1;
-            double angle=i*2.399+cycle*.72;
-            double radius=.41+.23*Math.sin(cycle*Math.PI);
-            double y=-.17-1.36*cycle;
-            Vec3 at=side.scale(radius*Math.cos(angle)).add(depth.scale(radius*Math.sin(angle))).add(0,y,0);
-            double tip=.29+Math.sin(cycle*Math.PI)*.37;
-            float alpha=(float)(Math.sin(cycle*Math.PI)*.79);
-            ribbon(v,p,at,at.add(.15*Math.sin(angle),-tip,.11*Math.cos(angle)),.13,1,0xffffff,alpha);
-        }
-        var magma=buffers.getBuffer(FAMILIAR_FLAME);
+        // 3D Molten Innocentius Furnace Core + Rune Crown + Volumetric Flame Spirals
+        GrandMeshKit.sculptedSphere(buffers,p,new Vec3(0,-.72,0),.38+.04*Math.sin(age*.24),6,10,
+                0xff5214,0xfff0a8,false,false,.92f);
+        GrandMeshKit.cosmicPlanetaryRing(buffers,p,new Vec3(0,-.06,0),Y,.46,.68,.07,
+                16,age*.09f,0xff7a1f,0xfff3b0,true,.95f);
         for(int i=0;i<5;i++){
-            double f=(age*.045+i*.19)%1;
-            double sweep=i*2.399+f*.51;
-            Vec3 at=new Vec3(Math.cos(sweep)*(.34+.18*f),-.20-1.38*f,Math.sin(sweep)*(.34+.16*f));
-            Vec3 x=new Vec3(Math.cos(sweep+.8),0,Math.sin(sweep+.8));
-            fullSprite(magma,p,at,x,Y,.19+.12*Math.sin(f*Math.PI),.29+f*.16,
-                    (float)(Math.sin(f*Math.PI)*.91));
+            double cycle=(age*.052+i*.20)%1;
+            double a0=i*1.256+cycle*1.8;
+            Vec3 p0=side.scale(.48*Math.cos(a0)).add(depth.scale(.48*Math.sin(a0))).add(0,-.15,0);
+            Vec3 p1=side.scale(.36*Math.cos(a0+.8)).add(depth.scale(.36*Math.sin(a0+.8))).add(0,-.78-.35*cycle,0);
+            Vec3 p2=side.scale(.20*Math.cos(a0+1.5)).add(depth.scale(.20*Math.sin(a0+1.5))).add(0,-1.45-.25*cycle,0);
+            SplineRibbonMesh.drawVolumetricRibbon(buffers,p,java.util.List.of(p0,p1,p2),
+                    .11,.06,0xff6418,0x421104,0xfff4bc,(float)(.35+.60*Math.sin(cycle*Math.PI)));
         }
-        var glow=buffers.getBuffer(material("rune_summon",true));
-        Vec3 mid=new Vec3(0,-.92,.04);
-        disc(glow,p,mid,side,Y,.58+Math.sin(age*.27)*.13,age*.08,0,.42f);
-        arc(glow,p,new Vec3(0,-.05,0),X,Z,.61,age*.13,2.9,.11,style.accent(),.48f,17);
+    }
+
+    static void constructAura(PoseStack stack,MultiBufferSource buffers,boolean iron,float age){
+        var p=stack.last();
+        if(iron){
+            GrandMeshKit.cosmicPlanetaryRing(buffers,p,new Vec3(0,-.58,0),new Vec3(.22,1,.14),.52,.78,.08,
+                    16,age*.12f,0x242833,0x7cd8ff,false,.88f);
+            for(int i=0;i<3;i++){
+                double a0=age*.14+i*2.094;
+                Vec3 from=new Vec3(Math.cos(a0)*.58,-.12,Math.sin(a0)*.58);
+                Vec3 to=new Vec3(Math.cos(a0+1.2)*.48,-1.28,Math.sin(a0+1.2)*.48);
+                GrandMeshKit.fractalLightningTree(buffers,p,from,to,.11,i*17+3,
+                        0x2a3140,0x3d8eff,0xe8fbff,age*.35f,.85f);
+            }
+        }else{
+            GrandMeshKit.cosmicPlanetaryRing(buffers,p,new Vec3(0,-.48,0),Y,.48,.68,.07,
+                    14,-age*.06f,0xc99c4a,0xfff0b8,true,.90f);
+        }
     }
 
     static void bolt(AbilityBolt bolt,PoseStack stack,MultiBufferSource buffers,org.joml.Quaternionf rotation) {

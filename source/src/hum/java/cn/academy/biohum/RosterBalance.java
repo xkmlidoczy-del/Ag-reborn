@@ -10,19 +10,26 @@ import java.util.Map;
 import net.minecraft.util.Mth;
 
 /**
- * Six-tier (T0..T5) canonical combat capacity & power ledger across all 100 characters and 121 phases.
- * Aligns by default to ACA a3.87 HighPowerLevel (LV1 26 HP / 6 Shield / D=8 -> LV5 2000 HP / 600 Shield / D=110),
- * while supporting runtime switching to BARE_A382 (LV5 100 HP / 50 Shield / D=24) or HIGHPOWER_LEDGER
- * (ContinuousHighPowerGrowth.LEGACY D=10..1,000,000 for Ascalon / O5 / Omnitrix / Titan parity).
+ * Eight-tier (T0..T7) canonical Toaru combat capacity & cosmic power ledger across all 100 characters and 121 phases.
+ *
+ * Strictly enforces ZERO hidden damage reduction multipliers: all incoming non-negated hits deduct 1:1 from real
+ * exponential Shield and HP pools, paired with explicit diegetic 3D defense spectacles in ApexShieldPhenomenon.
+ *
+ * Supports three runtime scale modes:
+ * - STANDARD_A387: Direct exponential 8-tier curve (T0=45..65 HP -> T3 LV5=2800..4800 HP -> T7 True Magic God=820,000..960,000 HP)
+ * - BARE_A382: Compressed reference scale anchored around LV5 = 180 HP / 90 Shield / D=36
+ * - HIGHPOWER_LEDGER: Logarithmic ContinuousHighPowerGrowth ledger (D=12 -> 1,000,000) for Ascalon / Omnitrix / Titan parity.
  */
 public final class RosterBalance {
     public enum Tier {
-        T0(0, 0.05f, false, 10.0),
-        T1(1, 0.15f, false, 18.0),
-        T2(2, 0.30f, false, 48.0),
-        T3(3, 0.55f, true, 110.0),
-        T4(4, 0.72f, true, 178.0),
-        T5(5, 0.88f, true, 320.0);
+        T0(0, 0.02f, false, 10.0),
+        T1(1, 0.12f, false, 28.0),
+        T2(2, 0.28f, false, 105.0),
+        T3(3, 0.50f, true, 330.0),
+        T4(4, 0.68f, true, 1600.0),
+        T5(5, 0.82f, true, 7200.0),
+        T6(6, 0.92f, true, 42000.0),
+        T7(7, 0.98f, true, 150000.0);
 
         public final int rank;
         public final float knockbackResistance;
@@ -38,9 +45,9 @@ public final class RosterBalance {
     }
 
     public enum ScaleMode {
-        STANDARD_A387("standard", "标准 a3.87 本体曲线 (LV5=2000HP/600盾/D=110)"),
-        BARE_A382("a382", "无装备基准参考曲线 (LV5=100HP/50盾/D=24)"),
-        HIGHPOWER_LEDGER("ledger", "高能护甲/巨兽对数账本 (D=10..1,000,000)");
+        STANDARD_A387("standard", "八阶标准原著指数曲线 (T0=55HP -> T3 LV5=3600HP -> T7真魔神=960,000HP)"),
+        BARE_A382("a382", "紧凑沙盒基准曲线 (LV5=180HP/90盾/D=36)"),
+        HIGHPOWER_LEDGER("ledger", "高能护甲/巨兽百万对数账本 (D=12..1,000,000)");
 
         public final String key;
         public final String title;
@@ -110,7 +117,7 @@ public final class RosterBalance {
             found = BY_KEY.get(key(actor, profile.phase()));
             if (found != null) return found;
         }
-        return new Entry(actor, phase, Tier.T1, 160.0, 50.0, 20.0, 28.0);
+        return new Entry(actor, phase, Tier.T1, 200.0, 100.0, 28.0, 20.0);
     }
 
     public static EffectiveStats resolve(String actor, String phase) {
@@ -121,42 +128,41 @@ public final class RosterBalance {
 
         switch (activeMode) {
             case STANDARD_A387 -> {
-                // Direct planned values aligned to HighPowerLevel LV1..LV5 (2000 HP / 600 Shield / D=110)
+                // Direct 8-tier exponential canon values from roster_balance.json
             }
             case BARE_A382 -> {
-                // Proportional mapping where LV5 (2000 HP / 600 Shield / D=110) -> 100 HP / 50 Shield / D=24
-                hp = Math.max(16.0, Math.round(hp * 0.05 + 8.0));
-                sh = Math.max(4.0, Math.round(sh * (50.0 / 600.0)));
-                d = Math.max(4.0, d * (24.0 / 110.0));
+                hp = Math.max(16.0, Math.round(Math.pow(hp, 0.68) * 1.45));
+                sh = Math.max(4.0, Math.round(Math.pow(Math.max(1.0, sh), 0.68) * 1.10));
+                d = Math.max(4.0, Math.pow(d, 0.66) * 1.35);
             }
             case HIGHPOWER_LEDGER -> {
-                // ContinuousHighPowerGrowth.LEGACY logarithmic anchors:
-                // T0->LV1(D=10), T1->LV2(D=178), T2->LV3(D=3162), T3->LV4(D=56234), T4->LV4.65(D=380000), T5->LV5(D=1000000)
                 double tierMultiplier = switch (e.tier) {
-                    case T0 -> 10.0 / 12.0;
-                    case T1 -> 178.0 / 28.0;
-                    case T2 -> 3162.0 / 64.0;
-                    case T3 -> 56234.0 / 110.0;
-                    case T4 -> 380000.0 / 180.0;
-                    case T5 -> 1000000.0 / 330.0;
+                    case T0 -> 12.0 / 10.0;
+                    case T1 -> 180.0 / 28.0;
+                    case T2 -> 950.0 / 105.0;
+                    case T3 -> 6500.0 / 330.0;
+                    case T4 -> 36000.0 / 1400.0;
+                    case T5 -> 140000.0 / 7000.0;
+                    case T6 -> 420000.0 / 42000.0;
+                    case T7 -> 1000000.0 / 150000.0;
                 };
                 d = d * tierMultiplier;
-                hp = d * 20.0 * (e.maxHealth / Math.max(8.0, e.basePower * 16.0));
-                sh = d * 10.0 * (e.maxShield / Math.max(4.0, e.basePower * 8.0));
+                hp = e.maxHealth * tierMultiplier;
+                sh = e.maxShield * tierMultiplier;
             }
         }
 
-        float fHp = (float) Math.min(200_000_000.0, Math.max(12.0, hp));
-        float fSh = (float) Math.min(100_000_000.0, Math.max(0.0, sh));
-        float fD = (float) Math.min(50_000_000.0, Math.max(2.0, d));
-        float atk = Math.max(2.0f, fD * 0.24f);
+        float fHp = (float) Math.min(500_000_000.0, Math.max(12.0, hp));
+        float fSh = (float) Math.min(300_000_000.0, Math.max(0.0, sh));
+        float fD = (float) Math.min(100_000_000.0, Math.max(2.0, d));
+        float atk = Math.max(2.0f, fD * 0.22f);
         return new EffectiveStats(e.tier, fHp, fSh, fD, atk, e.tier.knockbackResistance,
                 (float) e.grandRadius, e.tier.shieldSuperArmor);
     }
 
     /**
-     * Scales legacy skill raw power (authored around old 24 HP / D=24 baseline) to the caster's
-     * active phase basePower D while preserving inter-skill ratios within each character's kit.
+     * Scales skill raw power (authored around D=24.0 reference) to the caster's active 8-tier basePower D
+     * while preserving intra-kit skill ratios.
      */
     public static float skillPower(HumNpc caster, Skills.Skill skill) {
         return skillPower(caster, skill == null ? 0.0 : skill.power());
@@ -165,20 +171,13 @@ public final class RosterBalance {
     public static float skillPower(HumNpc caster, double rawSkillPower) {
         if (rawSkillPower <= 0.0) return 0.0f;
         var stats = resolve(caster.characterId, caster.phaseId());
-        // Old skills.json power was authored around LV5 D_old = 24.0 (e.g., railgun=34, yuisen=27, electric=5)
         double scale = stats.basePower() / 24.0;
-        // Keep T0/T1 support heals & utility meaningful relative to ally HP pools
-        return (float) Mth.clamp(rawSkillPower * Math.max(0.55, scale), 1.0, 100_000_000.0);
+        return (float) Mth.clamp(rawSkillPower * Math.max(0.45, scale), 1.0, 200_000_000.0);
     }
 
+    /** Strictly 1.0f (100% 1:1 absorption against real shield pool, zero hidden % mitigation or partial leak). */
     public static float shieldAbsorptionRatio(Tier tier) {
-        return switch (tier) {
-            case T0, T1 -> 0.70f;
-            case T2 -> 0.78f;
-            case T3 -> 0.84f;
-            case T4 -> 0.88f;
-            case T5 -> 0.92f;
-        };
+        return 1.0f;
     }
 
     private RosterBalance() {}
