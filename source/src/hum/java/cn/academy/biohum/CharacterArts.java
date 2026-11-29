@@ -60,7 +60,7 @@ final class CharacterArts {
             case "vector_airlift" -> npc.onGround()&&WorldEffects.inWorld(level,npc.blockPosition().above(3))
                     &&level.noCollision(npc,npc.getBoundingBox().expandTowards(0,1.65,0));
             case "vector_headwind","saint_intercept","aleister_spiritual_trip","aleister_spiritual_rapier" -> open;
-            case "electro_magnetic_dash" -> magneticContact(npc,aim)!=null;
+            case "electro_magnetic_dash" -> magneticContact(npc,aim)!=null || findNearbyMagneticBlock(level,npc)!=null || npc.getOffhandItem().is(Items.IRON_NUGGET);
             case "iron_sand_lash" -> open&&npc.getOffhandItem().is(Items.IRON_NUGGET)&&npc.getOffhandItem().getCount()>=2;
             case "meltdowner_scatter" -> npc.getOffhandItem().is(Items.AMETHYST_SHARD)
                     &&npc.position().distanceToSqr(aim)>5.4*5.4;
@@ -251,12 +251,23 @@ final class CharacterArts {
             }
             case "electro_magnetic_dash" -> {
                 var hit=magneticContact(npc,at);
-                if(hit==null)return false;
-                Vec3 travel=hit.position().subtract(npc.getEyePosition()).normalize();
-                npc.setDeltaMovement(travel.scale(1.38).add(0,.29,0));
+                Vec3 anchorPos = hit != null ? hit.position() : findNearbyMagneticBlock(level,npc);
+                Vec3 travel;
+                if(anchorPos != null){
+                    travel = anchorPos.subtract(npc.getEyePosition()).normalize();
+                } else {
+                    // Iron-sand electromagnetic repulsion lateral/backstep dash away from rusher
+                    travel = (target != null && npc.distanceTo(target) < 6.5)
+                            ? npc.position().subtract(target.position()).multiply(1,0,1).normalize().add(side.scale(0.55)).normalize()
+                            : direction;
+                    anchorPos = origin.add(travel.scale(7.5));
+                }
+                npc.setDeltaMovement(travel.scale(1.38).add(0,.32,0));
                 npc.hasImpulse=true;
+                npc.hurtMarked=true;
                 npc.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,45,0,false,false),npc);
-                cue(npc,skill,BEAM,origin,hit.position(),.35f);
+                cue(npc,skill,BEAM,origin,anchorPos,.35f);
+                cue(npc,skill,MOVE,npc.position(),npc.position().add(travel.scale(5.5)),1.1f);
                 return true;
             }
             case "iron_sand_lash" -> {
@@ -1517,6 +1528,19 @@ final class CharacterArts {
             return true;
         }
         return false;
+    }
+
+    private static Vec3 findNearbyMagneticBlock(ServerLevel level, HumNpc npc) {
+        BlockPos base = npc.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(base.offset(-10, -1, -10), base.offset(10, 6, 10))) {
+            var st = level.getBlockState(p);
+            if (st.is(Blocks.IRON_BLOCK) || st.is(Blocks.RAW_IRON_BLOCK) || st.is(Blocks.IRON_BARS)
+                    || st.is(Blocks.IRON_DOOR) || st.is(Blocks.IRON_TRAPDOOR) || st.is(Blocks.CHAIN)) {
+                Vec3 c = Vec3.atCenterOf(p);
+                if (c.distanceToSqr(npc.getEyePosition()) >= 9.0) return c;
+            }
+        }
+        return null;
     }
 
     private static SkillTrajectory.Hit magneticContact(HumNpc npc,Vec3 aim) {

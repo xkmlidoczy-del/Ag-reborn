@@ -59,7 +59,7 @@ public final class BioCommands {
    .then(Commands.literal("street").executes(c->buildTestStreet(c.getSource()))));
   root.then(Commands.literal("balance").requires(s->s.hasPermission(2))
    .executes(c->{
-    c.getSource().sendSuccess(()->Component.literal("当前六阶数值模式："+RosterBalance.mode().title+" · 已载入 "+RosterBalance.size()+" 阶段"),false);
+    c.getSource().sendSuccess(()->Component.literal("当前八阶数值模式："+RosterBalance.mode().title+" · 已载入 "+RosterBalance.size()+" 阶段"),false);
     return 1;
    })
    .then(Commands.literal("mode").then(Commands.argument("scaleMode",StringArgumentType.word())
@@ -76,6 +76,7 @@ public final class BioCommands {
    .then(Commands.literal("p4").executes(c->spawnP4ApexShowcase(c.getSource())))
    .then(Commands.literal("p5").executes(c->spawnP5MidTierShowcase(c.getSource())))
    .then(Commands.literal("p6").executes(c->spawnP6SupportShowcase(c.getSource())))
+   .then(Commands.literal("rc9").executes(c->spawnRc9CosmicShowcase(c.getSource())))
    .then(Commands.literal("audit121").executes(c->auditFullRoster(c.getSource()))));
   root.then(Commands.literal("return").requires(s->s.hasPermission(2)).then(Commands.argument("target",EntityArgument.entity()).executes(c->
    EntityArgument.getEntity(c,"target") instanceof net.minecraft.world.entity.LivingEntity target
@@ -93,7 +94,7 @@ public final class BioCommands {
    if(entity instanceof HumNpc npc){npc.refreshBalanceStats();updated++;}
   }
   int total=updated;
-  source.sendSuccess(()->Component.literal("已切换六阶数值模式为："+next.title+"（已实时刷新 "+total+" 名在场角色）"),true);
+  source.sendSuccess(()->Component.literal("已切换八阶数值模式为："+next.title+"（已实时刷新 "+total+" 名在场角色）"),true);
   return 1;
  }
  private static int inspectBalance(CommandSourceStack source,String character,String phase){
@@ -189,6 +190,29 @@ public final class BioCommands {
   source.sendSuccess(()->Component.literal("已在街口部署 P6 收官日常支援与救护防卫八大样板（冥土追魂/黄泉川/最后之作/奥索拉/舞夏/青发耳环/刀夜/诗菜，共 "+spawned+" 名）"),false);
   return spawned;
  }
+ private static int spawnRc9CosmicShowcase(CommandSourceStack source){
+  WorldEffects.setTemporary(source.getLevel(),true);
+  var pos=source.getPosition();
+  String[][] entries={
+   {"othinus","nt09_magic_god"},{"high_priest","nt13_magic_god"},
+   {"nephthys","nt13_magic_god"},{"niang_niang","nt13_magic_god"},
+   {"crc","gt09_rosenkreutz"},{"laura_coronzon","gt13_adikalika"},
+   {"alice","gt05_anotherbible"},{"touma","ot03"}
+  };
+  int count=0;
+  for(int i=0;i<entries.length;i++){
+   var npc=BioHum.NPCS.get(entries[i][0]).get().create(source.getLevel());
+   npc.selectPhase(entries[i][1]);
+   double ox=(i-3.5)*3.0;
+   npc.moveTo(pos.x+ox,pos.y,pos.z+6.5,180,0);
+   npc.setCustomName(Component.literal(npc.profile().name()+" ["+npc.balanceStats().tier().name()+"]"));
+   npc.setCustomNameVisible(true);
+   if(source.getLevel().addFreshEntity(npc))count++;
+  }
+  int spawned=count;
+  source.sendSuccess(()->Component.literal("已在街口部署 rc9 八阶四大真魔神·深渊顶点·破格当麻样板（共 "+spawned+" 名，环境已设为自动恢复）"),false);
+  return spawned;
+ }
  private static int auditFullRoster(CommandSourceStack source){
   int chars=Profiles.ALL.size();
   int phases=0,minSkills=99,totalSkills=Skills.all().size();
@@ -199,7 +223,7 @@ public final class BioCommands {
    }
   }
   int fPhases=phases,fMin=minSkills;
-  source.sendSuccess(()->Component.literal("§a[ACA P6 全百人验收]§r 登场人物 "+chars+"/100 · 登场阶段 "+fPhases+"/121 · 主动技能总数 "+totalSkills+" · 单阶段最少技能数 "+fMin+" (0 单技能空缺) · 数值模式 "+RosterBalance.mode().title),false);
+  source.sendSuccess(()->Component.literal("§a[ACA rc9 八阶全百人验收]§r 登场人物 "+chars+"/100 · 登场阶段 "+fPhases+"/121 · 主动技能总数 "+totalSkills+" · 单阶段最少技能数 "+fMin+" (0 单技能空缺) · 数值模式 "+RosterBalance.mode().title),false);
   return 1;
  }
  private static int startOthinusDomain(CommandSourceStack source){

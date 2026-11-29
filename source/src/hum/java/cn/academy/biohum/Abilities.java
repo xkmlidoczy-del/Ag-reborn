@@ -220,15 +220,26 @@ public final class Abilities {
      && e.getSource().getEntity()!=null){
     Payloads.cue(defender,"aiwass_manifest",Payloads.Cue.CANCEL,defender.getEyePosition(),defender.getEyePosition(),1.35f);
    }
+   var src0=e.getSource();var direct0=src0.getDirectEntity();
+   boolean conceptBreakerHit = direct0 instanceof HumNpc brk
+     && (brk.characterId.equals("touma") || brk.characterId.equals("kamizato") || brk.characterId.equals("aiwass"));
+   if(!conceptBreakerHit && !REFLECTING.get() && CombatSkills.reflects(defender) && !src0.is(RosterMove.FEINT)){
+    if(direct0 instanceof AbilityBolt b && b.reflectable()){e.setCanceled(true);return;}
+    if(direct0 instanceof LivingEntity attacker && attacker!=defender
+      && !src0.is(net.minecraft.tags.DamageTypeTags.WITCH_RESISTANT_TO)){
+     float reflected = e.getAmount();
+     e.setCanceled(true);
+     if(!(attacker instanceof HumNpc other && other.characterId.equals("accelerator"))){
+      try{
+       REFLECTING.set(true);
+       attacker.hurt(defender.damageSources().mobAttack(defender), reflected);
+       Payloads.cue(defender,"vector_guard",Payloads.Cue.REFLECT,defender.getEyePosition(),attacker.getEyePosition(),1);
+      }finally{REFLECTING.set(false);}
+     }
+     return;
+    }
+   }
    if(ApexShieldPhenomenon.interceptIncoming(e))return;
-  }
-  if(REFLECTING.get()||!(e.getEntity() instanceof HumNpc a)||a.level().isClientSide||!CombatSkills.reflects(a))return;
-  var src=e.getSource();var direct=src.getDirectEntity();
-  if(src.is(RosterMove.FEINT))return;
-  if(direct instanceof AbilityBolt b){if(b.reflectable())e.setCanceled(true);return;}
-  if(direct instanceof LivingEntity attacker&&attacker!=a&&!src.is(net.minecraft.tags.DamageTypeTags.WITCH_RESISTANT_TO)){
-   e.setCanceled(true);if(attacker instanceof HumNpc other&&other.characterId.equals("accelerator"))return;
-   try{REFLECTING.set(true);attacker.hurt(a.damageSources().mobAttack(a),e.getAmount());Payloads.cue(a,"vector_guard",Payloads.Cue.REFLECT,a.getEyePosition(),attacker.getEyePosition(),1);}finally{REFLECTING.set(false);}
   }
  }
  public static void damaged(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event){

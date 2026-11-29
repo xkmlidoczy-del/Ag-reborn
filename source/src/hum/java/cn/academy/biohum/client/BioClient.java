@@ -80,6 +80,15 @@ public final class BioClient {
  @SubscribeEvent public static void cosmicShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
   BioCosmicShaders.registerShaders(event);
  }
+ @SubscribeEvent public static void renderBuffers(net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent event) {
+  event.registerRenderBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
+  event.registerRenderBuffer(BioGrandMaterial.DARK_SHEATH);
+  event.registerRenderBuffer(BioGrandMaterial.HDR_BRIGHT_CORE);
+  event.registerRenderBuffer(BioCosmicShaders.COSMIC_ABYSS_PORTAL);
+  event.registerRenderBuffer(BioCosmicShaders.GRAVITATIONAL_REFRACTION);
+  event.registerRenderBuffer(BioCosmicShaders.VOLUMETRIC_PLASMA_FLOW);
+  event.registerRenderBuffer(BioCosmicShaders.CELESTIAL_GOLD_RELIEF);
+ }
  @SubscribeEvent public static void phaseClient(FMLClientSetupEvent event){
   event.enqueueWork(()->{
    Payloads.phaseClient=OthinusSky::receive;

@@ -206,7 +206,14 @@ public final class GrandMeshKit {
     public static void voronoiConceptShatter(MultiBufferSource buffers, PoseStack.Pose pose,
                                              Vec3 centerCamRel, double radius, int shardCount,
                                              int refractionRgb, float t, float alpha) {
+        voronoiConceptShatter(buffers, pose, centerCamRel, radius, shardCount, refractionRgb, t, alpha, false);
+    }
+
+    public static void voronoiConceptShatter(MultiBufferSource buffers, PoseStack.Pose pose,
+                                             Vec3 centerCamRel, double radius, int shardCount,
+                                             int refractionRgb, float t, float alpha, boolean conceptInverse) {
         if (alpha <= 0.01f) return;
+        float vBias = conceptInverse ? 2.0f : 0.0f;
         double expandR = radius * (0.42 + 0.78 * Math.sqrt(Mth.clamp(t * 1.8, 0.0, 1.0)));
         // Outer refractive Voronoi shock shell
         int bands = 5, segs = 10;
@@ -222,7 +229,7 @@ public final class GrandMeshKit {
                 Vec3 q11 = centerCamRel.add(Math.cos(p1) * Math.cos(a1) * expandR, Math.sin(p1) * expandR, Math.cos(p1) * Math.sin(a1) * expandR);
                 Vec3 q01 = centerCamRel.add(Math.cos(p1) * Math.cos(a0) * expandR, Math.sin(p1) * expandR, Math.cos(p1) * Math.sin(a0) * expandR);
                 BioCosmicShaders.quadRefraction(buffers, pose, q00, q10, q11, q01,
-                        (float) u0, (float) v0, (float) u1, (float) v1, refractionRgb, alpha * 0.88f);
+                        (float) u0, (float) v0 + vBias, (float) u1, (float) v1 + vBias, refractionRgb, alpha * 0.88f);
             }
         }
         // Tumbling 3D polygonal glass shards flying outward
@@ -235,7 +242,7 @@ public final class GrandMeshKit {
             Vec3 w = dir.cross(u).normalize().scale(0.22 * (1.0 - t * 0.45));
             BioCosmicShaders.quadRefraction(buffers, pose,
                     pos.subtract(u), pos.add(w), pos.add(u), pos.subtract(w),
-                    0f, 0f, 1f, 1f, 0xffffff, alpha);
+                    0f, vBias, 1f, 1f + vBias, 0xffffff, alpha);
         }
     }
 

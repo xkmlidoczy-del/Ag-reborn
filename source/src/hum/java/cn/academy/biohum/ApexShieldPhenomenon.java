@@ -42,6 +42,8 @@ public final class ApexShieldPhenomenon {
                                                  String cueSkill, float bonusTrueDmg) {
         long now = level.getGameTime();
         defender.setShield(0f);
+        defender.guardUntil = 0L;
+        defender.parryUntil = 0L;
         defender.getPersistentData().putLong(NBT_CONCEPT_BROKEN_UNTIL, now + 80L);
         defender.getPersistentData().remove("BioHumMaterialShell");
         defender.getPersistentData().remove("BioHumWingScreenUntil");

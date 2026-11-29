@@ -32,7 +32,7 @@ public final class PresentationConfig {
     }
 
     public static Quality quality() {
-        return QUALITY.get();
+        return SPEC.isLoaded() ? QUALITY.get() : Quality.STANDARD;
     }
 
     private PresentationConfig() {}

@@ -726,11 +726,11 @@ public final class ApexGrandFx {
             // World Rejecter: cosmic_abyss_portal black-gold hand shadow rift collapsing inward!
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(0, 0.25, 0), new Vec3(0, 1, 0),
                     0.4, 3.8 * (1.0 - t * 0.45), 0.35, 16, -t * 4f, 0x1a1423, 0xffb703, false, alpha);
-            GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.0, 0), 3.4, 14, 0xffb703, t, alpha);
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.0, 0), 3.4, 14, 0xffb703, t, alpha, true);
             return true;
         }
         GrandMeshKit.voronoiConceptShatter(buffers, pose, cue.cue() == Payloads.Cue.CANCEL ? from : to,
-                Math.max(2.6, cue.size()), 16, 0x90e0ef, t, alpha);
+                Math.max(2.6, cue.size()), 16, 0x90e0ef, t, alpha, true);
         return true;
     }
 
@@ -872,7 +872,7 @@ public final class ApexGrandFx {
             default -> 0x6bb8ff;
         };
         if (cue.skill().equals("blasting_rod_tenfold")) {
-            GrandMeshKit.voronoiConceptShatter(buffers, pose, to, 4.8, 16, 0xff477e, t, alpha);
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, to, 4.8, 16, 0xff477e, t, alpha, true);
         }
         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center.add(0, 0.6, 0), new Vec3(0, 1, 0),
                 r * 0.42, r * 0.58, 0.35, 20, t * 2.5f, solid, 0xffffff, true, alpha * 0.88f);

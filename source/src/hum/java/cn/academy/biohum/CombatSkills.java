@@ -110,8 +110,10 @@ public final class CombatSkills {
                     || target == npc.getLastHurtByMob() && npc.tickCount-npc.getLastHurtByMobTimestamp()<=80);
             case SAINT_BREAK -> target instanceof HumNpc saint && saint.characterId.equals("acqua")
                     && nearby(npc, "tatemiya", skill.radius()) && nearby(npc, "kanzaki", skill.radius());
-            case BANISH -> target != null && target.getTags().contains(WISH) && !target.isPassenger()
-                    && !target.isVehicle() && world.getServer().getLevel(NEW_WORLD) != null && !world.dimension().equals(NEW_WORLD);
+            case BANISH -> present && npc.validTarget(target) && !target.isPassenger() && !target.isVehicle()
+                    && (target.getTags().contains(WISH)
+                        || (target instanceof HumNpc hn && (hn.balanceStats().tier().rank >= 2 || hn.profile().esper()))
+                        || target instanceof Construct || target instanceof FlameFamiliar);
             case RETURN -> (target == null ? npc : target).getPersistentData().contains(RETURN_POINT);
             case REFRACT -> skill.id().equals("lotus_wand")
                     ? present&&npc.validTarget(target)&&has(npc, Items.BLAZE_ROD)
@@ -119,7 +121,8 @@ public final class CombatSkills {
                     && (has(npc, Items.OBSIDIAN) && world.canSeeSky(BlockPos.containing(npc.getEyePosition()))
                     && world.getSkyDarken() < 6);
             case COPY -> nearbyEsper(npc, skill.radius()) != null && present;
-            case RITUAL -> has(npc, BioHum.RELIC.get()) && nearby(npc, "sasha", skill.radius());
+            case RITUAL -> skill.id().equals("adikalika") || has(npc, BioHum.RELIC.get())
+                    || npc.phaseId().equals("ot22_holy_right") || nearby(npc, "sasha", skill.radius());
             case ARS_MAGNA -> has(npc, Items.GOLD_NUGGET) && (target == null || npc.hasLineOfSight(target));
             case CROSS_ALIGN -> has(npc,BioHum.RELIC.get())&&world.canSeeSky(BlockPos.containing(aim).above());
             case CROSS -> crossReady(npc,world);
@@ -256,12 +259,12 @@ public final class CombatSkills {
             }
             case RESTORE -> {
                 if (skill.id().equals("material_body")) npc.spreadWings(skill.id(),duration);
-                npc.heal((float) skill.power());
+                npc.heal(Math.max((float) skill.power(), RosterBalance.skillPower(npc, skill) * 2.2f));
                 npc.addEffect(new MobEffectInstance(MobEffects.REGENERATION, duration));
                 field(npc, skill, npc.position(), radius);
                 yield true;
             }
-            case DEEP_BLOOD -> target.hurt(npc.damageSources().indirectMagic(npc, npc), (float) skill.power());
+            case DEEP_BLOOD -> target.hurt(npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill));
             case MIND -> {
                 var other = (HumNpc) target;
                 int instruction = skill.id().contains("retreat") ? 1 : skill.id().contains("assist") ? 2 : 0;
@@ -375,7 +378,7 @@ public final class CombatSkills {
             }
             case REFRACT -> {
                 if(skill.id().equals("lotus_wand")){
-                    if(!target.hurt(npc.damageSources().indirectMagic(npc,npc),(float)skill.power()))yield false;
+                    if(!target.hurt(npc.damageSources().indirectMagic(npc,npc),RosterBalance.skillPower(npc,skill)))yield false;
                     impact(npc,skill,target.getBoundingBox().getCenter());
                     yield true;
                 }
@@ -385,7 +388,7 @@ public final class CombatSkills {
             case ARMOR -> {
                 npc.guardUntil = world.getGameTime() + duration;
                 if (target != null && npc.validTarget(target) && npc.distanceTo(target) <= radius) {
-                    target.hurt(npc.damageSources().mobAttack(npc), (float) skill.power());
+                    target.hurt(npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, skill));
                     shove(target, npc.position(), .7);
                 }
                 field(npc, skill, npc.position(), radius);
@@ -513,11 +516,18 @@ public final class CombatSkills {
     }
 
     public static boolean reflects(HumNpc npc) {
-        if(npc.level() instanceof ServerLevel level
-                && (WorldEffects.inside(level,npc.position(),WorldEffects.RegionKind.MANIFEST)
-                    || ApexArtsManager.insideAiwassRefraction(level,npc.position())))return false;
+        if(npc.level() instanceof ServerLevel level){
+            long now = level.getGameTime();
+            if (ApexShieldPhenomenon.isConceptBroken(npc, now)
+                    || ApexShieldPhenomenon.isShieldZeroedByKnightLeader(npc, now)
+                    || WorldEffects.inside(level,npc.position(),WorldEffects.RegionKind.MANIFEST)
+                    || ApexArtsManager.insideAiwassRefraction(level,npc.position())) return false;
+        }
         if (!npc.characterId.equals("accelerator") || npc.controlled()) return false;
-        return npc.phaseId().equals(npc.profile().phase()) || npc.guardUntil > npc.level().getGameTime();
+        return npc.phaseId().equals(npc.profile().phase())
+                || npc.phaseId().equals("ot13_black_wings")
+                || npc.phaseId().equals("ot22_white_wings")
+                || npc.guardUntil > npc.level().getGameTime();
     }
 
     static boolean available(HumNpc npc,Skills.Skill skill,LivingEntity target,Vec3 point) {
@@ -801,7 +811,7 @@ public final class CombatSkills {
     private static boolean ironColossus(HumNpc npc,Skills.Skill skill,ServerLevel level,WorldEffects.Source source,Vec3 at){
         Vec3 floor=ground(level,at);
         var figure=BioHum.CONSTRUCT.get().create(level);
-        figure.arm(npc,skill.id(),floor,(float)skill.power(),skill.duration());
+        figure.arm(npc,skill.id(),floor,RosterBalance.skillPower(npc,skill),skill.duration());
         if(!Abilities.safeDestination(figure,floor)||!level.addFreshEntity(figure))return false;
         npc.getOffhandItem().shrink(8);
         Vec3 heading=floor.subtract(npc.position()).multiply(1,0,1).normalize();
@@ -809,7 +819,7 @@ public final class CombatSkills {
         var berm=floor.add(heading.scale(3));
         WorldEffects.area(level,source,berm,2,0,WorldEffects.Change.IRON,skill.power(),skill.duration());
         var nearest=level.getEntitiesOfClass(LivingEntity.class,figure.getBoundingBox().inflate(16),
-                entity->entity!=figure&&entity instanceof net.minecraft.world.entity.monster.Monster&&npc.validTarget(entity))
+                entity->entity!=figure&&entity!=npc&&npc.validTarget(entity))
                 .stream().min(Comparator.comparingDouble(figure::distanceToSqr)).orElse(null);
         if(nearest!=null)figure.command(nearest,floor);
         field(npc,skill,floor,skill.radius());
@@ -934,7 +944,7 @@ public final class CombatSkills {
             if (free == null) return false;
             floor = free;
         }
-        entity.arm(npc, skill.id(), floor, (float) skill.power(), skill.duration());
+        entity.arm(npc, skill.id(), floor, RosterBalance.skillPower(npc, skill), skill.duration());
         if (!level.addFreshEntity(entity)) return false;
         entity.command(target, floor);
         field(npc, skill, floor, skill.radius());
@@ -983,7 +993,7 @@ public final class CombatSkills {
 
     private static boolean holyRight(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 at, UUID issuer) {
         var level = (ServerLevel) npc.level();
-        double force = (target.getMaxHealth() + target.getArmorValue() * 2.0) * skill.power();
+        double force = Math.max(RosterBalance.skillPower(npc, skill), (target.getMaxHealth() + target.getArmorValue() * 2.0) * Math.min(0.85, skill.power()));
         Vec3 origin = hand(npc,at);
         if (target.hurt(npc.damageSources().indirectMagic(npc, npc), (float) force)) {
             shove(target, npc.position(), Math.sqrt(force) / 7);
@@ -1010,6 +1020,17 @@ public final class CombatSkills {
 
     private static boolean banish(HumNpc npc, Skills.Skill skill, LivingEntity target) {
         var origin = (ServerLevel) npc.level();
+        if (target instanceof HumNpc hn) {
+            ApexShieldPhenomenon.shatterConceptualDefenses(origin, npc, hn, skill.id(), hn.getMaxHealth() * 0.22f);
+            if (!target.getTags().contains(WISH)) {
+                cue(npc, skill, MOVE, npc.rightHand(), target.position(), 2.4f);
+                return true;
+            }
+        } else if (target instanceof Construct || target instanceof FlameFamiliar) {
+            target.discard();
+            cue(npc, skill, MOVE, npc.rightHand(), target.position(), 2.0f);
+            return true;
+        }
         var destination = origin.getServer().getLevel(NEW_WORLD);
         if (destination == null) return false;
         var saved = new CompoundTag();
@@ -1067,7 +1088,7 @@ public final class CombatSkills {
         npc.getPersistentData().putString("BioHumCopiedAbility", copied);
         if (copied.equals("vector_impact")) {
             shove(target, npc.position(), 1.3);
-            target.hurt(npc.damageSources().mobAttack(npc), (float) skill.power());
+            target.hurt(npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, skill));
             cue(npc, skill, BEAM, npc.rightHand(), target.getEyePosition(), .34f);
         } else {
             var borrowed = Skills.get(copied);

@@ -160,7 +160,7 @@ final class CombatTactics {
 
             LivingEntity target = switch (skill.target()) {
                 case SELF, POINT -> null;
-                case ALLY -> support != null ? support : (id.equals("komoe_first_aid") && s.low() ? npc : null);
+                case ALLY -> support != null ? support : (skill.action() == Skills.Action.HEAL && s.low() ? npc : null);
                 case OPTIONAL -> skill.action() == Skills.Action.HEAL ? (support != null ? support : npc) : enemy;
                 default -> enemy;
             };
@@ -324,7 +324,7 @@ final class CombatTactics {
             case "teleport_rescue" -> s.support != null && s.attacking() && s.enemy.distanceTo(s.support) < 5 ? 145 : 0;
             case "aim_track" -> s.sight && s.enemy instanceof HumNpc op && op.profile().esper()
                     && !op.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING) ? 124 : 0;
-            case "frog_doctor_care" -> s.support != null && n.distanceTo(s.support) < k.range() ? 152 : 0;
+            case "frog_doctor_care" -> (s.support != null && n.distanceTo(s.support) < k.range()) || s.low() ? 152 : 0;
             case "mental_stop" -> s.sight && s.enemyCast != null ? 154 : (s.sight ? 114 : 0);
             case "mental_retreat" -> s.sight && d < 6.5 ? 132 : 0;
             case "rune_summon" -> s.sight && d >= 5.0 && !s.projectile ? 148 : 0;
@@ -408,7 +408,7 @@ final class CombatTactics {
         if (authored >= 0) return authored;
 
         if (supportAction(k)) return switch (k.action()) {
-            case HEAL -> s.support != null && n.hasLineOfSight(s.support) && n.distanceTo(s.support) < k.range() ? 138 : 0;
+            case HEAL -> (s.support != null && n.hasLineOfSight(s.support) && n.distanceTo(s.support) < k.range()) || s.low() ? 138 : 0;
             case SHIELD, FORMATION -> (s.support != null && n.distanceTo(s.support) < k.radius()) || s.low() ? 115 : 0;
             case ROUTE -> s.attacking() && s.sight && d <= 9.5 && !CloseCombat.hasAttack(n) ? 102 : 0;
             case NETWORK, ANALYZE, REPORT, DEVICE -> s.attacking() && s.sight && d > 2.4 ? 90 : 0;
