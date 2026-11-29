@@ -169,11 +169,15 @@ public record RosterMove(String id, String label, Kind kind, Pose pose, Visual v
         for (LivingEntity ally : team) {
             switch (kind) {
                 case HEAL -> {
-                    ally.heal(power);
+                    ally.heal(Math.max(power, RosterBalance.skillPower(npc, power) * 1.8f));
                     ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, duration, 0), npc);
+                    if (ally instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.25f, 1.1f);
                 }
                 case REGEN -> ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, duration, (int) power), npc);
-                case GUARD -> ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duration, (int) power), npc);
+                case GUARD -> {
+                    ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duration, (int) power), npc);
+                    if (ally instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.30f, 1.15f);
+                }
                 case SPEED -> ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, duration, 0), npc);
                 case CLEANSE -> ally.getActiveEffects().stream().map(MobEffectInstance::getEffect)
                         .filter(effect -> effect.value().getCategory() == MobEffectCategory.HARMFUL).toList()
@@ -181,6 +185,7 @@ public record RosterMove(String id, String label, Kind kind, Pose pose, Visual v
                 default -> throw new IllegalStateException("Expected a support action: " + id);
             }
             releaseEffect(level, npc.rightHand(), ally.getBoundingBox().getCenter(), ally.position());
+            Payloads.cue(npc, id, Payloads.Cue.FIELD, npc.position(), ally.position(), (float) Math.max(2.5, range * 0.45));
         }
         return true;
     }
@@ -199,7 +204,9 @@ public record RosterMove(String id, String label, Kind kind, Pose pose, Visual v
         } else {
             damage = rule == Rule.ARCANE ? npc.damageSources().indirectMagic(null, npc) : npc.damageSources().mobAttack(npc);
         }
-        return target.hurt(damage, amount);
+        boolean hurt = target.hurt(damage, RosterBalance.skillPower(npc, amount));
+        if (hurt) Payloads.cue(npc, id, Payloads.Cue.BEAM, npc.rightHand(), target.getBoundingBox().getCenter(), 0.9f);
+        return hurt;
     }
 
     private void slow(LivingEntity target, HumNpc npc, int amplifier) {

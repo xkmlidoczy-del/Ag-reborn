@@ -20,13 +20,20 @@ final class CombatTactics {
             "teleport_rescue","white_wing_flight","guts_guard","protect_takitsubo","frog_doctor_care",
             "komoe_first_aid","komoe_lesson","komoe_chalk_guard","bat_home_run_deflect","nana_wire_dome",
             "seven_walled_tomb","alice_door_bridge","artificial_halo_suppression","bain_marie_transmute",
-            "secret_chief_command","theosophy_earth_cradle","aiwass_manifest","nephthys_tears","immortal_talisman");
+            "secret_chief_command","theosophy_earth_cradle","aiwass_manifest","nephthys_tears","immortal_talisman",
+            "delusion_decoy_toss","cleaner_spin_trip","occult_souvenir_charm","gentle_scold_calm",
+            "defibrillator_shock","board_tactical_veto","flaw_expose_shot","church_sanctuary_hymn",
+            "understander_dodge_cue","network_shield_link","iron_forehead_guard","miko_purify_barrier",
+            "camera_flash_blind","coin_bag_cushion","royal_decoy_dispatch","mercy_teleport_escape");
     private static final Set<String> SUPPORT_DEVICES=Set.of("judgment_report","network_triage","enshuu_guidance",
             "ransuu_burst","byouri_switch","coin_ladder","immortal_talisman","komoe_lesson");
     private static final Set<String> ALLOW_DEFENSIVE_RANGE=Set.of("imagine_breaker","cover","vector_guard",
             "bat_home_run_deflect","nana_wire_dome","komoe_chalk_guard","seven_walled_tomb",
             "zero_thorns_parry","succubus_tail_parry","shadow_swallow_counter","bandage_divide_storm",
-            "bain_marie_transmute","artificial_halo_suppression","steward_spatial_tray");
+            "bain_marie_transmute","artificial_halo_suppression","steward_spatial_tray",
+            "pattern_read_parry","sanctuary_feather_wall","fairytale_mirror_ward","dawn_symbolic_shield",
+            "dainsleif_sheath_shock","wheel_barricade_slam","papal_sanctuary_repel","occult_souvenir_charm",
+            "network_shield_link","iron_forehead_guard","cleaner_spin_trip");
     private static final Set<String> WIDE=Set.of("wind_plasma","meltdowner_scatter","meltdowner_sweep",
             "curtana_slice","railgun","yuisen","iron_sand_whip_sweep","dragon_eight_jaw_cage",
             "holy_right_cleave_sky","magick_flaming_sword","horus_aeon_refraction","white_wing_halo_lance");
@@ -278,6 +285,27 @@ final class CombatTactics {
                     (s.support!=null||s.low()||s.projectile||d<=18.0)?154:0;
             case "fading_crossbow_echo","sample_shoggoth_wave","wind_hammer_tempest" ->
                     s.sight&&d<=k.range()?148:0;
+            case "coordinate_shift" -> s.sight&&d<=k.range()?148:0;
+            case "coordinate_self" -> (d<4.5||s.projectile&&s.low())?112:0;
+            case "delusion_decoy_toss" -> (d<=14.0&&(s.attacking()||s.support!=null))?146:0;
+            case "cleaner_spin_trip","gentle_scold_calm","iron_forehead_guard" ->
+                    (d<=8.5||s.support!=null||s.low())?152:0;
+            case "occult_souvenir_charm","church_sanctuary_hymn","understander_dodge_cue","network_shield_link",
+                 "miko_purify_barrier","coin_bag_cushion","mercy_teleport_escape","papal_sanctuary_repel" ->
+                    (s.projectile||s.support!=null||s.low()||d<=14.0)?158:0;
+            case "defibrillator_shock" -> (s.support!=null||s.low()||d<=5.5)?170:0;
+            case "board_tactical_veto","flaw_expose_shot","whistle_redirect" ->
+                    s.sight&&d<=k.range()?(s.enemyCast!=null?168:144):0;
+            case "antiskill_flashbang","camera_flash_blind" ->
+                    s.sight&&d<=k.range()&&(s.enemyCast!=null||d<=11.0||s.projectile)?154:0;
+            case "pattern_read_parry","wheel_barricade_slam","sanctuary_feather_wall","fairytale_mirror_ward",
+                 "dawn_symbolic_shield","dainsleif_sheath_shock" ->
+                    (s.projectile||s.attacking()&&d<=14.0)?162:(s.sight&&d<=k.range()?146:0);
+            case "hallucination_clone_step","royal_decoy_dispatch" ->
+                    (d<=10.0||s.attacking()||s.projectile)?156:(s.sight&&d<=k.range()?138:0);
+            case "bomber_lance_vault","heart_scale_repel","lotus_vault_strike","krest_saw_cleave",
+                 "steel_wing_dive","necessarius_hair_whip" ->
+                    s.sight&&d<=k.range()?150:0;
             default -> -1;
         };
         if(authored>=0)return authored;
@@ -423,8 +451,10 @@ final class CombatTactics {
             if(npc.controlled())return 1.08;
             return switch(npc.characterId){
                 case "mugino","mikoto","kakine","fiamma","crc" -> 16;
-                case "kanzaki" -> 7.5;
-                case "komoe","saten" -> 9.0;
+                case "leivinia","matthai","marian","orsola","kumokawa_seria","misaka_tabigake","rimea","villlian" -> 11.0;
+                case "komoe","saten","aogami","maika","kamijou_touya","kamijou_shiina","misaka_misuzu",
+                     "heaven_canceller","uiharu","fremea","fukiyose","last_order" -> 9.5;
+                case "kanzaki","yomikawa","floris","lucia","angelene","musujime","mitsuari" -> 7.5;
                 case "stiyl" -> npc.flameUntil>npc.level().getGameTime()?1.46:4;
                 case "hamazura" -> npc.getOffhandItem().isEmpty()?1.4:8.5;
                 case "takitsubo","index","aleister" -> 8;

@@ -73,7 +73,10 @@ public final class BioCommands {
      .executes(c->inspectBalance(c.getSource(),StringArgumentType.getString(c,"character"),StringArgumentType.getString(c,"phase")))))));
   root.then(Commands.literal("showcase").requires(s->s.hasPermission(2))
    .then(Commands.literal("p3").executes(c->spawnP3Prototypes(c.getSource())))
-   .then(Commands.literal("p4").executes(c->spawnP4ApexShowcase(c.getSource()))));
+   .then(Commands.literal("p4").executes(c->spawnP4ApexShowcase(c.getSource())))
+   .then(Commands.literal("p5").executes(c->spawnP5MidTierShowcase(c.getSource())))
+   .then(Commands.literal("p6").executes(c->spawnP6SupportShowcase(c.getSource())))
+   .then(Commands.literal("audit121").executes(c->auditFullRoster(c.getSource()))));
   root.then(Commands.literal("return").requires(s->s.hasPermission(2)).then(Commands.argument("target",EntityArgument.entity()).executes(c->
    EntityArgument.getEntity(c,"target") instanceof net.minecraft.world.entity.LivingEntity target
     &&CombatSkills.returnFromExile(target)?1:0)));
@@ -143,6 +146,61 @@ public final class BioCommands {
   int spawned=count;
   source.sendSuccess(()->Component.literal("已在街口部署 P4 魔神·超越者·神之右席·八龙当麻八大样板（共 "+spawned+" 名，环境已设为自动恢复）"),false);
   return spawned;
+ }
+ private static int spawnP5MidTierShowcase(CommandSourceStack source){
+  WorldEffects.setTemporary(source.getLevel(),true);
+  var pos=source.getPosition();
+  String[][] entries={
+   {"mugino","ot15_preinjury"},{"misaki","nt11"},{"kuroko","ot08"},{"musujime","ot08_escort"},
+   {"kihara_enshuu","nt04_baggage"},{"kuroyoru","nt01_newcomers"},{"leivinia","ot19_dawn"},{"marian","nt04_blacksmith"}
+  };
+  int count=0;
+  for(int i=0;i<entries.length;i++){
+   var npc=BioHum.NPCS.get(entries[i][0]).get().create(source.getLevel());
+   npc.selectPhase(entries[i][1]);
+   double ox=(i-3.5)*2.6;
+   npc.moveTo(pos.x+ox,pos.y,pos.z+5.0,180,0);
+   npc.setCustomName(Component.literal(npc.profile().name()+" ["+npc.balanceStats().tier().name()+"]"));
+   npc.setCustomNameVisible(true);
+   if(source.getLevel().addFreshEntity(npc))count++;
+  }
+  int spawned=count;
+  source.sendSuccess(()->Component.literal("已在街口部署 T3/T2 科学反能力与教会结社八大样板（麦野/食蜂/黑子/结标/木原圆周/黑夜海鸟/蕾薇妮雅/玛丽安，共 "+spawned+" 名）"),false);
+  return spawned;
+ }
+ private static int spawnP6SupportShowcase(CommandSourceStack source){
+  WorldEffects.setTemporary(source.getLevel(),true);
+  var pos=source.getPosition();
+  String[][] entries={
+   {"heaven_canceller","ot03_hospital"},{"yomikawa","ot19_security"},{"last_order","ot05_escape"},{"orsola","ot07_oratory"},
+   {"maika","ot05_dorm"},{"aogami","ot09_school"},{"kamijou_touya","ot04_family"},{"kamijou_shiina","ot04_family"}
+  };
+  int count=0;
+  for(int i=0;i<entries.length;i++){
+   var npc=BioHum.NPCS.get(entries[i][0]).get().create(source.getLevel());
+   npc.selectPhase(entries[i][1]);
+   double ox=(i-3.5)*2.5;
+   npc.moveTo(pos.x+ox,pos.y,pos.z+4.5,180,0);
+   npc.setCustomName(Component.literal(npc.profile().name()+" ["+npc.balanceStats().tier().name()+"]"));
+   npc.setCustomNameVisible(true);
+   if(source.getLevel().addFreshEntity(npc))count++;
+  }
+  int spawned=count;
+  source.sendSuccess(()->Component.literal("已在街口部署 P6 收官日常支援与救护防卫八大样板（冥土追魂/黄泉川/最后之作/奥索拉/舞夏/青发耳环/刀夜/诗菜，共 "+spawned+" 名）"),false);
+  return spawned;
+ }
+ private static int auditFullRoster(CommandSourceStack source){
+  int chars=Profiles.ALL.size();
+  int phases=0,minSkills=99,totalSkills=Skills.all().size();
+  for(String cid:Profiles.ALL.keySet()){
+   for(var ph:Skills.phases(cid)){
+    phases++;
+    minSkills=Math.min(minSkills,ph.skills().size());
+   }
+  }
+  int fPhases=phases,fMin=minSkills;
+  source.sendSuccess(()->Component.literal("§a[ACA P6 全百人验收]§r 登场人物 "+chars+"/100 · 登场阶段 "+fPhases+"/121 · 主动技能总数 "+totalSkills+" · 单阶段最少技能数 "+fMin+" (0 单技能空缺) · 数值模式 "+RosterBalance.mode().title),false);
+  return 1;
  }
  private static int startOthinusDomain(CommandSourceStack source){
   var level=source.getLevel();

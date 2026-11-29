@@ -611,7 +611,11 @@ public final class CombatSkills {
         if (moved != npc && npc.distanceTo(moved) > skill.radius()) return false;
         Vec3 from = moved.position();
         Vec3 goal;
-        if (skill.action() == Skills.Action.BLINK && target != null) {
+        if (skill.id().equals("coordinate_self") && target != null) {
+            Vec3 away = npc.position().subtract(target.position()).multiply(1, 0, 1).normalize();
+            if (away.lengthSqr() < 1e-4) away = Vec3.directionFromRotation(0, npc.getYRot()).scale(-1);
+            goal = npc.position().add(away.scale(6.5));
+        } else if (skill.action() == Skills.Action.BLINK && target != null) {
             goal = target.position().add(Vec3.directionFromRotation(0, target.getYRot()).scale(-2.6));
             if(skill.id().equals("almighty_position")){
                 goal=advantageousLanding(npc,level,target,skill.range(),goal);
@@ -622,6 +626,13 @@ public final class CombatSkills {
         Vec3 landing = landing(level, goal);
         if (!Abilities.teleport(moved, landing, false)) return false;
         double halfHeight=moved.getBbHeight()*.5;
+        if (skill.id().equals("coordinate_self")) {
+            npc.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 40, 0), npc);
+            npc.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 18, 0), npc);
+            Payloads.cue(npc, skill.id(), MOVE, from.add(0, halfHeight, 0), landing.add(0, halfHeight, 0),
+                    (float) moved.getBbHeight(), 2, npc.getUUID());
+            return true;
+        }
         cue(npc, skill, MOVE, from.add(0,halfHeight,0),landing.add(0,halfHeight,0),(float)moved.getBbHeight());
         return true;
     }

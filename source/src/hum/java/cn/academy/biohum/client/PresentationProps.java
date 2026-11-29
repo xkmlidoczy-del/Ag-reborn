@@ -58,18 +58,25 @@ final class PresentationProps {
     private static Item itemFor(String skill){
         return switch(skill){
             case "mental_stop","mental_retreat","mental_assist","mental_memory" -> BioHum.MENTAL_REMOTE.get();
-            case "enshuu_guidance","ransuu_burst","judgment_report",
-                 "network_triage","network_triage_care","tabigake_survey","seria_briefing",
-                 "sister_signal","rensa_scan" -> BioHum.HAND_TERMINAL.get();
-            case "analysis","spell_intercept","sheol_fear","orsola_reading","komoe_lesson",
-                 "rimea_intelligence" -> Items.BOOK;
+            case "enshuu_guidance","pattern_read_parry","ransuu_burst","judgment_report",
+                 "network_triage","network_triage_care","tabigake_survey","flaw_expose_shot",
+                 "seria_briefing","board_tactical_veto","sister_signal","rensa_scan",
+                 "camera_flash_blind" -> BioHum.HAND_TERMINAL.get();
+            case "analysis","spell_intercept","sheol_fear","orsola_reading","church_sanctuary_hymn",
+                 "komoe_lesson","rimea_intelligence" -> Items.BOOK;
             case "shorthand_cast","shorthand_ice","shorthand_flare","shorthand_escape",
-                 "onmyo_seal","immortal_talisman","cross_charm" -> Items.PAPER;
-            case "aim_track","aim_reacquire" -> BioHum.CRYSTAL.get();
-            case "frog_doctor_care","alchemist_rescue","yuiitsu_protocol" -> Items.GLASS_BOTTLE;
-            case "komoe_chalk_guard" -> Items.STICK;
-            case "coin_ladder" -> Items.GOLD_NUGGET;
-            case "dvergr_forge" -> Items.IRON_INGOT;
+                 "onmyo_seal","immortal_talisman","cross_charm","miko_purify_barrier",
+                 "fairytale_mirror_ward","occult_souvenir_charm" -> Items.PAPER;
+            case "aim_track","aim_reacquire","whistle_redirect" -> BioHum.CRYSTAL.get();
+            case "frog_doctor_care","defibrillator_shock","alchemist_rescue","yuiitsu_protocol",
+                 "hallucination_clone_step","delusion_decoy_toss","antiskill_flashbang" -> Items.GLASS_BOTTLE;
+            case "komoe_chalk_guard","dawn_wand","dawn_symbolic_shield","lotus_vault_strike",
+                 "papal_sanctuary_repel" -> Items.BLAZE_ROD;
+            case "iron_forehead_guard","wheel_barricade_slam" -> Items.SHIELD;
+            case "royal_decoy_dispatch" -> Items.SPYGLASS;
+            case "cleaner_spin_trip","dorm_care" -> Items.BREAD;
+            case "coin_ladder","coin_bag_cushion" -> Items.GOLD_NUGGET;
+            case "dvergr_forge","dainsleif_sheath_shock","krest_saw_cleave" -> Items.IRON_SWORD;
             default -> null;
         };
     }

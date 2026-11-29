@@ -275,7 +275,9 @@ public enum SignatureMove implements NpcMove {
     }
 
     private static void hit(HumNpc npc, LivingEntity target, float damage) {
-        target.hurt(npc.damageSources().mobAttack(npc), damage);
+        target.hurt(npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, damage));
+        Vec3 at = target.getBoundingBox().getCenter();
+        Payloads.cue(npc, npc.technique(), Payloads.Cue.BEAM, handToward(npc, at), at, 0.85f);
     }
 
     private static void push(HumNpc npc, LivingEntity target, double force) {
