@@ -27,13 +27,14 @@ public final class CloseCombat {
     }
 
     private record Weapon(Vec3 grip, Vec3 tip) {}
-    private record Contact(LivingEntity victim, Vec3 at, boolean wall, double order) {}
+    private record Contact(LivingEntity victim, Vec3 at, Vec3 direction, boolean wall, double order) {}
     static final class Swing {
         final Skills.Skill skill;
         final UUID target;
         Weapon previous;
         boolean contacted;
         boolean waveEmitted;
+        Vec3 evadeStart;
         Swing(Skills.Skill skill, LivingEntity target) {
             this.skill=skill;
             this.target=target==null?null:target.getUUID();
@@ -82,7 +83,7 @@ public final class CloseCombat {
 
     private static final java.util.Set<String> MARTIAL_MELEE_ACTORS = java.util.Set.of(
             "touma", "kamizato", "kanzaki", "acqua", "carissa", "knight_leader", "elizard", "tatemiya",
-            "itsuwa", "sasha", "brunhild", "silvia", "thor", "salome", "gunha", "kinuhata", "kuroyoru",
+            "itsuwa", "sasha", "brunhild", "silvia", "thor", "salome", "sogiita", "kinuhata", "kuroyoru",
             "kihara_amata", "tsuchimikado", "st_germain", "marian"
     );
 
@@ -155,20 +156,31 @@ public final class CloseCombat {
         LivingEntity target=swing.target!=null&&level.getEntity(swing.target) instanceof LivingEntity l?l:null;
         if(age<move.windup()&&target!=null&&npc.validTarget(target))npc.faceCast(aim(npc,target));
         if(!isAttack(move)){
+            if(swing.evadeStart!=null&&age>move.windup()){
+                Vec3 end=npc.position().add(0,npc.getBbHeight()*.52,0);
+                if(end.subtract(swing.evadeStart).horizontalDistanceSqr()>.0025)
+                    Payloads.cue(npc,move.id(),MOVE,swing.evadeStart,end,.55f);
+                swing.evadeStart=null;
+            }
             if(age==move.windup()){
                 var at=npc.position().add(0,npc.getBbHeight()*.65,0);
                 boolean guarding=move.prop().contains("guard");
-                if(guarding)npc.parryUntil=level.getGameTime()+6;
+                if(guarding){
+                    npc.parryUntil=level.getGameTime()+6;
+                    var facing=Vec3.directionFromRotation(0,npc.castYaw());
+                    Payloads.cue(npc,move.id(),RELEASE,at,at.add(facing.scale(.33)),.52f);
+                }
                 else if(target!=null) {
                     Vec3 away=npc.position().subtract(target.position()).multiply(1,0,1).normalize();
                     Vec3 side=away.yRot(npc.getId()%2==0?.45f:-.45f).scale(.51);
                     if(level.noCollision(npc,npc.getBoundingBox().move(side))
                             &&level.getBlockState(net.minecraft.core.BlockPos.containing(npc.position().add(side).add(0,-.15,0))).isSolid()){
+                        swing.evadeStart=npc.position().add(0,npc.getBbHeight()*.52,0);
                         npc.setDeltaMovement(npc.getDeltaMovement().add(side));
                         npc.hasImpulse=true;
                     }
                 }
-                Payloads.cue(npc,move.id(),RELEASE,at,at,1);
+
                 npc.resolved(move.id());
             }
             return;
@@ -210,7 +222,7 @@ public final class CloseCombat {
             if(hit!=null)apply(npc,level,swing,hit);
         }
         if(age==move.windup()+3){
-            if(!swing.contacted&&target!=null&&!move.id().equals("yuisen"))Payloads.cue(npc,move.id(),WHIFF,current.tip,current.tip,1);
+            if(!swing.contacted&&target!=null&&!move.id().equals("yuisen"))Payloads.cue(npc,move.id(),WHIFF,before.tip,current.tip,1);
             else if(target==null||move.id().equals("yuisen"))npc.resolved(move.id());
             Payloads.cue(npc,move.id(),RECOVER,current.grip,current.grip,1);
         }
@@ -256,7 +268,7 @@ public final class CloseCombat {
                                    List<LivingEntity> candidates,int step) {
         var wall=SkillTrajectory.surface(level,from,to);
         double order=from.distanceTo(wall.position());
-        Contact first=wall.block()!=null?new Contact(null,wall.position(),true,step*4+order):null;
+        Contact first=wall.block()!=null?new Contact(null,wall.position(),Vec3.atLowerCornerOf(wall.face().getNormal()),true,step*4+order):null;
         for(var victim:candidates) {
             if(!npc.validTarget(victim))continue;
             var box=victim.getBoundingBox().inflate(radius);
@@ -264,7 +276,7 @@ public final class CloseCombat {
             if(hit!=null&&from.distanceTo(hit)<order+.000001
                     &&SkillTrajectory.surface(level,npc.position().add(0,npc.getBbHeight()*.68,0),hit).block()==null) {
                 order=from.distanceTo(hit);
-                first=new Contact(victim,hit,false,step*4+order);
+                first=new Contact(victim,hit,to.subtract(from).normalize(),false,step*4+order);
             }
         }
         return first;
@@ -273,13 +285,14 @@ public final class CloseCombat {
     private static void apply(HumNpc npc,ServerLevel level,Swing swing,Contact hit) {
         var move=swing.skill;
         swing.contacted=true;
+        Vec3 source=hit.at.subtract(hit.direction.scale(.18));
         if(hit.wall) {
             var center=hit.at.add(hit.at.subtract(npc.position()).normalize().scale(.025));
             var block=net.minecraft.core.BlockPos.containing(center);
             if(move.id().equals("yuisen")&&WorldEffects.edit(level,WorldEffects.Source.of(npc,null),
                     block,WorldEffects.Change.BREAK,4.8)) {
-                Payloads.cue(npc,move.id(),TERRAIN,hit.at,hit.at,1);
-            } else Payloads.cue(npc,move.id(),WALL,hit.at,hit.at,1);
+                Payloads.cue(npc,move.id(),TERRAIN,source,hit.at,1);
+            } else Payloads.cue(npc,move.id(),WALL,source,hit.at,1);
             return;
         }
 
@@ -299,7 +312,7 @@ public final class CloseCombat {
         if(victim instanceof HumNpc defender&&defender.parryUntil>=level.getGameTime()
                 &&Vec3.directionFromRotation(0,defender.castYaw()).dot(incoming)>.32) {
             var guarding=Skills.get(defender.technique());
-            if(guarding!=null)Payloads.cue(defender,guarding.id(),PARRY,hit.at,hit.at,1);
+            if(guarding!=null)Payloads.cue(defender,guarding.id(),PARRY,source,hit.at,1);
             npc.interrupt();
             defender.riposteUntil=level.getGameTime()+28;
             return;
@@ -308,7 +321,7 @@ public final class CloseCombat {
         if(victim.hurt(npc.damageSources().mobAttack(npc), dmg)) {
             npc.resolved(move.id());
             npc.getPersistentData().putLong("BioHumCloseHitAt",level.getGameTime());
-            Payloads.cue(npc,move.id(),IMPACT,hit.at,hit.at,npc.characterId.equals("acqua")?1.4f:.74f);
+            Payloads.cue(npc,move.id(),IMPACT,source,hit.at,npc.characterId.equals("acqua")?1.4f:.74f);
             if(npc.characterId.equals("stiyl")&&npc.flameUntil>level.getGameTime())victim.igniteForSeconds(3);
         }
     }

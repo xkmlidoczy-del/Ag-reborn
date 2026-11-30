@@ -136,8 +136,8 @@ final class CombatTactics {
                 && s.sight && s.range >= 5.5 && s.range <= 26.0
                 && EncounterDomainManager.get(level).canCastOthinus(level, npc, false)) {
             Vec3 forward = enemy.position().subtract(npc.position()).multiply(1, 0, 1);
-            BlockPos origin = npc.blockPosition();
-            EncounterDomainManager.get(level).startOthinusDomain(level, npc.getUUID(), null, origin, origin.offset(-2, 0, 0), forward);
+            var landmarks = EncounterDomainManager.resolveLandmarks(level, npc.blockPosition(), forward);
+            EncounterDomainManager.get(level).startOthinusDomain(level, npc.getUUID(), null, landmarks);
             npc.getPersistentData().putString("BioHumAiSkill", "othinus_phase_domain");
             npc.getPersistentData().putLong("BioHumAiSkillAt", now);
             return true;

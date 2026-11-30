@@ -230,11 +230,11 @@ public final class BioCommands {
   var level=source.getLevel();
   var pos=net.minecraft.core.BlockPos.containing(source.getPosition());
   var look=net.minecraft.world.phys.Vec3.directionFromRotation(0,source.getRotation().y);
-  var anchor=findLampAnchor(level,pos);
+  var landmarks=EncounterDomainManager.resolveLandmarks(level,pos,look);
   var caster=source.getEntity()!=null?source.getEntity().getUUID():java.util.UUID.randomUUID();
   var issuer=source.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp?sp.getUUID():null;
-  EncounterDomainManager.get(level).startOthinusDomain(level,caster,issuer,pos,anchor,look);
-  source.sendSuccess(()->Component.literal("已启动欧提努斯局部位相遭遇领域（半径24格，锚点 "+anchor.toShortString()+"）"),false);
+  EncounterDomainManager.get(level).startOthinusDomain(level,caster,issuer,landmarks);
+  source.sendSuccess(()->Component.literal("已启动欧提努斯局部位相遭遇领域（半径24格，路灯锚点 "+landmarks.lampAnchor().toShortString()+" · 斑马线基准 "+landmarks.crosswalk().toShortString()+"）"),false);
   return 1;
  }
  private static int startPriestDomain(CommandSourceStack source){

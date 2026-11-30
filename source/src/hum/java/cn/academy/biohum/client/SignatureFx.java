@@ -33,10 +33,11 @@ final class SignatureFx {
     static boolean draw(Payloads.SkillCue event,MultiBufferSource buffers,PoseStack.Pose pose,
                         Vec3 from,Vec3 to,Vec3 right,Vec3 up,CastMotion.Style style,
                         float age,float alpha,int layers) {
+        if (ContactFx.characterCue(event,buffers,pose,from,to,style,age,alpha)) return true;
         if (PrototypeGrandFx.draw(event, buffers, pose, from, to, age, alpha)) return true;
         if (ApexGrandFx.drawCue(event, buffers, pose, from, to, age, alpha)) return true;
         if (RosterGrandFx.draw(event, buffers, pose, from, to, age, alpha)) return true;
-        if (TieredGrandFx.draw(event, buffers, pose, from, to, style, age, alpha)) return true;
+        if (TieredGrandFx.draw(event, buffers, pose, from, to, style, age, alpha, layers)) return true;
         var shot=new Shot(event,buffers,pose,from,to,right,up,style,age,alpha,layers);
         return switch(event.skill()){
             case "railgun" -> railgun(shot);

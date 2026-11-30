@@ -107,6 +107,15 @@ public final class OthinusRewrite extends SavedData {
         return actor!=null && level.getEntity(actor) instanceof HumNpc npc?npc:null;
     }
 
+    static void trace(HumNpc npc, Skills.Skill skill, UUID issuer, UUID target, String event, String reason) {
+        if (!(npc.level() instanceof ServerLevel level)) return;
+        var state = get(level);
+        com.mojang.logging.LogUtils.getLogger().debug(
+                "World rewrite {} skill={} reason={} actor={} target={} issuer={} dimension={} actorPhase={} worldPhase={} ready={}",
+                event, skill.id(), reason, npc.getUUID(), target, issuer, level.dimension().location(),
+                npc.phaseId(), state.phase, state.sceneReady);
+    }
+
     static boolean canCast(HumNpc npc,Skills.Skill skill,Vec3 at,UUID player) {
         if(!(npc.level() instanceof ServerLevel level)||!level.dimension().equals(Level.OVERWORLD)
                 ||!npc.characterId.equals("othinus")||!npc.phaseId().equals("nt09_magic_god"))return false;
@@ -909,6 +918,13 @@ public final class OthinusRewrite extends SavedData {
     }
 
     boolean isSubject(LivingEntity target){return target!=null&&target.getUUID().equals(subject);}
+
+    static boolean allowsPursuitTarget(HumNpc attacker, LivingEntity target) {
+        if (!"pursuer".equals(attacker.getPersistentData().getString(CAST))) return true;
+        if (!(attacker.level() instanceof ServerLevel level) || !overworld(level)) return false;
+        var scene = get(level);
+        return scene.phase == OthinusPhase.ALPHA && scene.isSubject(target);
+    }
 
     HumNpc subjectEntity(ServerLevel level){
         return subject!=null && level.getEntity(subject) instanceof HumNpc n && n.isAlive()?n:null;

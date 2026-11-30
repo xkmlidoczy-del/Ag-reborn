@@ -147,7 +147,7 @@ public final class Abilities {
    float yaw=CastMotion.yaw(npc.position(),hit,npc.yBodyRot);
    from=CastMotion.release(npc,skill,yaw);
    bolt.skill(skill.id(),skill.range());
-   bolt.castStarted(skill.id().equals(npc.technique())?npc.techniqueStarted():npc.level().getGameTime());
+   bolt.castStarted(skill.id().equals(npc.technique())?npc.techniqueStarted():npc.level().getGameTime(),npc.visualTier(skill.id()));
   }
   bolt.setPos(from);
   bolt.setDeltaMovement(hit.subtract(from).normalize().scale(speed));
@@ -177,7 +177,7 @@ public final class Abilities {
   List<Vec3> spots=new ArrayList<>();for(int i=0;i<3;i++){double angle=i*Math.PI*2/3;Vec3 p=a.position().add(Math.cos(angle)*2,0,Math.sin(angle)*2);if(!s.hasChunkAt(BlockPos.containing(p))||!s.getBlockState(BlockPos.containing(p)).isAir()||!s.getBlockState(BlockPos.containing(p).below()).isSolid())return false;spots.add(p);}
   if(!a.getOffhandItem().is(BioHum.RUNE_CARD.get())||a.getOffhandItem().getCount()<spots.size())return false;
   a.getOffhandItem().shrink(spots.size());
-  a.runes.clear();for(Vec3 p:spots){var r=BioHum.RUNE.get().create(s);r.creator=a.getUUID();r.expires=s.getGameTime()+600;r.setPos(p);s.addFreshEntity(r);a.runes.add(r.getUUID());Payloads.cue(a,"rune_summon",Payloads.Cue.FIELD,p,p,1,a.runes.size()-1,r.getUUID());}
+  a.runes.clear();for(Vec3 p:spots){var r=BioHum.RUNE.get().create(s);r.bind(a,"rune_summon");r.expires=s.getGameTime()+600;r.setPos(p);s.addFreshEntity(r);a.runes.add(r.getUUID());Payloads.cue(a,"rune_summon",Payloads.Cue.FIELD,p,p,1,a.runes.size()-1,r.getUUID());}
   var f=BioHum.FLAME.get().create(s);f.creator=a.getUUID();f.anchors.addAll(a.runes);
   Vec3 forward=target!=null?target.position().subtract(a.position()).multiply(1,0,1).normalize()
          :Vec3.directionFromRotation(0,a.castYaw());
@@ -256,7 +256,10 @@ public final class Abilities {
   if(!npc.technique().isEmpty())return;
   if(CloseCombat.begin(npc,Skills.get("close_"+npc.characterId+"_flinch"),null)){
    var at=npc.getBoundingBox().getCenter();
-   Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,at,at,.45f);
+   var source=event.getSource().getSourcePosition();
+   var direction=source==null?npc.getLookAngle().reverse():at.subtract(source).normalize();
+   var contact=at.subtract(direction.scale(npc.getBbWidth()*.42));
+   Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,contact.subtract(direction.scale(.15)),contact,.45f);
   }
  }
 }

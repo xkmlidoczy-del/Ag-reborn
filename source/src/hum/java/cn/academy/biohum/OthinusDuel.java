@@ -158,11 +158,11 @@ final class OthinusDuel {
             if(guard){
                 var hand=original.rightHand();
                 var blockedEnd=SkillTrajectory.surface(level,hand,hand.add(11,5,9)).position();
-                Payloads.cue(level,caster,skill,cast,Payloads.Cue.BEAM,from,hand,.72f,cursor,subject);
-                Payloads.cue(level,caster,skill,cast,Payloads.Cue.REFLECT,hand,blockedEnd,1.1f,cursor,subject);
+                Payloads.cue(level,caster,skill,cast,Payloads.Cue.BEAM,from,hand,.72f,cursor,subject,RosterBalance.raw("othinus","nt09_magic_god").tier().rank);
+                Payloads.cue(level,caster,skill,cast,Payloads.Cue.REFLECT,hand,blockedEnd,1.1f,cursor,subject,RosterBalance.raw("othinus","nt09_magic_god").tier().rank);
             }else{
-                Payloads.cue(level,caster,skill,cast,Payloads.Cue.BEAM,from,stop,cursor==9?1.58f:1.0f,cursor,subject);
-                Payloads.cue(level,caster,skill,cast,Payloads.Cue.IMPACT,stop,stop,2.6f,cursor,subject);
+                Payloads.cue(level,caster,skill,cast,Payloads.Cue.BEAM,from,stop,cursor==9?1.58f:1.0f,cursor,subject,RosterBalance.raw("othinus","nt09_magic_god").tier().rank);
+                Payloads.cue(level,caster,skill,cast,Payloads.Cue.IMPACT,stop,stop,2.6f,cursor,subject,RosterBalance.raw("othinus","nt09_magic_god").tier().rank);
                 var floor=BlockPos.containing(stop).below();
                 boolean cracked=false;
                 for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
@@ -170,7 +170,7 @@ final class OthinusDuel {
                     if(x*x+z*z<=5&&state.inside(Vec3.atCenterOf(p))&&WorldEffects.inWorld(level,p))
                         cracked|=state.crack(level,p);
                 }
-                if(cracked)Payloads.cue(level,caster,skill,cast,Payloads.Cue.TERRAIN,stop,stop,2,cursor,subject);
+                if(cracked)Payloads.cue(level,caster,skill,cast,Payloads.Cue.TERRAIN,stop,stop,2,cursor,subject,RosterBalance.raw("othinus","nt09_magic_god").tier().rank);
                 if(original!=null&&cursor<9&&original.distanceToSqr(stop)<9){
                     original.invulnerableTime=0;
                     original.hurt(npc.damageSources().indirectMagic(npc,npc),8);

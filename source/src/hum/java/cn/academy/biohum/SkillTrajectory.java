@@ -18,7 +18,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Shared segment and 3D OBB volumetric sweep queries. Damage and visuals consume the same ordered intersections. */
 final class SkillTrajectory {
-    record Hit(Vec3 position, BlockPos block, LivingEntity entity) {}
+    record Hit(Vec3 position, BlockPos block, LivingEntity entity, net.minecraft.core.Direction face) {
+        Hit(Vec3 position,BlockPos block,LivingEntity entity){this(position,block,entity,null);}
+    }
     record Result(Vec3 end, int hits, int changed) {}
 
     // 光之处刑 changes the collision priority of a single ordinary material on this ray.
@@ -55,7 +57,7 @@ final class SkillTrajectory {
             }
             var collision = world.getBlockState(pos).getCollisionShape(world, pos).clip(from, end, pos);
             return collision == null || priority != null && priority.yields(world, pos) ? null
-                    : new Hit(collision.getLocation(), pos.immutable(), null);
+                    : new Hit(collision.getLocation(), pos.immutable(), null, collision.getDirection());
         }, world -> new Hit(end, null, null));
     }
 
@@ -104,7 +106,7 @@ final class SkillTrajectory {
             if (!WorldEffects.inWorld(world, pos)) return true;
             var block = world.getBlockState(pos).getCollisionShape(world, pos).clip(from, end, pos);
             if (block != null && (priority == null || !priority.yields(world, pos))) {
-                hits.add(new Hit(block.getLocation(), pos.immutable(), null));
+                hits.add(new Hit(block.getLocation(), pos.immutable(), null, block.getDirection()));
                 if (priority != null) return true;
             }
             return null;
@@ -122,7 +124,7 @@ final class SkillTrajectory {
 
         hits.sort(Comparator.comparingDouble(hit -> hit.position.distanceToSqr(from)));
         Vec3 stop = end;
-        boolean blocked = false;
+        Vec3 wallNormal = null;
         int changed = 0, dealt = 0;
         double remaining = power;
         boolean isRailgun = skill != null && skill.id().equals("railgun");
@@ -136,7 +138,9 @@ final class SkillTrajectory {
                 if (terrain != null && changed < maxBlockPierce
                         && WorldEffects.edit(level, WorldEffects.Source.of(caster, issuer), hit.block, editKind, breakStrength)) {
                     if (changed == 0 || changed % 4 == 0) {
-                        Payloads.cue(caster, skill.id(), Payloads.Cue.TERRAIN, hit.position, hit.position, 1.35f);
+                        Vec3 surfaceNormal = Vec3.atLowerCornerOf(hit.face.getNormal());
+                        Payloads.cue(caster, skill.id(), Payloads.Cue.TERRAIN,
+                                hit.position.subtract(surfaceNormal.scale(.15)), hit.position, 1.35f);
                     }
                     // Bore a slightly wider 3D perforation hole for Railgun so players can see light through the wall
                     if (isRailgun) {
@@ -154,7 +158,7 @@ final class SkillTrajectory {
                     if (remaining > 0) continue;
                 }
                 stop = hit.position;
-                blocked = true;
+                wallNormal = Vec3.atLowerCornerOf(hit.face.getNormal());
                 break;
             }
             var entity = hit.entity;
@@ -191,7 +195,7 @@ final class SkillTrajectory {
             if (entity.hurt(damage, (float) remaining)) {
                 dealt++;
                 if (isRailgun) CombatSkills.shove(entity, from, 1.35);
-                Payloads.cue(caster, skill.id(), Payloads.Cue.IMPACT, hit.position, hit.position,
+                Payloads.cue(caster, skill.id(), Payloads.Cue.IMPACT, hit.position.subtract(dir.scale(.15)), hit.position,
                         isRailgun ? 1.45f : .85f, -1, entity.getUUID());
             }
             if (!through) {
@@ -223,7 +227,7 @@ final class SkillTrajectory {
         float visualSize = skill == null ? 0.42f : (isRailgun ? 1.35f : (skill.shape() == Skills.Shape.ARC ? .32f : .52f));
         if (skill != null) {
             Payloads.cue(caster, skill.id(), Payloads.Cue.BEAM, from, stop, visualSize);
-            if (blocked) Payloads.cue(caster, skill.id(), Payloads.Cue.WALL, stop, stop, isRailgun ? 1.65f : 1.1f);
+            if (wallNormal!=null) Payloads.cue(caster, skill.id(), Payloads.Cue.WALL, stop.subtract(wallNormal.scale(.14)), stop, isRailgun ? 1.65f : 1.1f);
         }
         return new Result(stop, dealt, changed);
     }

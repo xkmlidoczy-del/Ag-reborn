@@ -84,7 +84,7 @@ public final class SkillFx {
         if(level==null||skill==null)return;
         switchWorld(level);
         if(event.cue()==Payloads.Cue.ILLUSION){illusion=new Illusion(event,level.getGameTime());return;}
-        if(event.cue()==Payloads.Cue.WINDUP||event.cue()==Payloads.Cue.RECOVER||event.cue()==Payloads.Cue.WHIFF)return;
+        if(event.cue()==Payloads.Cue.WINDUP||event.cue()==Payloads.Cue.RECOVER||(event.cue()==Payloads.Cue.WHIFF&&!event.skill().startsWith("close_")))return;
         if(!ACTIVE_EVENTS.add(event))return;
         if(event.cue()==Payloads.Cue.CANCEL) {
             ACTIVE.removeIf(f->{
@@ -360,7 +360,8 @@ public final class SkillFx {
                     :style.pattern().equals("physical")?8:15;
             case RELEASE -> style.quiet()?8:14;
             case TERRAIN -> 18;
-            case WINDUP,RECOVER,WHIFF,ILLUSION -> 1;
+            case WHIFF -> 5;
+            case WINDUP,RECOVER,ILLUSION -> 1;
         };
     }
 

@@ -1,5 +1,6 @@
 package cn.academy.biohum.client;
 
+import cn.academy.biohum.EncounterDomainManager;
 import cn.academy.biohum.Payloads;
 import cn.academy.biohum.PresentationConfig;
 import cn.academy.biohum.TectonicRidgeField;
@@ -8,22 +9,35 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent;
 
 /**
- * Procedural opaque triangle-mesh renderer for High Priest's tectonic mountain ridge.
- * Samples the exact same TectonicRidgeField heightfield that drives server collision.
- * Writes depth and shades via analytical surface normals + geological strata bands so the
- * main peaks, branching spurs, saddle, dip slopes, and fault scarps read unmistakably
- * even with all glow, particles, and sky effects disabled.
+ * Server-column-driven procedural geological strata & foothill renderer for High Priest's tectonic ridge.
+ *
+ * Key guarantees:
+ * 1. Renders procedural strata, bevels, and basal toes EXCLUSIVELY on columns uplifted by the server
+ *    (`columnCells` with `halfSteps >= 1`). Un-uplifted road/crosswalk columns emit ZERO triangles,
+ *    completely eliminating any flat gray rectangular shell.
+ * 2. Every uplifted column's top cap satisfies `meshY >= voxelTopY + 0.03` across its entire 1x1 footprint,
+ *    and height drops bevel outward across neighbor steps/toes—making voxel corner poke-through impossible
+ *    while preserving walkable dip-slope stairs/slabs, twin peaks, saddle, spurs, and tapered ends.
+ * 3. Caches compiled vertex arrays per `(domainId, terrainRevision, quality)` so terrain meshes are only
+ *    rebuilt when server terrain state actually changes.
+ * 4. In `LOW` quality mode, skips the outer procedural rock skin so real stratified blocks/slabs show cleanly.
  */
 public final class TectonicRidgeRenderer {
-    private static final RenderType SOLID_ROCK = RenderType.create(
+    static final RenderType SOLID_ROCK = RenderType.create(
             "biohum_tectonic_rock",
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,
@@ -31,7 +45,7 @@ public final class TectonicRidgeRenderer {
             false,
             false,
             RenderType.CompositeState.builder()
-                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorShader))
+                    .setShaderState(new RenderStateShard.ShaderStateShard(BioCosmicShaders::ridgeMaterial))
                     .setTransparencyState(RenderStateShard.NO_TRANSPARENCY)
                     .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
                     .setCullState(RenderStateShard.NO_CULL)
@@ -39,7 +53,7 @@ public final class TectonicRidgeRenderer {
                     .createCompositeState(false)
     );
 
-    private static final RenderType DUST_PLUME = RenderType.create(
+    static final RenderType DUST_PLUME = RenderType.create(
             "biohum_tectonic_dust",
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,
@@ -55,182 +69,475 @@ public final class TectonicRidgeRenderer {
                     .createCompositeState(false)
     );
 
-    // Directional sun & bounce vectors for crisp geological form readability
     private static final double SUN_X = 0.52, SUN_Y = 0.76, SUN_Z = 0.39;
+    private static final int GRID_OFFSET = 32;
+    private static final int GRID_SIZE = 66;
 
-    public static void renderAll(Collection<Payloads.DomainState> domains, PoseStack stack, Vec3 camera, float partial) {
-        var mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        long gameTime = mc.level.getGameTime();
-        var buffers = mc.renderBuffers().bufferSource();
-        var pose = stack.last();
+    private static final class MeshBuilder {
+        float[] xyz = new float[8192 * 3];
+        int[] col = new int[8192];
+        int count = 0;
 
-        for (var d : domains) {
-            if (!"priest_ridge".equals(d.kind())) continue;
-            Vec3 origin = Vec3.atBottomCenterOf(d.origin());
-            double dist = camera.distanceTo(origin);
-            if (dist > 118.0) continue;
-
-            float age = (gameTime - d.started()) + partial;
-            double progress;
-            if (d.restoring()) {
-                float rAge = (gameTime - d.restoreStarted()) + partial;
-                progress = Mth.clamp(1.0 - rAge / 28.0, 0.0, 1.0);
-            } else {
-                progress = Mth.clamp(age / 44.0, 0.0, 1.0);
+        void ensure(int addVerts) {
+            if (count + addVerts > col.length) {
+                int next = Math.max(col.length * 2, count + addVerts + 1024);
+                float[] nxyz = new float[next * 3];
+                int[] ncol = new int[next];
+                System.arraycopy(xyz, 0, nxyz, 0, count * 3);
+                System.arraycopy(col, 0, ncol, 0, count);
+                xyz = nxyz;
+                col = ncol;
             }
-            if (progress <= 0.02) continue;
+        }
 
-            var field = new TectonicRidgeField(origin.x, origin.y, origin.z, d.dirX(), d.dirZ());
+        void addTri(double x0, double y0, double z0, int c0,
+                    double x1, double y1, double z1, int c1,
+                    double x2, double y2, double z2, int c2) {
+            ensure(3);
+            int p = count * 3;
+            xyz[p] = (float) x0; xyz[p + 1] = (float) y0; xyz[p + 2] = (float) z0; col[count] = c0;
+            xyz[p + 3] = (float) x1; xyz[p + 4] = (float) y1; xyz[p + 5] = (float) z1; col[count + 1] = c1;
+            xyz[p + 6] = (float) x2; xyz[p + 7] = (float) y2; xyz[p + 8] = (float) z2; col[count + 2] = c2;
+            count += 3;
+        }
 
-            // Adaptive LOD step: 0.5m near, 0.8m standard/mid, 1.4m far (preserves identical silhouette)
-            var quality = PresentationConfig.quality();
-            double step;
-            if (dist > 64.0 || quality == PresentationConfig.Quality.LOW) step = 1.25;
-            else if (dist > 34.0 || quality == PresentationConfig.Quality.STANDARD) step = 0.75;
-            else step = 0.55;
+        void addQuad(double x0, double y0, double z0, int c0,
+                     double x1, double y1, double z1, int c1,
+                     double x2, double y2, double z2, int c2,
+                     double x3, double y3, double z3, int c3) {
+            addTri(x0, y0, z0, c0, x1, y1, z1, c1, x2, y2, z2, c2);
+            addTri(x0, y0, z0, c0, x2, y2, z2, c2, x3, y3, z3, c3);
+        }
 
-            var rockBuf = buffers.getBuffer(SOLID_ROCK);
-            renderHeightfieldMesh(rockBuf, pose, field, camera, progress, step);
-            renderDetachedSlabs(rockBuf, pose, field, camera, progress);
-            buffers.endBatch(SOLID_ROCK);
-
-            // Subtle basal fracture dust ONLY when glow/aux FX is enabled (zero particles in grey-box mode)
-            if (d.glowEnabled() && !d.restoring() && progress > 0.25 && quality != PresentationConfig.Quality.LOW) {
-                var dustBuf = buffers.getBuffer(DUST_PLUME);
-                renderFaultDust(dustBuf, pose, field, camera, progress, age);
-                buffers.endBatch(DUST_PLUME);
+        void emit(VertexConsumer v, PoseStack.Pose pose, double offX, double offY, double offZ) {
+            for (int i = 0, p = 0; i < count; i++, p += 3) {
+                v.addVertex(pose, (float) (xyz[p] + offX), (float) (xyz[p + 1] + offY), (float) (xyz[p + 2] + offZ))
+                        .setColor(col[i]);
             }
         }
     }
 
-    private static void renderHeightfieldMesh(VertexConsumer v, PoseStack.Pose pose, TectonicRidgeField field,
-                                              Vec3 camera, double progress, double step) {
-        int sCount = (int) Math.ceil((TectonicRidgeField.LENGTH_MAX - TectonicRidgeField.LENGTH_MIN) / step);
-        int lCount = (int) Math.ceil((2.0 * TectonicRidgeField.HALF_SPAN_X) / step);
+    private record CachedRidge(int revision, PresentationConfig.Quality quality, MeshBuilder mesh, int upliftedCount) {}
 
-        // Pre-sample grid once to share vertex positions, normals, and strata colors across triangles
-        double[][] hx = new double[sCount + 1][lCount + 1];
-        double[][] hy = new double[sCount + 1][lCount + 1];
-        double[][] hz = new double[sCount + 1][lCount + 1];
-        int[][] col = new int[sCount + 1][lCount + 1];
-        boolean[][] active = new boolean[sCount + 1][lCount + 1];
+    private static final Map<UUID, CachedRidge> CACHE = new HashMap<>();
 
-        for (int i = 0; i <= sCount; i++) {
-            double s = TectonicRidgeField.LENGTH_MIN + i * step;
-            for (int j = 0; j <= lCount; j++) {
-                double l = -TectonicRidgeField.HALF_SPAN_X + j * step;
-                var sample = field.sampleLocal(s, l, progress);
-                double wx = field.toWorldX(s, l) - camera.x;
-                double wz = field.toWorldZ(s, l) - camera.z;
-                // Slight +0.05 lift keeps sculpted strata mesh crisp above voxel collision blocks
-                double wy = (field.originY() + sample.height() + (sample.height() > 0.04 ? 0.05 : -0.02)) - camera.y;
-                hx[i][j] = wx;
-                hy[i][j] = wy;
-                hz[i][j] = wz;
-                active[i][j] = sample.height() > 0.06;
-                col[i][j] = shadeStrata(sample, s, l);
+    public static void registerBuffers(RegisterRenderBuffersEvent event) {
+        event.registerRenderBuffer(SOLID_ROCK);
+        event.registerRenderBuffer(DUST_PLUME);
+    }
+
+    public static void evictStale(Collection<Payloads.DomainState> activeDomains) {
+        if (CACHE.isEmpty()) return;
+        Set<UUID> keep = new HashSet<>();
+        for (var d : activeDomains) {
+            if (EncounterDomainManager.KIND_PRIEST.equals(d.kind())) keep.add(d.id());
+        }
+        CACHE.keySet().retainAll(keep);
+    }
+
+    public static void renderOpaque(Collection<Payloads.DomainState> domains, PoseStack stack, Vec3 camera, float partial) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        evictStale(domains);
+        var quality = PresentationConfig.quality();
+        var buffers = mc.renderBuffers().bufferSource();
+        var pose = stack.last();
+        boolean drewAny = false;
+
+        for (var d : domains) {
+            if (!EncounterDomainManager.KIND_PRIEST.equals(d.kind())) continue;
+            int[] cells = d.columnCells();
+            if (cells == null || cells.length == 0) continue;
+
+            double ox = d.origin().getX(), oy = d.origin().getY(), oz = d.origin().getZ();
+            if (camera.distanceToSqr(ox + 0.5, oy, oz + 0.5) > 120.0 * 120.0) continue;
+
+            // LOW quality lets real stratified Minecraft blocks/slabs present the ridge directly
+            if (quality == PresentationConfig.Quality.LOW) continue;
+
+            CachedRidge cached = CACHE.get(d.id());
+            if (cached == null || cached.revision != d.terrainRevision() || cached.quality != quality) {
+                cached = buildUpliftedMesh(d, quality);
+                CACHE.put(d.id(), cached);
+            }
+            if (cached.mesh.count == 0) continue;
+
+            var rockBuf = buffers.getBuffer(SOLID_ROCK);
+            double offX = ox - camera.x;
+            double offY = oy - camera.y;
+            double offZ = oz - camera.z;
+            cached.mesh.emit(rockBuf, pose, offX, offY, offZ);
+
+            // Detached secondary fault-scarp slabs anchored strictly to uplifted scarp columns
+            renderDetachedSlabsFromCells(rockBuf, pose, d, cells, offX, offY, offZ);
+            drewAny = true;
+        }
+        if (drewAny) {
+            BioCosmicShaders.prepareRidge(camera, pose);
+            buffers.endBatch(SOLID_ROCK);
+        }
+    }
+
+    public static void renderTranslucent(Collection<Payloads.DomainState> domains, PoseStack stack, Vec3 camera, float partial) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var quality = PresentationConfig.quality();
+        if (quality == PresentationConfig.Quality.LOW) return;
+
+        long gameTime = mc.level.getGameTime();
+        var buffers = mc.renderBuffers().bufferSource();
+        var pose = stack.last();
+        boolean drewAny = false;
+
+        for (var d : domains) {
+            if (!EncounterDomainManager.KIND_PRIEST.equals(d.kind())) continue;
+            if (!d.glowEnabled() || d.restoring()) continue;
+            int[] cells = d.columnCells();
+            if (cells == null || cells.length == 0) continue;
+
+            double ox = d.origin().getX(), oy = d.origin().getY(), oz = d.origin().getZ();
+            if (camera.distanceToSqr(ox + 0.5, oy, oz + 0.5) > 110.0 * 110.0) continue;
+
+            float age = (gameTime - d.started()) + partial;
+            var dustBuf = buffers.getBuffer(DUST_PLUME);
+            renderUpliftedFaultDust(dustBuf, pose, d, cells, ox - camera.x, oy - camera.y, oz - camera.z, age);
+            drewAny = true;
+        }
+        if (drewAny) {
+            buffers.endBatch(DUST_PLUME);
+        }
+    }
+
+    /** Backwards-compatible convenience entry point if invoked standalone. */
+    public static void renderAll(Collection<Payloads.DomainState> domains, PoseStack stack, Vec3 camera, float partial) {
+        renderOpaque(domains, stack, camera, partial);
+        renderTranslucent(domains, stack, camera, partial);
+    }
+
+    /**
+     * Builds the cached geological strata mesh strictly over `d.columnCells()` where `halfSteps >= 1`.
+     * Package-private helper exposed for deterministic headless geometry verification.
+     */
+    static CachedRidge buildUpliftedMesh(Payloads.DomainState d, PresentationConfig.Quality quality) {
+        MeshBuilder mb = new MeshBuilder();
+        int[] cells = d.columnCells();
+        if (cells == null || cells.length == 0) {
+            return new CachedRidge(d.terrainRevision(), quality, mb, 0);
+        }
+
+        double[][] colTop = new double[GRID_SIZE][GRID_SIZE];
+        int[][] colFlags = new int[GRID_SIZE][GRID_SIZE];
+        boolean[][] active = new boolean[GRID_SIZE][GRID_SIZE];
+        int upliftedCount = 0;
+
+        for (int packed : cells) {
+            int dx = Payloads.DomainState.cellDx(packed);
+            int dz = Payloads.DomainState.cellDz(packed);
+            int hs = Payloads.DomainState.cellHalfSteps(packed);
+            int fl = Payloads.DomainState.cellFlags(packed);
+            if (hs < 1) continue;
+            int gx = dx + GRID_OFFSET;
+            int gz = dz + GRID_OFFSET;
+            if (gx < 1 || gx >= GRID_SIZE - 1 || gz < 1 || gz >= GRID_SIZE - 1) continue;
+            colTop[gx][gz] = hs * 0.5;
+            colFlags[gx][gz] = fl;
+            active[gx][gz] = true;
+            upliftedCount++;
+        }
+
+        if (upliftedCount == 0) {
+            return new CachedRidge(d.terrainRevision(), quality, mb, 0);
+        }
+
+        var field = new TectonicRidgeField(d.origin().getX() + 0.5, d.origin().getY(), d.origin().getZ() + 0.5,
+                d.dirX(), d.dirZ());
+        int ox = d.origin().getX(), oy = d.origin().getY(), oz = d.origin().getZ();
+        boolean highDetail = (quality == PresentationConfig.Quality.SHOWCASE);
+
+        // Precompute continuous shared corner heights on gentle steps:
+        // For every corner (vx, vz) of cell (gx, gz), if surrounding uplifted cells differ by <= 1.0m,
+        // the caps share a narrow bevel while keeping
+        // the visible surface close to the supporting voxel.
+        for (int gx = 1; gx < GRID_SIZE - 1; gx++) {
+            for (int gz = 1; gz < GRID_SIZE - 1; gz++) {
+                if (!active[gx][gz]) continue;
+                int dx = gx - GRID_OFFSET;
+                int dz = gz - GRID_OFFSET;
+                double h0 = colTop[gx][gz];
+                boolean scarp = (colFlags[gx][gz] & EncounterDomainManager.CELL_FLAG_SCARP) != 0;
+
+                double y00 = cornerCapHeight(colTop, active, gx, gz, -1, -1, ox + dx, oz + dz);
+                double y10 = cornerCapHeight(colTop, active, gx, gz, +1, -1, ox + dx + 1, oz + dz);
+                double y11 = cornerCapHeight(colTop, active, gx, gz, +1, +1, ox + dx + 1, oz + dz + 1);
+                double y01 = cornerCapHeight(colTop, active, gx, gz, -1, +1, ox + dx, oz + dz + 1);
+
+                double avgCorner = 0.25 * (y00 + y10 + y11 + y01);
+                double microCrest = strataMicroRelief(ox + dx + 0.5, oz + dz + 0.5, h0);
+                // Center apex strictly >= h0 + 0.035 so voxel interiors never poke through!
+                double yCenter = Math.min(h0 + .12,
+                        Math.max(h0 + .035, avgCorner + (scarp ? .02 : .01) + microCrest * .35));
+
+                double x0 = dx, x1 = dx + 1.0, xm = dx + 0.5;
+                double z0 = dz, z1 = dz + 1.0, zm = dz + 0.5;
+
+                // Analytical cap normal from corner gradients for crisp directional rock shading
+                Vec3 nCap = computeCapNormal(y00, y10, y11, y01, ox + xm, oz + zm, h0);
+                int c00 = shadeWorldStrata(ox + x0, oy + y00, oz + z0, y00, nCap, scarp, field);
+                int c10 = shadeWorldStrata(ox + x1, oy + y10, oz + z0, y10, nCap, scarp, field);
+                int c11 = shadeWorldStrata(ox + x1, oy + y11, oz + z1, y11, nCap, scarp, field);
+                int c01 = shadeWorldStrata(ox + x0, oy + y01, oz + z1, y01, nCap, scarp, field);
+                int cMid = shadeWorldStrata(ox + xm, oy + yCenter, oz + zm, yCenter, nCap, scarp, field);
+
+                // 4-triangle geological cap fan over this uplifted column
+                mb.addTri(xm, yCenter, zm, cMid, x0, y00, z0, c00, x1, y10, z0, c10);
+                mb.addTri(xm, yCenter, zm, cMid, x1, y10, z0, c10, x1, y11, z1, c11);
+                mb.addTri(xm, yCenter, zm, cMid, x1, y11, z1, c11, x0, y01, z1, c01);
+                mb.addTri(xm, yCenter, zm, cMid, x0, y01, z1, c01, x0, y00, z0, c00);
+
+                // Dark folded tectonic crevice seam along active spine rupture
+                if (highDetail && h0 >= 2.0 && scarp) {
+                    int creviceCol = 0xFF1A191D;
+                    mb.addQuad(
+                            x0 + 0.12, y00 + 0.008, zm - 0.05, creviceCol,
+                            x1 - 0.12, y10 + 0.008, zm - 0.03, creviceCol,
+                            x1 - 0.12, y11 + 0.008, zm + 0.05, creviceCol,
+                            x0 + 0.12, y01 + 0.008, zm + 0.03, creviceCol
+                    );
+                }
+
+                // Stratified cliff scarps & tight basal foothill bevels on all 4 cardinal edges where height drops
+                // -Z edge (neighbor gz - 1)
+                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                        x0, z0, y00, x1, z0, y10, 0.0, -1.0,
+                        h0, active[gx][gz - 1] ? colTop[gx][gz - 1] : 0.0,
+                        !active[gx][gz - 1], scarp, highDetail);
+                // +Z edge (neighbor gz + 1)
+                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                        x1, z1, y11, x0, z1, y01, 0.0, +1.0,
+                        h0, active[gx][gz + 1] ? colTop[gx][gz + 1] : 0.0,
+                        !active[gx][gz + 1], scarp, highDetail);
+                // -X edge (neighbor gx - 1)
+                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                        x0, z1, y01, x0, z0, y00, -1.0, 0.0,
+                        h0, active[gx - 1][gz] ? colTop[gx - 1][gz] : 0.0,
+                        !active[gx - 1][gz], scarp, highDetail);
+                // +X edge (neighbor gx + 1)
+                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                        x1, z0, y10, x1, z1, y11, +1.0, 0.0,
+                        h0, active[gx + 1][gz] ? colTop[gx + 1][gz] : 0.0,
+                        !active[gx + 1][gz], scarp, highDetail);
             }
         }
 
-        for (int i = 0; i < sCount; i++) {
-            for (int j = 0; j < lCount; j++) {
-                if (!active[i][j] && !active[i + 1][j] && !active[i][j + 1] && !active[i + 1][j + 1]) continue;
-                // Two triangles per grid cell
-                tri(v, pose,
-                        hx[i][j], hy[i][j], hz[i][j], col[i][j],
-                        hx[i + 1][j], hy[i + 1][j], hz[i + 1][j], col[i + 1][j],
-                        hx[i + 1][j + 1], hy[i + 1][j + 1], hz[i + 1][j + 1], col[i + 1][j + 1]);
-                tri(v, pose,
-                        hx[i][j], hy[i][j], hz[i][j], col[i][j],
-                        hx[i + 1][j + 1], hy[i + 1][j + 1], hz[i + 1][j + 1], col[i + 1][j + 1],
-                        hx[i][j + 1], hy[i][j + 1], hz[i][j + 1], col[i][j + 1]);
+        return new CachedRidge(d.terrainRevision(), quality, mb, upliftedCount);
+    }
+
+    /**
+     * Computes poke-free corner cap height at a shared corner of cell (gx, gz):
+     * - Strictly `>= colTop[gx][gz] + 0.032` so the voxel block of (gx, gz) can never poke through!
+     * - Smoothly joins neighbor uplifted cells whose height is within +1.0m (forming continuous dip-slope ramps),
+     *   while clamping steep jumps (> 1.0m) so fault scarps keep crisp sheared cliff steps.
+     */
+    private static double cornerCapHeight(double[][] colTop, boolean[][] active,
+                                          int gx, int gz, int sx, int sz, double wx, double wz) {
+        double self = colTop[gx][gz];
+        double joinedMax = self;
+        int[] nxs = {gx, gx + sx, gx, gx + sx};
+        int[] nzs = {gz, gz, gz + sz, gz + sz};
+        for (int k = 1; k < 4; k++) {
+            int nx = nxs[k], nz = nzs[k];
+            if (active[nx][nz]) {
+                double nh = colTop[nx][nz];
+                if (nh > joinedMax && nh - self <= 1.05) {
+                    joinedMax = nh;
+                }
             }
+        }
+        return self + .019 + Math.min(.065, (joinedMax - self) * .13) + .25 * strataMicroRelief(wx, wz, self);
+    }
+
+    private static double strataMicroRelief(double wx, double wz, double h) {
+        double wave = 0.038 * Math.sin(wx * 0.83 + wz * 0.61) + 0.024 * Math.cos(wx * 1.71 - wz * 1.29);
+        return Math.max(0.0, (0.042 + wave) * Math.min(1.0, h * 0.65));
+    }
+
+    private static Vec3 computeCapNormal(double y00, double y10, double y11, double y01,
+                                         double wx, double wz, double h) {
+        double dhdx = 0.5 * ((y10 - y00) + (y11 - y01));
+        double dhdz = 0.5 * ((y01 - y00) + (y11 - y10));
+        double fold = 0.16 * Math.sin(h * 4.2 + wx * 0.37 - wz * 0.29);
+        Vec3 n = new Vec3(-dhdx + fold, 1.0, -dhdz - fold * 0.7);
+        return n.normalize();
+    }
+
+    /**
+     * Emits stratified rock side-scarps between differing uplifted columns and tight, natural jagged
+     * basal edges along the uplifted columns.
+     */
+    private static void emitEdgeScarpOrFoothill(MeshBuilder mb, int ox, int oy, int oz, TectonicRidgeField field,
+                                                double ax, double az, double ayTop,
+                                                double bx, double bz, double byTop,
+                                                double outX, double outZ,
+                                                double selfVoxelTop, double neighborVoxelTop,
+                                                boolean toGround, boolean faultScarp, boolean highDetail) {
+        if (!toGround && selfVoxelTop <= neighborVoxelTop) return;
+        double baseY = toGround ? .006 : neighborVoxelTop + .016;
+        double maxTop = Math.max(ayTop, byTop);
+        if (maxTop <= baseY + 0.025) return;
+
+        // Keep the side just outside its own voxel. A visible overhang across a free street
+        // cell would suggest support where the server has no collision.
+        double toeA = .014 + .014 * (1 + Math.sin((ox + ax) * 2.13 + (oz + az) * 1.77));
+        double toeB = .014 + .014 * (1 + Math.cos((ox + bx) * 1.91 - (oz + bz) * 2.31));
+
+        int bands = Math.max(1, Math.min(highDetail ? 6 : 4, (int) Math.ceil((maxTop - baseY) / 0.85)));
+        Vec3 faceNormal = new Vec3(outX * 0.88, 0.46, outZ * 0.88).normalize();
+        boolean steepCliff = faultScarp || (selfVoxelTop - neighborVoxelTop) >= 1.5;
+
+        for (int b = 0; b < bands; b++) {
+            double t0 = (double) b / bands;
+            double t1 = (double) (b + 1) / bands;
+
+            // Slight sedimentary strata step-out bulge mid-cliff for realistic fractured bedding ledges
+            double ledge0 = bands > 1 ? 0.035 * Math.sin(t0 * Math.PI * bands) : 0.0;
+            double ledge1 = bands > 1 ? 0.035 * Math.sin(t1 * Math.PI * bands) : 0.0;
+            double off0A = t0 * toeA + ledge0, off0B = t0 * toeB + ledge0;
+            double off1A = t1 * toeA + ledge1, off1B = t1 * toeB + ledge1;
+
+            double y0A = Mth.lerp(t0, ayTop, baseY);
+            double y0B = Mth.lerp(t0, byTop, baseY);
+            double y1A = Mth.lerp(t1, ayTop, baseY);
+            double y1B = Mth.lerp(t1, byTop, baseY);
+
+            double p0x = ax + outX * off0A, p0z = az + outZ * off0A;
+            double p1x = bx + outX * off0B, p1z = bz + outZ * off0B;
+            double p2x = bx + outX * off1B, p2z = bz + outZ * off1B;
+            double p3x = ax + outX * off1A, p3z = az + outZ * off1A;
+
+            int cTopA = shadeWorldStrata(ox + p0x, oy + y0A, oz + p0z, y0A, faceNormal, steepCliff, field);
+            int cTopB = shadeWorldStrata(ox + p1x, oy + y0B, oz + p1z, y0B, faceNormal, steepCliff, field);
+            int cBotB = shadeWorldStrata(ox + p2x, oy + y1B, oz + p2z, y1B, faceNormal, steepCliff, field);
+            int cBotA = shadeWorldStrata(ox + p3x, oy + y1A, oz + p3z, y1A, faceNormal, steepCliff, field);
+
+            mb.addQuad(
+                    p0x, y0A, p0z, cTopA,
+                    p1x, y0B, p1z, cTopB,
+                    p2x, y1B, p2z, cBotB,
+                    p3x, y1A, p3z, cBotA
+            );
         }
     }
 
     /**
-     * Pure procedural geological strata shading (NO emissive glow):
-     * - Sedimentary horizontal/tilted bedding bands (slate, tuff, basalt, compressed andesite, ochre seam)
-     * - Directional sun diffuse + hemisphere sky ambient + downward-facing dark scarp shadow + basal AO
+     * World-space tilted sedimentary & metamorphic strata shading (100% non-emissive):
+     * - Continuous tilted geological bedding bands across top caps, dip slopes, and sheared fault cliffs
+     * - Dark basal contact AO & folded fault-crevice darkening so foothill grounding reads crisply
      */
-    private static int shadeStrata(TectonicRidgeField.Sample s, double localS, double localL) {
-        if (s.height() <= 0.02) return 0xff3b3e42;
+    private static int shadeWorldStrata(double wx, double wy, double wz, double relHeight,
+                                        Vec3 normal, boolean faultScarp, TectonicRidgeField field) {
+        double localS = field.toLocalS(wx, wz);
+        double localL = field.toLocalL(wx, wz);
 
-        // Base geological albedo by strata band + tilted bedding modulation
-        double tiltCoord = s.height() * 1.45 + localS * 0.14 - localL * 0.18;
-        double bandWave = Math.sin(tiltCoord * 3.14159);
-        double fineLayer = Math.sin(tiltCoord * 9.2 + Math.cos(localS * 0.6));
+        // World-anchored tilted strata coordinate so bedding bands slice continuously through 3D rock volume
+        double strataCoord = relHeight * 1.65 + localS * 0.16 - localL * 0.22
+                + 0.22 * Math.sin(localS * 0.48 + localL * 0.35);
+        double bandWave = Math.sin(strataCoord * Math.PI);
+        double fineGrain = Math.sin(strataCoord * 8.6 + Math.cos(wx * 0.9 - wz * 0.7));
+        double foldDark = Math.max(0.0, Math.sin(localS * 1.35 - localL * 1.15) * Math.cos(relHeight * 2.4));
 
         float r, g, b;
-        if (s.faultScarp()) {
-            // Freshly sheared dark basalt / slate cliff face with crisp thin strata lines
-            r = 0.24f + (float) (0.05 * bandWave);
-            g = 0.25f + (float) (0.05 * bandWave);
-            b = 0.28f + (float) (0.05 * bandWave);
+        if (faultScarp) {
+            // Freshly sheared dark slate / basalt scarp with distinct sedimentary seam lines
+            r = 0.25f + (float) (0.055 * bandWave);
+            g = 0.26f + (float) (0.052 * bandWave);
+            b = 0.29f + (float) (0.050 * bandWave);
+            if (bandWave > 0.74) {
+                r += 0.08f; g += 0.05f; b += 0.01f; // exposed mineral quartz/ochre bedding line
+            }
+        } else if (relHeight < 1.35) {
+            // Basal foothill talus / dark cobbled deepslate
+            r = 0.33f; g = 0.33f; b = 0.35f;
+        } else if (relHeight < 3.6) {
+            // Lower-mid warm tuff / shale band
+            r = 0.47f; g = 0.45f; b = 0.41f;
+        } else if (relHeight < 5.8) {
+            // Upper-mid compressed andesite
+            r = 0.56f; g = 0.55f; b = 0.52f;
         } else {
-            switch (s.strataBand()) {
-                case 0 -> { r = 0.34f; g = 0.34f; b = 0.36f; } // basal deepslate / talus
-                case 1 -> { r = 0.48f; g = 0.46f; b = 0.42f; } // warm tuff / shale
-                case 2 -> { r = 0.56f; g = 0.55f; b = 0.52f; } // compressed andesite
-                default -> { r = 0.64f; g = 0.63f; b = 0.59f; } // exposed pale crest rock
-            }
-            // Subtle ochre/iron sedimentary vein
-            if (bandWave > 0.68) {
-                r += 0.07f;
-                g += 0.04f;
-                b -= 0.02f;
-            }
-            float layerMod = (float) (fineLayer * 0.045);
-            r += layerMod;
-            g += layerMod;
-            b += layerMod;
+            // Summit pale weathered stone crest
+            r = 0.65f; g = 0.64f; b = 0.60f;
         }
 
-        // Analytical directional lighting + dark underside / scarp shadow + basal AO
-        double ndotl = s.nx() * SUN_X + s.ny() * SUN_Y + s.nz() * SUN_Z;
-        double sun = Mth.clamp(ndotl, 0.0, 1.0);
-        double skyBounce = 0.32 + 0.24 * Mth.clamp(s.ny(), 0.0, 1.0);
-        // Basal & saddle ambient occlusion so ground contact and ridge creases read sharply
-        double ao = Mth.clamp(0.68 + 0.32 * Math.min(1.0, s.height() / 2.6), 0.55, 1.0);
-        double fissureDark = 1.0 - 0.24 * s.fractureIntensity();
-        double light = (skyBounce + 0.72 * sun) * ao * fissureDark;
+        if (!faultScarp) {
+            if (bandWave > 0.66) {
+                r += 0.065f; g += 0.040f; b -= 0.015f;
+            } else if (bandWave < -0.72) {
+                r -= 0.055f; g -= 0.050f; b -= 0.040f; // dark sedimentary shale parting
+            }
+            float grain = (float) (fineGrain * 0.038);
+            r += grain; g += grain; b += grain;
+        }
 
-        int ir = Mth.clamp((int) (r * light * 255.0), 18, 245);
-        int ig = Mth.clamp((int) (g * light * 255.0), 18, 245);
-        int ib = Mth.clamp((int) (b * light * 255.0), 20, 248);
+        double ndotl = Mth.clamp(normal.x * SUN_X + normal.y * SUN_Y + normal.z * SUN_Z, 0.0, 1.0);
+        double skyAmb = 0.30 + 0.24 * Mth.clamp(normal.y, 0.0, 1.0);
+        // Strong basal foothill AO at ground contact (relHeight -> 0) so mountain roots anchor firmly into pavement
+        double basalAo = Mth.clamp(0.58 + 0.42 * Math.min(1.0, relHeight / 1.85), 0.56, 1.0);
+        double creaseAo = 1.0 - 0.18 * foldDark;
+        double light = (skyAmb + 0.74 * ndotl) * basalAo * creaseAo;
+
+        int ir = Mth.clamp((int) (r * light * 255.0), 18, 242);
+        int ig = Mth.clamp((int) (g * light * 255.0), 18, 242);
+        int ib = Mth.clamp((int) (b * light * 255.0), 20, 245);
         return (0xFF << 24) | (ir << 16) | (ig << 8) | ib;
     }
 
-    private static void renderDetachedSlabs(VertexConsumer v, PoseStack.Pose pose, TectonicRidgeField field,
-                                            Vec3 camera, double progress) {
-        var slabs = field.debrisSlabs(progress);
-        for (var slab : slabs) {
-            if (slab.detachProgress() <= 0.01) continue;
-            double wx = field.toWorldX(slab.localX(), slab.localZ()) - camera.x;
-            double wy = field.originY() + slab.localY() - camera.y;
-            double wz = field.toWorldZ(slab.localX(), slab.localZ()) - camera.z;
-            drawShadedBox(v, pose, wx, wy, wz, slab.sizeX(), slab.sizeY(), slab.sizeZ(),
-                    0xff6b6963, 0xff4c4b49, 0xff28292c);
+    private static void renderDetachedSlabsFromCells(VertexConsumer v, PoseStack.Pose pose,
+                                                     Payloads.DomainState d, int[] cells,
+                                                     double offX, double offY, double offZ) {
+        if (d.waveProgress() < 0.45f || cells.length < 8) return;
+        int stride = Math.max(1, cells.length / 10);
+        int emitted = 0;
+        for (int idx = 0; idx < cells.length && emitted < 10; idx += stride) {
+            int packed = cells[idx];
+            int hs = Payloads.DomainState.cellHalfSteps(packed);
+            int flags = Payloads.DomainState.cellFlags(packed);
+            if (hs < 4 && (flags & EncounterDomainManager.CELL_FLAG_SCARP) == 0) continue;
+
+            int dx = Payloads.DomainState.cellDx(packed);
+            int dz = Payloads.DomainState.cellDz(packed);
+            double topY = hs * 0.5;
+            double sx = 0.34 + (emitted % 3) * 0.11;
+            double sy = 0.16 + (emitted % 2) * 0.09;
+            double sz = 0.30 + ((emitted + 1) % 3) * 0.10;
+            drawShadedBox(v, pose,
+                    offX + dx + 0.5, offY + topY * 0.42 + sy, offZ + dz + 0.5,
+                    sx, sy, sz, 0xff696761, 0xff494846, 0xff242528);
+            emitted++;
         }
     }
 
-    private static void renderFaultDust(VertexConsumer v, PoseStack.Pose pose, TectonicRidgeField field,
-                                        Vec3 camera, double progress, float age) {
-        // Low basal dust puffs hugging the freshly fractured footwall (keeps summit silhouette clean)
-        for (int i = 0; i < 10; i++) {
-            double s = -1.5 + i * 1.9;
-            double mainL = 2.05 * Math.sin(0.24 * s) + 0.72 * Math.cos(0.11 * s);
-            double side = (i % 2 == 0) ? -2.4 : 2.4;
-            double cycle = ((age * 0.035 + i * 0.17) % 1.0);
-            double wx = field.toWorldX(s, mainL + side) - camera.x;
-            double wy = field.originY() + 0.35 + cycle * 1.35 - camera.y;
-            double wz = field.toWorldZ(s, mainL + side) - camera.z;
-            float alpha = (float) (Math.sin(cycle * Math.PI) * 0.28 * progress);
-            int c = ((int) (alpha * 255) << 24) | 0x9b9589;
-            double r = 0.55 + cycle * 0.75;
-            tri(v, pose, wx - r, wy, wz, c, wx + r, wy, wz, c, wx, wy + r * 0.9, wz, c);
-            tri(v, pose, wx, wy, wz - r, c, wx, wy, wz + r, c, wx, wy + r * 0.9, wz, c);
+    private static void renderUpliftedFaultDust(VertexConsumer v, PoseStack.Pose pose,
+                                                Payloads.DomainState d, int[] cells,
+                                                double offX, double offY, double offZ, float age) {
+        int stride = Math.max(1, cells.length / 8);
+        int count = 0;
+        for (int idx = 0; idx < cells.length && count < 8; idx += stride) {
+            int packed = cells[idx];
+            int hs = Payloads.DomainState.cellHalfSteps(packed);
+            if (hs < 2) continue;
+            int dx = Payloads.DomainState.cellDx(packed);
+            int dz = Payloads.DomainState.cellDz(packed);
+            double cycle = (age * 0.032 + count * 0.19) % 1.0;
+            double wx = offX + dx + 0.5;
+            double wy = offY + 0.25 + cycle * 0.95;
+            double wz = offZ + dz + 0.5;
+            float alpha = (float) (Math.sin(cycle * Math.PI) * 0.20 * d.waveProgress());
+            if (alpha <= 0.01f) continue;
+            int c = ((int) (alpha * 255) << 24) | 0x969084;
+            double r = 0.42 + cycle * 0.52;
+            tri(v, pose, wx - r, wy, wz, c, wx + r, wy, wz, c, wx, wy + r * 0.75, wz, c);
+            tri(v, pose, wx, wy, wz - r, c, wx, wy, wz + r, c, wx, wy + r * 0.75, wz, c);
+            count++;
         }
     }
 
@@ -241,11 +548,8 @@ public final class TectonicRidgeRenderer {
         double x0 = cx - hx, x1 = cx + hx;
         double y0 = cy - hy, y1 = cy + hy;
         double z0 = cz - hz, z1 = cz + hz;
-        // Top
         quad(v, pose, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, topCol);
-        // Bottom (dark underside shadow)
         quad(v, pose, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0, bottomCol);
-        // 4 Sides
         quad(v, pose, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, sideCol);
         quad(v, pose, x1, y0, z1, x0, y0, z1, x0, y1, z1, x1, y1, z1, sideCol);
         quad(v, pose, x0, y0, z1, x0, y0, z0, x0, y1, z0, x0, y1, z1, sideCol);

@@ -15,7 +15,7 @@ float hash31(vec3 p) {
     return fract((p.x + p.y) * p.z);
 }
 
-float noise3(vec3 p) {
+float acaPortalNoise3(vec3 p) {
     vec3 i = floor(p);
     vec3 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
@@ -40,7 +40,7 @@ float fbm(vec3 p) {
     float v = 0.0;
     float amp = 0.52;
     for (int i = 0; i < 4; i++) {
-        v += amp * noise3(p);
+        v += amp * acaPortalNoise3(p);
         p = p * 2.07 + vec3(0.31, -0.47, 0.23);
         amp *= 0.5;
     }

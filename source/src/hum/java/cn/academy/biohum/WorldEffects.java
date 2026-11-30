@@ -43,10 +43,10 @@ public final class WorldEffects extends SavedData {
 
     public enum Change { BREAK, SCORCH, FREEZE, FORM, UPLIFT, IGNITE, FLOOD, IRON, CARBON, RELIC, PRESERVE, FORTRESS, CITADEL }
     public enum RegionKind { TERRITORY, WONDERLAND, SHADOW, CROSS, MANIFEST }
-    public record Source(UUID actor, UUID issuer, String skill, long cast) {
-        public Source(UUID actor,UUID issuer,String skill){this(actor,issuer,skill,0);}
+    public record Source(UUID actor, UUID issuer, String skill, long cast, int tier) {
+        public Source(UUID actor,UUID issuer,String skill){this(actor,issuer,skill,0,-1);}
         public static Source of(HumNpc actor, UUID issuer) {
-            return new Source(actor.getUUID(),issuer,actor.technique(),actor.techniqueStarted());
+            return new Source(actor.getUUID(),issuer,actor.technique(),actor.techniqueStarted(),actor.visualTier(actor.technique()));
         }
     }
     private static final class TerrainSample {
@@ -192,6 +192,25 @@ public final class WorldEffects extends SavedData {
         }finally{
             changing=false;
         }
+    }
+
+    boolean editingTerrain() {
+        return changing;
+    }
+
+    boolean covers(BlockPos pos, BlockState actual) {
+        var effect = leases.get(pos);
+        return effect != null && effect.applied.equals(actual);
+    }
+
+    /** The skill still owns the visible block. Its timeout must reveal the street below the expired domain. */
+    boolean expireUnderlyingDomain(BlockPos pos, BlockState domainSurface, BlockState street, BlockState actual) {
+        var effect = leases.get(pos);
+        if (effect == null || !effect.original.equals(domainSurface) || !effect.applied.equals(actual)) return false;
+        if (effect.applied.equals(street)) leases.remove(pos);
+        else leases.put(pos, new Lease(street, effect.applied, effect.until));
+        setDirty();
+        return true;
     }
 
     private void lease(BlockPos pos,BlockState old,BlockState next,long until) {
@@ -443,7 +462,7 @@ public final class WorldEffects extends SavedData {
             }
             if(changed!=null&&Skills.get(area.source.skill)!=null)for(var batch:changed.values())
                 Payloads.cue(level,area.source.actor,area.source.skill,area.source.cast,Payloads.Cue.TERRAIN,
-                        Vec3.atCenterOf(batch.first),Vec3.atCenterOf(batch.last),1,area.change.ordinal(),null);
+                        Vec3.atCenterOf(batch.first),Vec3.atCenterOf(batch.last),1,area.change.ordinal(),null,area.source.tier);
             if (end < area.volume()) jobs.addLast(area.progress(end));
             remaining -= (int) (end - area.cursor);
             setDirty();
@@ -494,7 +513,7 @@ public final class WorldEffects extends SavedData {
             var row = (CompoundTag) element;
             if (!row.hasUUID("Actor")) continue;
             var source = new Source(row.getUUID("Actor"), row.hasUUID("Issuer") ? row.getUUID("Issuer") : null,
-                    row.getString("Skill"),row.getLong("Cast"));
+                    row.getString("Skill"),row.getLong("Cast"),row.contains("Tier")?row.getInt("Tier"):-1);
             var end = row.contains("EndX") ? new Vec3(row.getDouble("EndX"), row.getDouble("EndY"), row.getDouble("EndZ")) : null;
             result.jobs.add(new Area(source, BlockPos.of(row.getLong("Low")), BlockPos.of(row.getLong("High")),
                     new Vec3(row.getDouble("X"), row.getDouble("Y"), row.getDouble("Z")), end, row.getDouble("Radius"),
@@ -534,6 +553,7 @@ public final class WorldEffects extends SavedData {
             if (area.source.issuer != null) row.putUUID("Issuer", area.source.issuer);
             row.putString("Skill",area.source.skill);
             row.putLong("Cast",area.source.cast);
+            row.putInt("Tier",area.source.tier);
             row.putLong("Low", area.low.asLong());
             row.putLong("High", area.high.asLong());
             row.putDouble("X", area.center.x);

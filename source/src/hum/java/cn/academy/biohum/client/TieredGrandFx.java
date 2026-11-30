@@ -2,7 +2,6 @@ package cn.academy.biohum.client;
 
 import cn.academy.biohum.CastMotion;
 import cn.academy.biohum.Payloads;
-import cn.academy.biohum.RosterBalance;
 import cn.academy.biohum.Skills;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
@@ -10,28 +9,15 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Universal 8-Tier (`L0..L7`) 3D Sculpted VFX Renderer (`TieredGrandFx`).
- *
- * Upgrades 100% of the remaining 107 legacy 2D skills AND any newly added rc9 tactical/starters
- * into tier-differentiated 3D sculpted geometry (5-stage volumetric beams, 3D Mach shock cones,
- * openwork astrolabe/sanctuary rings, and faceted 3D weapon/shield constructs) with ZERO flat 2D sprite fallbacks.
- */
+/** Procedural shapes for cues that have no dedicated character renderer. */
 public final class TieredGrandFx {
 
     public static boolean draw(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
-                               Vec3 from, Vec3 to, CastMotion.Style style, float t, float alpha) {
+                               Vec3 from, Vec3 to, CastMotion.Style style, float t, float alpha, int layers) {
         var skill = Skills.get(cue.skill());
         if (skill == null) return false;
 
-        // Resolve actor's tier visual level L0..L7
-        var phases = Skills.phases(skill.actor());
-        int rank = 2;
-        for (var ph : phases) {
-            if (ph.skills().contains(skill.id())) {
-                rank = Math.max(rank, RosterBalance.resolve(skill.actor(), ph.id()).tier().rank);
-            }
-        }
+        int rank = cue.tier();
 
         // L0/L1 cel-stepped 12-15fps timing vs L4..L7 smooth volumetric fluid motion
         float stepAge = rank <= 1
@@ -109,7 +95,8 @@ public final class TieredGrandFx {
         Vec3 fwd = dist < 1e-4 ? new Vec3(0, 0, 1) : delta.scale(1.0 / dist);
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x).lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-fwd.z, 0, fwd.x).normalize();
 
-        double tierScale = 0.72 + rank * 0.18;
+        double tierScale = 0.64 + rank * 0.14;
+        var surface = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
 
         switch (cue.cue()) {
             case BEAM, REFLECT -> {
@@ -120,7 +107,7 @@ public final class TieredGrandFx {
                             r, -1.28, 1.28, 10);
                     SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, arc, 0.34 * tierScale * (1 - 0.35 * t),
                             0.14 * tierScale, solidRgb, sheathRgb, coreRgb, alpha);
-                    if (rank >= 4) {
+                    if (rank >= 4 && layers > 0) {
                         GrandMeshKit.canyonSlashTrench(buffers, pose, from, to, 0.65 * tierScale,
                                 1.6 * tierScale * (1 - 0.3 * t), 0x4a4e58, sheathRgb, coreRgb, t, alpha * 0.8f);
                     }
@@ -129,7 +116,7 @@ public final class TieredGrandFx {
                     GrandMeshKit.prismaticBeamTube(buffers, pose, from, to,
                             0.09 * tierScale * (1 - 0.35 * t), 0.28 * tierScale * (1 - 0.3 * t),
                             Math.max(6, 6 + rank), solidRgb, sheathRgb, coreRgb, t * 5f, alpha);
-                    if (rank >= 3 && dist > 3.0) {
+                    if (rank >= 3 && layers > 0 && dist > 3.0) {
                         GrandMeshKit.machShockCone(buffers, pose, from.add(fwd.scale(0.9)), fwd.scale(-1),
                                 1.4 * tierScale, 0.18 * tierScale, 1.15 * tierScale + t * 0.6,
                                 14, solidRgb, sheathRgb, coreRgb, alpha * 0.82f);
@@ -138,36 +125,55 @@ public final class TieredGrandFx {
                 return true;
             }
             case FIELD -> {
-                double r = Math.max(2.2, cue.size() * (0.45 + 0.55 * Math.sqrt(Math.min(1.0, t * 2.2))));
-                GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, skill.action() == Skills.Action.HEAL,
-                        null, stepAge, solidRgb, sheathRgb, coreRgb, alpha);
-                if (rank >= 4) {
-                    GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(0, 0.45, 0), new Vec3(0, 1, 0),
-                            r * 0.55, r * 0.75, 0.25, 20, stepAge * 0.05f, solidRgb, coreRgb, true, alpha * 0.85f);
-                } else if (rank >= 2) {
-                    GrandMeshKit.wireCageDome(buffers, pose, to, r * 0.72, 3 + rank, stepAge * 0.08f,
-                            solidRgb, coreRgb, alpha * 0.75f);
+                double radius=Math.max(.20,cue.size());
+                if (skill.shape()==Skills.Shape.MARK || skill.target()==Skills.Target.LIVING && radius<2.0) {
+                    Vec3 pin=to.add(0,.55+.10*t,0);
+                    ContactFx.shard(surface,pose,pin.add(0,.35,0),pin,.08,solidRgb,coreRgb,alpha);
+                } else if (skill.action()==Skills.Action.HEAL || skill.action()==Skills.Action.SUPPLY) {
+                    double arm=Math.min(radius,.30)*(.85+.15*t);
+                    Vec3 center=to.add(0,.38+.38*t,0);
+                    ContactFx.shard(surface,pose,center.add(-arm,0,0),center.add(arm,0,0),.055,solidRgb,coreRgb,alpha);
+                    ContactFx.shard(surface,pose,center.add(0,-arm,0),center.add(0,arm,0),.055,solidRgb,coreRgb,alpha);
+                } else {
+                    Vec3 x=new Vec3(1,0,0), z=new Vec3(0,0,1);
+                    boolean ward=skill.shape()==Skills.Shape.GUARD;
+                    int marks=4+Math.min(rank,4);
+                    for (int i=0;i<marks;i++) {
+                        double angle=i*2*Math.PI/marks;
+                        Vec3 rim=to.add(Math.cos(angle)*radius,.055,Math.sin(angle)*radius);
+                        ContactFx.arc(surface,pose,to.add(0,.055,0),x,z,radius,angle,
+                                Math.PI/marks,Math.min(.11,radius*.07),solidRgb,alpha);
+                        if (ward || rank>=4 && layers>0) {
+                            double height=ward?Math.min(1.8,.55*radius):.27*tierScale;
+                            ContactFx.shard(surface,pose,rim,rim.add(0,height,0),.045*tierScale,solidRgb,coreRgb,alpha);
+                        }
+                    }
                 }
                 return true;
             }
             case MOVE -> {
-                Vec3 mid = from.lerp(to, 0.5).add(0, 0.35 * tierScale, 0);
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, mid, to),
-                        0.22 * tierScale * (1 - 0.4 * t), 0.09 * tierScale, solidRgb, sheathRgb, coreRgb, alpha);
-                GrandMeshKit.wireCageDome(buffers, pose, to, 0.95 * tierScale, 3, stepAge * 0.15f,
-                        solidRgb, coreRgb, alpha * 0.78f);
+                if (dist>.03) {
+                    Vec3 mid=from.lerp(to,.5).add(0,Math.min(.30,dist*.10),0);
+                    SplineRibbonMesh.drawVolumetricRibbon(buffers,pose,List.of(from.lerp(mid,t),mid,to),
+                            .10*tierScale*(1-.45*t),.045*tierScale,solidRgb,sheathRgb,coreRgb,alpha);
+                }
                 return true;
             }
-            case IMPACT, WALL, PARRY, CANCEL, RELEASE, TERRAIN -> {
-                Vec3 at = (cue.cue() == Payloads.Cue.RELEASE || cue.cue() == Payloads.Cue.CANCEL) ? from : to;
-                if (cue.cue() == Payloads.Cue.PARRY || cue.cue() == Payloads.Cue.CANCEL) {
-                    GrandMeshKit.wireCageDome(buffers, pose, at, (1.0 + t * 0.8) * tierScale, 4,
-                            stepAge * 0.2f, solidRgb, coreRgb, alpha);
-                } else {
-                    GrandMeshKit.machShockCone(buffers, pose, at, new Vec3(0, 1, 0),
-                            (1.2 + t * 1.4) * tierScale, 0.18 * tierScale, (1.1 + t * 0.9) * tierScale,
-                            12 + rank * 2, solidRgb, sheathRgb, coreRgb, alpha);
-                }
+            case RELEASE -> {
+                // The beam, hit and field events supply their own evidence at the destination.
+                if (dist>.08) ContactFx.shard(surface,pose,from,from.add(fwd.scale(Math.min(dist,.26*tierScale))),
+                        .044*tierScale*(1-t),solidRgb,coreRgb,alpha*.78f);
+                return true;
+            }
+            case IMPACT, WALL, PARRY, TERRAIN -> {
+                Vec3 axis=cue.cue()==Payloads.Cue.TERRAIN?(dist>.0001?fwd:ContactFx.UP):
+                        cue.cue()==Payloads.Cue.WALL?fwd:fwd.reverse();
+                ContactFx.spray(surface,pose,to,axis,3+Math.min(rank,4)+layers,
+                        Math.min(1.5,.40*cue.size()+.21)*tierScale,cue.started()+cue.step(),t,alpha,solidRgb,coreRgb);
+                return true;
+            }
+            case CANCEL -> {
+                ContactFx.spray(surface,pose,from,fwd,3,.29*tierScale,cue.started(),1-t,alpha,sheathRgb,solidRgb);
                 return true;
             }
             default -> {

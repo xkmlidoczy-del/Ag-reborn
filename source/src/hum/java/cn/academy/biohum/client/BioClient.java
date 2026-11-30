@@ -77,10 +77,11 @@ public final class BioClient {
  @SubscribeEvent public static void storyAppearances(RegisterClientReloadListenersEvent event) {
   event.registerReloadListener(StoryYsmAssets.INSTANCE);
  }
- @SubscribeEvent public static void cosmicShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
+ @SubscribeEvent public static void cosmicShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
   BioCosmicShaders.registerShaders(event);
  }
  @SubscribeEvent public static void renderBuffers(net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent event) {
+  EncounterPhaseRenderer.registerBuffers(event);
   event.registerRenderBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
   event.registerRenderBuffer(BioGrandMaterial.DARK_SHEATH);
   event.registerRenderBuffer(BioGrandMaterial.HDR_BRIGHT_CORE);

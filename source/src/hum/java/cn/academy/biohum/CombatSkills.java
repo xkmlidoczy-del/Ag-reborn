@@ -52,9 +52,15 @@ public final class CombatSkills {
     static boolean start(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 point, ServerPlayer player) {
         Vec3 aim = aim(npc, skill, target, point);
         UUID issuer = player == null ? null : player.getUUID();
-        if (!eligible(npc, skill, target, aim, issuer)) return false;
+        if (!eligible(npc, skill, target, aim, issuer)) {
+            if (skill.action() == Skills.Action.PHASE_WORLD)
+                OthinusRewrite.trace(npc,skill,issuer,target==null?null:target.getUUID(),"rejected","start prerequisites");
+            return false;
+        }
         if (skill.windup() > 0 && !npc.windup(skill.id(), target, skill.windup())) return false;
         npc.beginTechnique(skill.id());
+        if (skill.action() == Skills.Action.PHASE_WORLD)
+            OthinusRewrite.trace(npc,skill,issuer,target==null?null:target.getUUID(),"start","eligible");
         if(skill.target()!=Skills.Target.SELF)npc.faceCast(aim);
         npc.setReady(skill.id(), npc.level().getGameTime() + skill.cooldown());
         npc.expression(skill.combat() ? 2 : 1);
@@ -138,6 +144,8 @@ public final class CombatSkills {
         var world = (ServerLevel) npc.level();
         Vec3 at = aim(npc, skill, target, point);
         if (!eligible(npc, skill, target, at, issuer) || skill.action() == Skills.Action.ARS_MAGNA && npc.windDisrupted()) {
+            if (skill.action() == Skills.Action.PHASE_WORLD)
+                OthinusRewrite.trace(npc,skill,issuer,target==null?null:target.getUUID(),"cancel","release prerequisites");
             Vec3 origin=CastMotion.release(npc,skill,npc.castYaw());
             cue(npc, skill, CANCEL, origin, origin, 1);
             npc.cancelTechnique();
@@ -554,14 +562,14 @@ public final class CombatSkills {
         var aim=center.add(0,(wire-4)*.09,0);
         var stop=SkillTrajectory.surface((ServerLevel)npc.level(),from,
                 from.add(aim.subtract(from).normalize().scale(Math.min(from.distanceTo(aim),skill.range()))));
-        Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,BEAM,from,stop.position(),.10f,wire,target.getUUID());
+        Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,BEAM,from,stop.position(),.10f,wire,target.getUUID(),npc.wireTier);
         if(stop.block()!=null){cue(npc,skill,WALL,stop.position(),stop.position(),.35f);return;}
         var contact=target.getBoundingBox().inflate(.08).clip(from,stop.position()).orElse(null);
         if(contact==null)return;
         // The individual strands can hold their target even during normal damage invulnerability.
         target.invulnerableTime = 0;
         if(target.hurt(npc.damageSources().mobAttack(npc),RosterBalance.skillPower(npc,skill)))
-            Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,IMPACT,contact,contact,.52f,wire,target.getUUID());
+            Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,IMPACT,contact,contact,.52f,wire,target.getUUID(),npc.wireTier);
         if (target instanceof HumNpc saint && saint.characterId.equals("acqua")) {
             saint.getPersistentData().putLong("BioHumSaintPinned", npc.level().getGameTime() + 50);
             saint.getNavigation().stop();

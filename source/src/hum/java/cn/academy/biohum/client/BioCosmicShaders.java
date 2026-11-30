@@ -7,6 +7,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.util.function.Consumer;
+import com.mojang.logging.LogUtils;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
@@ -29,6 +32,7 @@ public final class BioCosmicShaders {
     private static ShaderInstance gravitationalRefractionShader;
     private static ShaderInstance volumetricPlasmaShader;
     private static ShaderInstance celestialGoldShader;
+    private static ShaderInstance ridgeStrataShader;
 
     private static Boolean irisPresent;
     private static Object irisApiInstance;
@@ -100,20 +104,36 @@ public final class BioCosmicShaders {
                     .createCompositeState(false)
     );
 
-    public static void registerShaders(RegisterShadersEvent event) throws IOException {
-        var provider = event.getResourceProvider();
-        event.registerShader(new ShaderInstance(provider,
-                ResourceLocation.fromNamespaceAndPath(BioHum.ID, "cosmic_abyss_portal"),
-                DefaultVertexFormat.POSITION_TEX_COLOR), s -> cosmicAbyssShader = s);
-        event.registerShader(new ShaderInstance(provider,
-                ResourceLocation.fromNamespaceAndPath(BioHum.ID, "gravitational_refraction"),
-                DefaultVertexFormat.POSITION_TEX_COLOR), s -> gravitationalRefractionShader = s);
-        event.registerShader(new ShaderInstance(provider,
-                ResourceLocation.fromNamespaceAndPath(BioHum.ID, "volumetric_plasma_flow"),
-                DefaultVertexFormat.POSITION_TEX_COLOR), s -> volumetricPlasmaShader = s);
-        event.registerShader(new ShaderInstance(provider,
-                ResourceLocation.fromNamespaceAndPath(BioHum.ID, "celestial_gold_relief"),
-                DefaultVertexFormat.POSITION_TEX_COLOR), s -> celestialGoldShader = s);
+    public static void registerShaders(RegisterShadersEvent event) {
+        register(event, "cosmic_abyss_portal", shader -> cosmicAbyssShader = shader);
+        register(event, "gravitational_refraction", shader -> gravitationalRefractionShader = shader);
+        register(event, "volumetric_plasma_flow", shader -> volumetricPlasmaShader = shader);
+        register(event, "celestial_gold_relief", shader -> celestialGoldShader = shader);
+        register(event, "ridge_strata", DefaultVertexFormat.POSITION_COLOR, shader -> ridgeStrataShader = shader);
+    }
+
+    private static void register(RegisterShadersEvent event, String name, Consumer<ShaderInstance> assign) {
+        register(event, name, DefaultVertexFormat.POSITION_TEX_COLOR, assign);
+    }
+
+    private static void register(RegisterShadersEvent event, String name, VertexFormat format, Consumer<ShaderInstance> assign) {
+        assign.accept(null);
+        try {
+            var id = ResourceLocation.fromNamespaceAndPath(BioHum.ID, name);
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), id, format), assign);
+        } catch (IOException | RuntimeException error) {
+            LogUtils.getLogger().warn("Using the basic ACA material for {}", name, error);
+        }
+    }
+
+    static ShaderInstance ridgeMaterial() {
+        return ridgeStrataShader != null && !isIrisShaderPackActive() ? ridgeStrataShader : GameRenderer.getPositionColorShader();
+    }
+
+    static void prepareRidge(Vec3 camera, PoseStack.Pose pose) {
+        if (ridgeStrataShader == null || isIrisShaderPackActive()) return;
+        ridgeStrataShader.safeGetUniform("CameraOffset").set((float)(camera.x % 4096), (float)(camera.y % 4096), (float)(camera.z % 4096));
+        ridgeStrataShader.safeGetUniform("ToWorldAxes").set(new org.joml.Matrix4f(pose.pose()).invert());
     }
 
     /** Reflectively detects whether an external Iris shaderpack is actively overriding vanilla core shaders. */
@@ -145,18 +165,10 @@ public final class BioCosmicShaders {
     }
 
     public static void endCosmicBatches(MultiBufferSource.BufferSource buffers) {
-        if (canUseCustomShaders()) {
-            buffers.endBatch(CELESTIAL_GOLD_RELIEF);
-            buffers.endBatch(COSMIC_ABSS_SAFE());
-            buffers.endBatch(GRAVITATIONAL_REFRACTION);
-            if (BioGrandMaterial.glowEnabled()) {
-                buffers.endBatch(VOLUMETRIC_PLASMA_FLOW);
-            }
-        }
-    }
-
-    private static RenderType COSMIC_ABSS_SAFE() {
-        return COSMIC_ABYSS_PORTAL;
+        buffers.endBatch(CELESTIAL_GOLD_RELIEF);
+        buffers.endBatch(COSMIC_ABYSS_PORTAL);
+        buffers.endBatch(GRAVITATIONAL_REFRACTION);
+        buffers.endBatch(VOLUMETRIC_PLASMA_FLOW);
     }
 
     /**
@@ -167,7 +179,7 @@ public final class BioCosmicShaders {
                                         Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                         float u0, float v0, float u1, float v1,
                                         int primaryRgb, int accentRgb, float alpha) {
-        if (canUseCustomShaders()) {
+        if (cosmicAbyssShader != null && !isIrisShaderPackActive()) {
             var vc = buffers.getBuffer(COSMIC_ABYSS_PORTAL);
             int colA = BioGrandMaterial.argb(primaryRgb, alpha, a);
             int colC = BioGrandMaterial.argb(accentRgb, alpha, c);
@@ -184,7 +196,7 @@ public final class BioCosmicShaders {
                                       Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                       float u0, float v0, float u1, float v1,
                                       int tintRgb, float alpha) {
-        if (canUseCustomShaders()) {
+        if (gravitationalRefractionShader != null && !isIrisShaderPackActive()) {
             var vc = buffers.getBuffer(GRAVITATIONAL_REFRACTION);
             int col = BioGrandMaterial.argb(tintRgb, alpha, a);
             putQuadUV(vc, pose, a, b, c, d, u0, v0, u1, v1, col, col);
@@ -199,7 +211,7 @@ public final class BioCosmicShaders {
                                             Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                             float u0, float v0, float u1, float v1,
                                             int coreRgb, int coronaRgb, float alpha) {
-        if (canUseCustomShaders() && BioGrandMaterial.glowEnabled()) {
+        if (volumetricPlasmaShader != null && !isIrisShaderPackActive() && BioGrandMaterial.glowEnabled()) {
             var vc = buffers.getBuffer(VOLUMETRIC_PLASMA_FLOW);
             int col0 = BioGrandMaterial.argb(coreRgb, alpha, a);
             int col1 = BioGrandMaterial.argb(coronaRgb, alpha, c);
@@ -219,7 +231,7 @@ public final class BioCosmicShaders {
                                          Vec3 normal, float u0, float v0, float u1, float v1,
                                          int metalRgb, int highlightRgb) {
         int lit = BioGrandMaterial.shadeAnalytical(normal.x, normal.y, normal.z, a, metalRgb, highlightRgb, 2.2, 1.0f);
-        if (canUseCustomShaders()) {
+        if (celestialGoldShader != null && !isIrisShaderPackActive()) {
             var vc = buffers.getBuffer(CELESTIAL_GOLD_RELIEF);
             putQuadUV(vc, pose, a, b, c, d, u0, v0, u1, v1, lit, lit);
         } else {

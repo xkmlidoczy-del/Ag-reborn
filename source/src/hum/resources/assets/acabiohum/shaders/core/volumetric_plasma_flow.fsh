@@ -15,7 +15,7 @@ float hash21(vec2 p) {
     return fract(p.x * p.y);
 }
 
-float noise2(vec2 p) {
+float acaPlasmaNoise2(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
@@ -31,8 +31,8 @@ void main() {
     float t = floor(GameTime * 1200.0 * 0.75) / 0.75;
 
     // Dual-frequency anisotropic scrolling plasma turbulence along beam axis (vUv.x = axial, vUv.y = radial 0..1)
-    float nFast = noise2(vec2(vUv.x * 7.5 - t * 1.65, vUv.y * 4.2 + sin(t * 0.4)));
-    float nFine = noise2(vec2(vUv.x * 16.0 - t * 2.90, vUv.y * 9.5 - cos(t * 0.6)));
+    float nFast = acaPlasmaNoise2(vec2(vUv.x * 7.5 - t * 1.65, vUv.y * 4.2 + sin(t * 0.4)));
+    float nFine = acaPlasmaNoise2(vec2(vUv.x * 16.0 - t * 2.90, vUv.y * 9.5 - cos(t * 0.6)));
     float plasma = nFast * 0.62 + nFine * 0.38;
 
     float radialCore = 1.0 - abs(fract(vUv.y) * 2.0 - 1.0);

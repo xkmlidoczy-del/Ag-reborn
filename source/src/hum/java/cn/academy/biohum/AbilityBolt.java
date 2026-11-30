@@ -19,12 +19,13 @@ public final class AbilityBolt extends Projectile {
  public String kind="physical";public float power=4;public int age,bounces;public double traveled;
  private double range=60;
  private long cast;
+ private int castTier=-1;
  private final Set<UUID> reflectedBy=new HashSet<>();
  public AbilityBolt(EntityType<? extends AbilityBolt> t,Level l){super(t,l);}
  @Override protected void defineSynchedData(SynchedEntityData.Builder b){b.define(SKILL,"");}
  public String skill(){return entityData.get(SKILL);}
  public void skill(String id,double maxRange){entityData.set(SKILL,id);range=maxRange>0?maxRange:range;}
- void castStarted(long value){cast=value;}
+ void castStarted(long value,int tier){cast=value;castTier=tier;}
  public boolean supernatural(){return !kind.equals("physical");}
  public boolean reflectable(){return kind.equals("physical")||kind.equals("electric")||kind.equals("vector");}
  @Override public void tick(){
@@ -59,17 +60,17 @@ public final class AbilityBolt extends Projectile {
  }
  private void cue(Payloads.Cue type,Vec3 point){
   if(!skill().isEmpty()&&level() instanceof ServerLevel server&&getOwner() instanceof HumNpc npc)
-   Payloads.cue(server,npc.getUUID(),skill(),cast,type,point,point,.75f,-1,null);
+   Payloads.cue(server,npc.getUUID(),skill(),cast,type,point.subtract(getDeltaMovement().normalize().scale(.12)),point,.75f,-1,null,castTier);
  }
  @Override protected void addAdditionalSaveData(CompoundTag t){
   super.addAdditionalSaveData(t);t.putString("Kind",kind);t.putFloat("Power",power);t.putInt("Age",age);t.putInt("Bounces",bounces);t.putDouble("Traveled",traveled);t.putString("Skill",skill());t.putDouble("Range",range);
   var bounced=new net.minecraft.nbt.ListTag();for(var id:reflectedBy)bounced.add(net.minecraft.nbt.NbtUtils.createUUID(id));t.put("ReflectedBy",bounced);
-  t.putLong("Cast",cast);
+  t.putLong("Cast",cast);t.putInt("CastTier",castTier);
  }
  @Override protected void readAdditionalSaveData(CompoundTag t){
   super.readAdditionalSaveData(t);kind=t.getString("Kind");power=t.getFloat("Power");age=t.getInt("Age");bounces=t.getInt("Bounces");traveled=t.getDouble("Traveled");
   skill(t.getString("Skill"),t.getDouble("Range"));
-  cast=t.getLong("Cast");
+  cast=t.getLong("Cast");castTier=t.contains("CastTier")?t.getInt("CastTier"):-1;
   reflectedBy.clear();for(var id:t.getList("ReflectedBy",net.minecraft.nbt.Tag.TAG_INT_ARRAY))reflectedBy.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
  }
 }

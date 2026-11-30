@@ -42,8 +42,10 @@ public class HumNpc extends PathfinderMob {
  private Vec3 pendingPoint;
  private UUID pendingIssuer;
  private float pendingHealth;
+ private int techniqueTier = -1;
  private String pending="";private UUID pendingTarget;private long pendingAt;private int wirePulses;
  long wireStarted;
+ int wireTier;
  CloseCombat.Swing closeSwing;
  long parryUntil;
  long riposteUntil;
@@ -178,7 +180,11 @@ public class HumNpc extends PathfinderMob {
  public long techniqueStarted(){return entityData.get(SIGNATURE_START);}
  public long signatureAge(){return level().getGameTime()-techniqueStarted();}
  void beginSignature(NpcMove move){beginTechnique(move.id());}
+ int visualTier(String skill){
+  return techniqueTier>=0 && !skill.isEmpty() && skill.equals(technique())?techniqueTier:balanceStats().tier().rank;
+ }
  void beginTechnique(String id){
+  techniqueTier=balanceStats().tier().rank;
   entityData.set(CAST_YAW,yBodyRot);
   entityData.set(CAST_PITCH,0f);
   entityData.set(CAST_ABORT,-1L);
@@ -242,7 +248,9 @@ public class HumNpc extends PathfinderMob {
   return super.isAlliedTo(e);
  }
  @Override public boolean isAlliedTo(Entity e){return ally(e);}
- public boolean validTarget(LivingEntity t){return t!=null&&t.level()==level()&&t.isAlive()&&!ally(t)&&!OthinusRewrite.hidden(t)&&!(t instanceof Player p&&(p.isCreative()||p.isSpectator()));}
+ public boolean validTarget(LivingEntity t){return t!=null&&t.level()==level()&&t.isAlive()&&!ally(t)
+         &&OthinusRewrite.allowsPursuitTarget(this,t)&&!OthinusRewrite.hidden(t)
+         &&!(t instanceof Player p&&(p.isCreative()||p.isSpectator()));}
  public void setMode(int mode,Player p){entityData.set(MODE,mode);if(p!=null)follower=p.getUUID();getNavigation().stop();setTarget(null);}
  @Override public void setTarget(LivingEntity target){
   if(target!=null&&target.getUUID().equals(unreachableTarget)&&unreachableUntil>level().getGameTime()
@@ -335,6 +343,9 @@ public class HumNpc extends PathfinderMob {
  public boolean interrupt(){
   if(pending.isEmpty()&&closeSwing==null)return false;
   var move=Skills.get(pending);
+  if(move!=null&&move.action()==Skills.Action.PHASE_WORLD)
+   OthinusRewrite.trace(this,move,pendingIssuer,pendingTarget,"interrupt",
+       StackWalker.getInstance().walk(frames->frames.skip(1).findFirst().map(StackWalker.StackFrame::toString).orElse("unknown")));
   Vec3 source=move==null?rightHand():CastMotion.world(this,move,CastMotion.aimed(this,move,signatureAge()),castYaw());
   Payloads.cue(this,technique(),Payloads.Cue.CANCEL,source,source,1);
   closeSwing=null;wirePulses=0;wireTarget=null;
@@ -429,7 +440,7 @@ public class HumNpc extends PathfinderMob {
   return !level.getEntitiesOfClass(FlameFamiliar.class,getBoundingBox().inflate(48),f->f.isAlive()
       &&getUUID().equals(f.creator)&&f.anchorsValid()).isEmpty();
  }
- public void sevenFlashes(LivingEntity t){wireTarget=t.getUUID();wirePulses=7;wireStarted=techniqueStarted();}
+ public void sevenFlashes(LivingEntity t){wireTarget=t.getUUID();wirePulses=7;wireStarted=techniqueStarted();wireTier=visualTier("seven_flash");}
  @Override public boolean isInWall(){return !suspended()&&super.isInWall();}
  @Override public boolean isPushable(){return !suspended()&&super.isPushable();}
  @Override public boolean doHurtTarget(Entity e){if(suspended())return false;boolean hit=super.doHurtTarget(e);if(hit&&flameUntil>level().getGameTime())e.igniteForSeconds(4);return hit;}

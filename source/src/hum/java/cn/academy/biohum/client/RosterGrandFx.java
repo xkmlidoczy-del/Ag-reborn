@@ -95,19 +95,32 @@ public final class RosterGrandFx {
         if (cue.cue() == Payloads.Cue.BEAM) {
             double dist = from.distanceTo(to);
             if (dist < 0.08) return true;
-            Vec3 tip = from.lerp(to, Math.min(1.0f, t * 7.0f));
+            Vec3 dir = to.subtract(from).scale(1.0 / dist);
+            Vec3 u = GrandMeshKit.orthoA(dir);
+            Vec3 w = dir.cross(u).normalize();
+            Vec3 tip = from.lerp(to, Math.min(1.0f, t * 7.5f));
+
+            // Razor-thin high-intensity electron-wave piercing core (keeps Mugino & target sharp!)
             GrandMeshKit.prismaticBeamTube(buffers, pose, from, tip,
-                    0.11 * (1.0 - 0.4 * t), 0.36 * (1.0 - 0.35 * t), 8,
-                    solid, sheath, core, stepT * 1.4f, alpha);
-            // Orbiting 3D emerald electron-wave spheres at muzzle
-            drawOrbitDiamonds(buffers, pose, from, 0.55 + t * 0.35, 4, stepT * 9.0f, solid, core);
+                    0.062 * (1.0 - 0.42 * t), 0.19 * (1.0 - 0.36 * t), 8,
+                    solid, sheath, core, stepT * 1.6f, alpha * 0.92f);
+            // Grazing multi-tangent secondary electron filaments
+            int tangents = cue.skill().equals("meltdowner_scatter") ? 3 : 2;
+            for (int k = 0; k < tangents; k++) {
+                double ang = k * (2.0 * Math.PI / tangents) + stepT * 5.0;
+                Vec3 off = u.scale(Math.cos(ang) * 0.24).add(w.scale(Math.sin(ang) * 0.24));
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose,
+                        List.of(from.add(off), from.lerp(tip, 0.5).subtract(off.scale(0.45)), tip),
+                        0.032, 0.024, solid, sheath, core, alpha * 0.78f);
+            }
+            drawOrbitDiamonds(buffers, pose, from.add(dir.scale(0.35)), 0.38 + t * 0.22, 4, stepT * 9.0f, solid, core);
             return true;
         }
         if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.WALL || cue.cue() == Payloads.Cue.TERRAIN) {
             Vec3 axis = from.distanceToSqr(to) > 1e-4 ? to.subtract(from).normalize() : new Vec3(0, 1, 0);
             GrandMeshKit.machShockCone(buffers, pose, to, axis.scale(-1.0),
-                    1.5 + t * 2.2, 0.20, 1.4 + t * 1.3, 14, solid, sheath, core, alpha);
-            drawOrbitDiamonds(buffers, pose, to, 0.65 + t * 1.1, 5, stepT * 7.0f, solid, core);
+                    1.25 + t * 1.75, 0.14, 1.05 + t * 0.95, 14, solid, sheath, core, alpha * 0.84f);
+            drawOrbitDiamonds(buffers, pose, to, 0.48 + t * 0.85, 4, stepT * 7.0f, solid, core);
             return true;
         }
         return false;
@@ -151,28 +164,40 @@ public final class RosterGrandFx {
         int sheath = coordSelf ? 0x5c1222 : 0x591e4b;
         int core = coordSelf ? 0xffe0e6 : 0xfff2fc;
 
-        var solidBuf = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
-        for (Vec3 node : (from.distanceToSqr(to) > 0.09 ? new Vec3[]{from, to} : new Vec3[]{to})) {
-            // Musujime's coordinate_self exhibits visible trauma tremor & asymmetric fractured crosshairs
-            double jitterX = coordSelf ? Math.sin(t * 47.0 + node.x * 5.0) * 0.19 : 0.0;
-            double jitterZ = coordSelf ? Math.cos(t * 53.0 + node.z * 5.0) * 0.19 : 0.0;
-            Vec3 c = node.add(jitterX, 0, jitterZ);
-            double span = 0.85 + t * 0.55;
-            int col = BioGrandMaterial.shadeAnalytical(0, 1, 0, c, solid, core, 2.2, 1.0f);
-            for (int i = 0; i < 4; i++) {
-                double ang = 0.785398 + i * Math.PI * 0.5 + (coordSelf ? (i % 2 == 0 ? 0.22 : -0.18) : t * 0.6);
-                Vec3 p = c.add(Math.cos(ang) * span, (coordSelf && i == 1 ? 0.24 : 0.0), Math.sin(ang) * span);
-                TectonicRidgeRenderer.drawShadedBox(solidBuf, pose, p.x, p.y, p.z, 0.045, 0.72 * (1.0 - t * 0.35), 0.045, col, col, col);
-            }
-            if (!coord) {
-                // Kuroko's 11-dimensional spatial aperture ring
-                GrandMeshKit.wireCageDome(buffers, pose, c, 0.92 * (1.0 - t * 0.25), 3, t * 3.2f, solid, core, alpha * 0.82f);
-            }
+        boolean distinctEndpoints = from.distanceToSqr(to) > 0.25;
+        Vec3 travelDir = distinctEndpoints ? to.subtract(from).normalize() : new Vec3(0, 1, 0);
+
+        // 1) Departure node (`from`): inward-collapsing spatial pinch funnel!
+        if (distinctEndpoints) {
+            GrandMeshKit.machShockCone(buffers, pose, from.add(0, 0.85, 0), travelDir.scale(-1.0),
+                    0.85 * (1.0 - t * 0.55), 0.04, 0.72 * (1.0 - t * 0.55), 12,
+                    solid, sheath, core, alpha * 0.78f);
         }
-        if (from.distanceToSqr(to) > 0.25) {
-            Vec3 mid = from.lerp(to, 0.5).add(0, coordSelf ? -0.18 : 0.25, 0);
-            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, mid, to),
-                    coordSelf ? 0.14 : 0.22, 0.08, solid, sheath, core, alpha * 0.85f);
+
+        // 2) Arrival node (`to`): outward-unfolding 11D spatial lens & slender dimensional needles!
+        double jitterX = coordSelf ? Math.sin(t * 47.0 + to.x * 5.0) * 0.19 : 0.0;
+        double jitterZ = coordSelf ? Math.cos(t * 53.0 + to.z * 5.0) * 0.19 : 0.0;
+        Vec3 arr = to.add(jitterX, 0, jitterZ);
+        GrandMeshKit.machShockCone(buffers, pose, arr.add(0, 0.85, 0), travelDir,
+                0.75 + t * 0.55, 0.68 * (0.45 + 0.55 * t), 0.06, 12,
+                solid, sheath, core, alpha * 0.80f);
+
+        var solidBuf = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
+        int col = BioGrandMaterial.shadeAnalytical(0, 1, 0, arr, solid, core, 2.2, 1.0f);
+        double span = 0.78 + t * 0.42;
+        for (int i = 0; i < 4; i++) {
+            double ang = 0.785398 + i * Math.PI * 0.5 + (coordSelf ? (i % 2 == 0 ? 0.22 : -0.18) : t * 0.6);
+            Vec3 p = arr.add(Math.cos(ang) * span, 0.75 + (coordSelf && i == 1 ? 0.24 : 0.0), Math.sin(ang) * span);
+            TectonicRidgeRenderer.drawShadedBox(solidBuf, pose, p.x, p.y, p.z, 0.032, 0.52 * (1.0 - t * 0.35), 0.032, col, col, col);
+        }
+        if (!coord) {
+            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, arr.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                    0.58, 0.92 + t * 0.35, 0.09, 16, t * 3.0f, solid, core, false, alpha * 0.76f);
+        }
+        if (distinctEndpoints) {
+            Vec3 mid = from.lerp(to, 0.5).add(0, coordSelf ? -0.12 : 0.18, 0);
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from.add(0, 0.85, 0), mid.add(0, 0.85, 0), arr.add(0, 0.85, 0)),
+                    coordSelf ? 0.08 : 0.11, 0.05, solid, sheath, core, alpha * 0.78f);
         }
         return true;
     }

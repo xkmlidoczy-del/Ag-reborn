@@ -327,7 +327,7 @@ public final class ApexArtsManager {
             Vec3 candidate = CombatSkills.ground(level, center.add(Math.cos(ang) * 11.5, 0, Math.sin(ang) * 11.5));
             var node = BioHum.RUNE.get().create(level);
             if (node != null && WorldEffects.inWorld(level, BlockPos.containing(candidate))) {
-                node.creator = caster.getUUID();
+                node.bind(caster, caster.technique());
                 node.expires = level.getGameTime() + 260;
                 node.setPos(candidate);
                 var hpAttr = node.getAttribute(Attributes.MAX_HEALTH);

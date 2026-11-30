@@ -281,7 +281,10 @@ public final class TectonicRidgeField {
     }
 
     private static double smoothMax(double a, double b, double k) {
-        double h = Math.max(k - Math.abs(a - b), 0.0) / k;
-        return Math.max(a, b) + h * h * k * 0.25;
+        // Only join volumes actually present here. Two empty branches must leave the street flat.
+        double overlap = Math.min(k, Math.min(a, b));
+        if (overlap <= 0.0) return Math.max(a, b);
+        double weight = Math.max(overlap - Math.abs(a - b), 0.0) / overlap;
+        return Math.max(a, b) + weight * weight * overlap * 0.25;
     }
 }

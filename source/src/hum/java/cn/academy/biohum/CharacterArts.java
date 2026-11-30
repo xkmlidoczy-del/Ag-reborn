@@ -315,7 +315,7 @@ final class CharacterArts {
                 var source=WorldEffects.Source.of(npc,issuer);
                 if(WorldEffects.interactor(level,source,pos)==null)return false;
                 var rune=BioHum.RUNE.get().create(level);
-                rune.creator=npc.getUUID();
+                rune.bind(npc,skill.id());
                 rune.expires=now+time;
                 rune.setPos(Vec3.atBottomCenterOf(pos));
                 if(!level.addFreshEntity(rune))return false;

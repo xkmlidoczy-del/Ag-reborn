@@ -172,5 +172,27 @@ public final class CastMotion {
         });
     }
 
+    /** Client-readable live hand socket in world space at a given cast tick & body yaw. */
+    public static Vec3 handWorld(HumNpc npc, Skills.Skill skill, float ticks, boolean right, float yaw) {
+        if (npc.suspended()) return WindowlessBuilding.console(npc, yaw);
+        float[] angles = skill != null ? aimed(npc, skill, ticks) : new float[18];
+        return modelToWorld(npc, hand(angles, npc.profile().slim(), right), yaw);
+    }
+
+    /** Client-readable live weapon tip (e.g., Saten's aluminum bat or Kanzaki's Nodachi) extending from the hand socket. */
+    public static Vec3 weaponTipWorld(HumNpc npc, Skills.Skill skill, float ticks, boolean right, float reachPixels, float yaw) {
+        if (npc.suspended()) return WindowlessBuilding.console(npc, yaw);
+        float[] angles = skill != null ? aimed(npc, skill, ticks) : new float[18];
+        Vec3 tipLocal = armPoint(angles, npc.profile().slim(), right, 9.4f + reachPixels * 0.35f, -0.35f - reachPixels * 0.92f);
+        return modelToWorld(npc, tipLocal, yaw);
+    }
+
+    /** Client-readable waist scabbard mouth (e.g., Kanzaki's left-hip Seven-Sky-Seven-Slashes iaido sheath). */
+    public static Vec3 hipSheathWorld(HumNpc npc, Skills.Skill skill, float ticks, boolean leftSide, float yaw) {
+        float[] angles = skill != null ? aimed(npc, skill, ticks) : new float[18];
+        Vec3 hipLocal = upperBody(angles, new Vec3(leftSide ? 0.24 : -0.24, 0.74, -0.10));
+        return modelToWorld(npc, hipLocal, yaw);
+    }
+
     private CastMotion() {}
 }
