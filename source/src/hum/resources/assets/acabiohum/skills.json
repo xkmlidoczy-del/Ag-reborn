@@ -1822,7 +1822,7 @@
       "evidence": "游戏改编",
       "source": "https://toaru-project.com/index_3/chara/tsukuyomikomoe.html",
       "condition": "同行或自身",
-      "outcome": "小萌老师 · 检查与照料",
+      "outcome": "治疗和净化周围友军，并按缺额分配小萌最大护盾的35%",
       "counter": "阶段、媒介或有效目标条件失效时拒绝发动或取消"
     },
     {
@@ -1997,7 +1997,7 @@
       "evidence": "游戏改编",
       "source": "https://toaru-project.com/index_3/chara/heavencanceller.html",
       "condition": "同行或自身",
-      "outcome": "冥土追魂 · 紧急诊治",
+      "outcome": "治疗单名友军并清除中毒和虚弱，补充至多冥土追魂最大护盾的45%",
       "counter": "阶段、媒介或有效目标条件失效时拒绝发动或取消"
     },
     {
@@ -3572,7 +3572,7 @@
       "evidence": "游戏改编",
       "source": "https://toaru-project.com/index_3/chara/tsukuyomikomoe.html",
       "condition": "可指定目标或方向",
-      "outcome": "教案与课堂指导",
+      "outcome": "立即缩减友军技能冷却并在辅导期间持续缩减冷却，同时将小萌最大护盾的35%按友军缺额一次性分配",
       "counter": "阶段、媒介或有效目标条件失效时拒绝发动或取消"
     },
     {
@@ -4072,7 +4072,7 @@
       "evidence": "游戏改编",
       "source": "https://www.kadokawa.co.jp/product/322205000052/",
       "condition": "同行或自身",
-      "outcome": "三倍率装填 · 救助累积",
+      "outcome": "治疗一名友军并补充至多自身最大护盾的20%，累计一次善行装填",
       "counter": "阶段、媒介或有效目标条件失效时拒绝发动或取消"
     },
     {
@@ -5797,7 +5797,7 @@
       "evidence": "游戏改编",
       "source": "https://toaru-project.com/world/chronicle/index.html",
       "condition": "附近有天草式同行且有安全护卫站位",
-      "outcome": "靠近被威胁同伴侧面，短时护持并接管攻击方目标；阵位为游戏改编",
+      "outcome": "靠近受威胁的友军并接管攻击方目标，为该友军补充至多自身最大护盾的35%",
       "counter": "阶段、媒介或有效目标条件失效时拒绝发动或取消"
     },
     {
@@ -5922,7 +5922,7 @@
       "evidence": "OT04",
       "source": "https://toaru-project.com/index_3/chara/tsukuyomikomoe.html",
       "condition": "友军受袭或近身遇险",
-      "outcome": "展开24m翠绿教鞭护阵，超额充能友军护盾并推开贴身追兵",
+      "outcome": "展开24格翠绿教鞭护阵，按缺额分配小萌最大护盾的35%，并推开贴身追兵",
       "counter": "远距持续压制"
     },
     {
@@ -6172,7 +6172,7 @@
       "evidence": "GT02",
       "source": "https://www.kadokawa.co.jp/product/322004000052/",
       "condition": "指定战区或己方阵线",
-      "outcome": "展开18m蔷薇秘仪敕令场，充能友军护盾并压制范围内敌方术式与行动",
+      "outcome": "展开18格蔷薇秘仪敕令场，治疗友军并按自身最大护盾的30%分配回盾总量，压制范围内敌方术式与行动",
       "counter": "超远程狙击施术核心"
     },
     {
@@ -6247,7 +6247,7 @@
       "evidence": "OT20 / OT22",
       "source": "https://toaru-project.com/index_3/chara/kazakirihyouka.html",
       "condition": "FUSE=KAZAKIRI显现状态",
-      "outcome": "展开24m人工天界光轮打断周围敌方咏唱并为己方叠加高额AIM护盾",
+      "outcome": "展开24格人工天界光轮，强化自身护盾并按自身最大护盾的30%分配团队回盾，打断周围敌方咏唱",
       "counter": "物理近战突袭"
     },
     {
@@ -6647,7 +6647,7 @@
       "evidence": "GT08",
       "source": "https://www.kadokawa.co.jp/product/322301000336/",
       "condition": "指定敌群或友军交战区",
-      "outcome": "展开20m黄金灵脉摇篮无害化来袭弹道、解构打断敌方术式并赋予友军减伤再生",
+      "outcome": "展开20格黄金灵脉摇篮，化解来袭弹道、压制敌方术式、治疗友军，并分配自身最大护盾的42%",
       "counter": "CRC级超越壁垒正面强压"
     },
     {
@@ -6722,7 +6722,7 @@
       "evidence": "GT06",
       "source": "https://www.kadokawa.co.jp/product/322112000022/",
       "condition": "友军受损或弹幕覆盖",
-      "outcome": "展开18m黄金汤煎炼金领域，将来袭弹道炼化消解并大幅恢复友军生命与护盾",
+      "outcome": "展开18格黄金汤煎炼金领域，炼化来袭弹道、治疗友军，并分配自身最大护盾的40%",
       "counter": "瞬间贴身打断"
     },
     {
@@ -6822,7 +6822,7 @@
       "evidence": "OT05",
       "source": "https://toaru-project.com/index_3/chara/tsuchimikadomaika.html",
       "condition": "土御门舞夏操控座下扫地机器人高速旋出家政防线并递送便当",
-      "outcome": "扫地机回旋尘环绊倒近身追兵使其大幅减速，同时热腾腾便当为周围友军恢复生命与基础护盾",
+      "outcome": "扫地机回旋尘环绊倒并减速追兵，便当恢复周围友军生命，同时分配自身最大护盾的32%",
       "counter": "腾空跃过地面扫地机轨迹或远距离牵制"
     },
     {
@@ -6847,7 +6847,7 @@
       "evidence": "OT04",
       "source": "https://toaru-project.com/world/index.html",
       "condition": "上条刀夜打开出差旅行箱取出世界各地淘来的古怪护身符",
-      "outcome": "展开温暖祈福金光偏转周围来袭投射物，并为在场家人与友军补充护盾与抗性增益",
+      "outcome": "展开祈福金光偏转投射物，为家人与友军赋予好运和一次致死保护，并分配自身最大护盾的35%",
       "counter": "幻想杀手直接触碰异能纪念品或近身连续体术压制"
     },
     {
@@ -6872,7 +6872,7 @@
       "evidence": "OT04",
       "source": "https://toaru-project.com/world/index.html",
       "condition": "上条诗菜双手合十露出不容违逆的温柔微笑安抚骚乱现场",
-      "outcome": "净化13格内友军负面状态与精神动摇并恢复生命护盾，同时令近身敌对者迟疑减速并降低攻击力",
+      "outcome": "净化13格内友军、恢复生命并分配自身最大护盾的30%，使近身敌人虚弱和减速",
       "counter": "超远距狙击或无感情机械构体"
     },
     {
@@ -6897,7 +6897,7 @@
       "evidence": "OT03",
       "source": "https://toaru-project.com/index_3/chara/heavencanceller.html",
       "condition": "冥土追魂稳步上前启动学园都市最高规格便携除颤与生命维持仪",
-      "outcome": "瞬间抬升重伤友军高额生命与护盾、清除燃烧中毒凋零，并以除颤脉冲震退4.5格内贴身袭击者",
+      "outcome": "治疗重伤友军、清除燃烧中毒凋零，并分配自身最大护盾的50%，以除颤脉冲震退近身袭击者",
       "counter": "切断医疗接触距离或使用致死级单发爆发"
     },
     {
@@ -6922,7 +6922,7 @@
       "evidence": "OTSS2",
       "source": "https://toaru-project.com/world/index.html",
       "condition": "云川芹亚以折扇轻掩嘴角，用精准心理话术点破敌方行动逻辑",
-      "outcome": "打断目标施法前摇、延长其主技能冷却并施加虚弱迟缓，同时缩短周围友军技能冷却",
+      "outcome": "打断敌方施法并延长其冷却，使敌人虚弱和减速，缩短周围友军冷却并分配自身最大护盾的22%",
       "counter": "不依赖思考节拍的狂暴攻势或隔绝语音指令"
     },
     {
@@ -6972,7 +6972,7 @@
       "evidence": "OT07",
       "source": "https://toaru-project.com/index_3/chara/orsolaaquinas.html",
       "condition": "奥索拉合十祈祷并按密码解析法拆解来袭魔术的构成式",
-      "outcome": "展开15格金色解析圣咏环为全体友军充能高额抗魔护盾，同时打断范围内敌方魔术咏唱",
+      "outcome": "展开15格金色解析圣咏环，按自身最大护盾的45%分配团队回盾，打断范围内敌方魔术咏唱",
       "counter": "物理近战突入祈祷圈内打断手势"
     },
     {
@@ -6997,7 +6997,7 @@
       "evidence": "NT10",
       "source": "https://www.kadokawa.co.jp/product/311990900000/",
       "condition": "十五厘米欧提努斯立于高处提前看穿敌方杀招死角并出声提醒",
-      "outcome": "清除周围飞行投射物威胁，为14格内友军赋予高速闪避步伐、护盾回充与冷却缩减",
+      "outcome": "清除周围投射物，帮助14格内友军加速、闪避和缩短冷却，同时分配自身最大护盾的30%",
       "counter": "无死角超大范围地形覆盖迫使硬吃冲击"
     },
     {
@@ -7022,7 +7022,7 @@
       "evidence": "OT05",
       "source": "https://toaru-project.com/world/index.html",
       "condition": "最后之作扶正护目镜调动两万名御坂网络节点并联演算防御矢量",
-      "outcome": "展开18格青白脑波谐振穹顶拦截弹道，为全场友军与御坂姐妹大幅重建护盾并提升机动",
+      "outcome": "展开18格青白脑波谐振穹顶拦截弹道，为周围友军提升机动，并分配自身最大护盾的48%",
       "counter": "高频电磁干扰切断脑波中继或针对司令塔近身压制"
     },
     {
@@ -7047,7 +7047,7 @@
       "evidence": "OT09",
       "source": "https://toaru-project.com/index_3/chara/fukiyoseseiri.html",
       "condition": "吹寄制理吹响大霸星祭运营哨音，铁腕喝止混乱并顶住逼近的滋事者",
-      "outcome": "震退5格内贴身敌怪，立即净化12格内友军迟缓虚弱与恐慌并提供冲刺抗性护盾",
+      "outcome": "震退5格内敌人，解除12格内友军迟缓、虚弱和恐慌，提升移动速度并分配自身最大护盾的32%",
       "counter": "远距离曲线火力绕开正面整队防线"
     },
     {
@@ -7097,7 +7097,7 @@
       "evidence": "OT02",
       "source": "https://toaru-project.com/world/index.html",
       "condition": "姬神秋沙握持护身十字展开巫女破邪净火结界保护同伴",
-      "outcome": "净化友军凋零中毒并补充护盾，同时驱散12格内敌对召唤锚点并对不死族与近身敌群造成压制伤害",
+      "outcome": "净化友军凋零和中毒并分配自身最大护盾的35%，驱散敌方召唤锚点并压制近身敌人",
       "counter": "学园都市纯科技远程狙击"
     },
     {
@@ -7122,7 +7122,7 @@
       "evidence": "OT09",
       "source": "https://toaru-project.com/world/index.html",
       "condition": "御坂美铃在危急关头举起随身数码相机对准追兵按下强光快门",
-      "outcome": "近距强光扇面打断敌方瞄准与咏唱并令其短暂失明减速，同时鼓舞周围电击系与友方角色护盾回充",
+      "outcome": "近距强光打断敌方咏唱，使其失明和减速，同时分配自身最大护盾的25%",
       "counter": "闭眼广域横扫或超出闪光灯有效射程"
     },
     {
@@ -7297,7 +7297,7 @@
       "evidence": "OT07",
       "source": "https://toaru-project.com/index_3/chara/angelene.html",
       "condition": "安洁蕾妮摇晃圣餐袋放出四袋风属性天使银币环绕护航",
-      "outcome": "为友军张开柔风缓冲护盾并赋予缓降与加速，同时风绳气旋缠绕周围追兵使其减速浮空",
+      "outcome": "为友军提供缓降和加速，并分配自身最大护盾的35%，以风绳气旋使追兵减速和浮空",
       "counter": "强电磁或烈风打乱四袋银币巡航轨迹"
     },
     {
@@ -7372,7 +7372,7 @@
       "evidence": "OT18",
       "source": "https://toaru-project.com/index_3/chara/rimeea.html",
       "condition": "莉梅亚以单筒望远镜锁定战局死角，布下王室近卫幻影从容换位",
-      "outcome": "自身瞬移至安全战术位并留下诱敌幻影，同时暴露14格内全部敌军发光弱点并为友军赋予加速护盾",
+      "outcome": "瞬移至安全处诱导敌人，为敌军施加发光，同时提升友军移动速度并分配自身最大护盾的30%",
       "counter": "广域封锁退路使换位落点受限"
     },
     {
@@ -7397,7 +7397,7 @@
       "evidence": "OT18",
       "source": "https://toaru-project.com/index_3/chara/vilian.html",
       "condition": "薇莉安双手合十祈祷启动王室紧急转移圣纹救回濒危同伴",
-      "outcome": "将重伤友军安全移送至身边白金庇护穹顶内，立即恢复生命、补充高额护盾并赋予抗性减伤",
+      "outcome": "将重伤友军移送至身边，治疗周围友军并分配自身最大护盾的48%",
       "counter": "次元切割阻断空间转移术式"
     },
     {
@@ -7522,7 +7522,7 @@
       "evidence": "OT14",
       "source": "https://toaru-project.com/index_3/chara/matthaireese.html",
       "condition": "马太·利斯高举罗马正教教皇牧杖，划出凝聚信徒祈祷的黄金大十字圣域",
-      "outcome": "展开18格黄金大十字穹顶推开所有逼近敌群、清扫投射物，并为全体友军恢复高额生命与护盾",
+      "outcome": "展开18格黄金大十字穹顶，推开敌群并清扫投射物，恢复友军生命并分配自身最大护盾的45%",
       "counter": "神之右席级上位术式或幻想杀手正面抵消"
     },
     {

@@ -245,10 +245,22 @@ final class CombatTactics {
             }
             if (target != null && target != support && target != npc && s.range > skill.range()
                     && !ALLOW_DEFENSIVE_RANGE.contains(id)) continue;
+            boolean beam = target == enemy && CombatSkills.acceptsBeamLead(skill);
+            boolean ground = skill.combat() && skill.target() == Skills.Target.POINT && skill.windup() >= 8
+                    && switch (skill.action()) {
+                        case COLD, SHADE, IRON_COLOSSUS, VECTOR_THROW -> true;
+                        default -> false;
+                    };
+            if (!hallucinating && (beam || ground)) {
+                Vec3 center = enemy.getBoundingBox().getCenter();
+                if (!s.sight || !clearRay(level, npc.getEyePosition(), center)) continue;
+                Vec3 lead = aimLead(s, skill, center, beam);
+                if (lead.lengthSqr() > 0) point = (beam ? center : point).add(lead);
+            }
             if (TERRAIN.contains(id) && !clearFriendlies(s, skill, point)) continue;
             if (skill.action() != Skills.Action.LEGACY && skill.action() != Skills.Action.CLOSE
                     && !CombatSkills.available(npc, skill, target, point)) continue;
-            score += tacticalAdjustment(s, skill, target, point, now);
+            score += tacticalAdjustment(s, skill, target, now);
             if (score > 0) choices.add(new Choice(skill, hallucinating && target == enemy && skill.target() == Skills.Target.OPTIONAL ? null : target, point, score));
         }
 
@@ -271,7 +283,7 @@ final class CombatTactics {
         };
     }
 
-    private static double tacticalAdjustment(Situation s, Skills.Skill skill, LivingEntity target, Vec3 point, long now) {
+    private static double tacticalAdjustment(Situation s, Skills.Skill skill, LivingEntity target, long now) {
         var memory = s.npc.getPersistentData();
         String last = memory.getString("BioHumAiSkill");
         boolean repeated = skill.id().equals(last) && now - memory.getLong("BioHumAiSkillAt") < 80;
@@ -282,17 +294,28 @@ final class CombatTactics {
         if ((s.projectile || s.attacking() && s.range <= 4.5) && skill.windup() >= 12) {
             score -= Math.min(22.0, skill.windup() * .85);
         }
-        if (skill.windup() >= 8 && (skill.shape() == Skills.Shape.BEAM || skill.target() == Skills.Target.POINT)) {
-            Vec3 actual = s.enemy.getBoundingBox().getCenter();
-            Vec3 projected = actual.add(s.enemy.getDeltaMovement().scale(Math.min(8, skill.windup())));
-            Vec3 from = s.npc.getEyePosition();
-            if (projected.distanceToSqr(from) > skill.range() * skill.range()) score -= 22;
-            double drift = projected.distanceTo(actual);
-            if (point != null && drift > Math.max(1.5, skill.radius() * .42)) score -= 15;
-            if (drift > .7 && skill.shape() == Skills.Shape.BEAM
-                    && SkillTrajectory.surface(s.world, from, projected).block() != null) score -= 20;
-        }
         return score;
+    }
+
+    private static Vec3 aimLead(Situation s, Skills.Skill skill, Vec3 center, boolean beam) {
+        // A last observed horizontal sample is useful over a few ticks, not over the entire windup.
+        double ticks = Math.clamp(skill.windup() * .4, 4, 7);
+        Vec3 drift = s.enemy.getKnownMovement().multiply(ticks, 0, ticks);
+        if (drift.lengthSqr() < .04) return Vec3.ZERO;
+        double limit = beam ? 1.6 : Math.clamp(skill.radius() * .55, 1.1, 2.2);
+        if (drift.lengthSqr() > limit * limit) drift = drift.normalize().scale(limit);
+        Vec3 projected = center.add(drift);
+        Vec3 origin = s.npc.getEyePosition();
+        if (origin.distanceToSqr(projected) > skill.range() * skill.range()
+                || s.npc.position().distanceToSqr(s.enemy.position().add(drift)) > skill.range() * skill.range()
+                || !s.world.noCollision(s.enemy, s.enemy.getBoundingBox().move(drift))
+                || !clearRay(s.world, center, projected) || !clearRay(s.world, origin, projected)) return Vec3.ZERO;
+        return drift;
+    }
+
+    private static boolean clearRay(ServerLevel world, Vec3 from, Vec3 to) {
+        var hit = SkillTrajectory.surface(world, from, to);
+        return hit.block() == null && hit.position().distanceToSqr(to) < 1.0e-6;
     }
 
     private static Vec3 evacuation(HumNpc npc, LivingEntity enemy) {
@@ -638,7 +661,14 @@ final class CombatTactics {
                     : enemy.position().subtract(front.scale(preferred));
             if (airborne) center = new Vec3(center.x, npc.getY(), center.z);
             Vec3 doorShortcut = ApexArtsManager.findAliceShortcut(level, npc, center);
-            if (doorShortcut != null) center = doorShortcut;
+            if (doorShortcut != null) {
+                Path throughDoor = path(npc, BlockPos.containing(doorShortcut));
+                if (throughDoor != null && throughDoor.canReach()
+                        && npc.getNavigation().moveTo(throughDoor, retreat ? 1.16 : 1.10)) {
+                    npc.getPersistentData().putLong("BioHumRoutedAt", now);
+                    return;
+                }
+            }
             int sign = (npc.getId() & 1) == 0 ? 1 : -1;
             for (int i = 0; i < 3; i++) {
                 int candidate = (sample + i) % 9;
@@ -662,7 +692,7 @@ final class CombatTactics {
             return switch (npc.characterId) {
                 case "mugino", "mikoto", "kakine", "fiamma", "crc" -> 16.0;
                 case "othinus", "nephthys", "aiwass" -> rank >= 6 ? 19.0 : 12.0;
-                case "high_priest", "niang_niang", "coronzon" -> 11.5;
+                case "high_priest", "niang_niang", "laura_coronzon" -> 11.5;
                 case "alice" -> 8.5;
                 case "leivinia", "matthai", "marian", "orsola", "kumokawa_seria", "misaka_tabigake",
                      "rimea", "villlian", "aureolus", "lidvia", "vasilisa", "elizard", "st_germain", "vento", "terra" -> 11.5;

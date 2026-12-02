@@ -194,8 +194,14 @@ public final class Abilities {
  private static final ThreadLocal<Boolean> REFLECTING=ThreadLocal.withInitial(()->false);
  public static void arrowImpact(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e){
   if(e.isCanceled()||!(e.getProjectile() instanceof AbstractArrow arrow)
-   ||!(e.getRayTraceResult() instanceof EntityHitResult hit)||!(hit.getEntity() instanceof HumNpc npc)
-   ||!(npc.level() instanceof ServerLevel)||!CombatSkills.reflects(npc)||arrow.getOwner()==npc)return;
+   ||!(arrow.level() instanceof ServerLevel level))return;
+  // A piercing arrow can continue iterating the incoming ray after the reflection changes its velocity.
+  if(ApexShieldPhenomenon.arrowInterceptedThisTick(arrow,level.getGameTime())){e.setCanceled(true);return;}
+  if(!(e.getRayTraceResult() instanceof EntityHitResult hit)||!(hit.getEntity() instanceof HumNpc npc))return;
+  if(ApexShieldPhenomenon.wasJustDeflectedBy(arrow,npc,level.getGameTime())){
+   e.setCanceled(true);return;
+  }
+  if(!CombatSkills.reflects(npc)||arrow.getOwner()==npc)return;
   var incoming=arrow.getDeltaMovement();var owner=arrow.getOwner();
   var from=hit.getLocation();
   var reverse=owner!=null&&owner.isAlive()?owner.getBoundingBox().getCenter().subtract(from).normalize():incoming.reverse().normalize();
@@ -203,7 +209,7 @@ public final class Abilities {
   e.setCanceled(true);
   arrow.setOwner(npc);arrow.setPos(from.add(reverse.scale(.08)));
   arrow.setDeltaMovement(reverse.scale(Math.max(.25,incoming.length())));
-  Vec3 next=SkillTrajectory.surface((ServerLevel)npc.level(),from,from.add(arrow.getDeltaMovement())).position();
+  Vec3 next=SkillTrajectory.surface(level,from,from.add(arrow.getDeltaMovement())).position();
   Payloads.cue(npc,"vector_guard",Payloads.Cue.REFLECT,from,next,.8f,0,arrow.getUUID());
  }
  public static void incoming(LivingIncomingDamageEvent e){

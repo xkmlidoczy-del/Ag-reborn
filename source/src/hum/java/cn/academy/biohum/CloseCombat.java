@@ -5,9 +5,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,6 +40,7 @@ public final class CloseCombat {
         boolean waveEmitted;
         final Set<UUID> waveHits;
         Vec3 evadeStart;
+        Vec3 evadeStep;
         Swing(Skills.Skill skill, LivingEntity target) {
             this.skill=skill;
             this.target=target==null?null:target.getUUID();
@@ -160,41 +163,17 @@ public final class CloseCombat {
         LivingEntity target=swing.target!=null&&level.getEntity(swing.target) instanceof LivingEntity l?l:null;
         if(age<move.windup()&&target!=null&&npc.validTarget(target))npc.faceCast(aim(npc,target));
         if(!isAttack(move)){
-            if(swing.evadeStart!=null&&age>move.windup()){
-                Vec3 end=npc.position().add(0,npc.getBbHeight()*.52,0);
-                if(end.subtract(swing.evadeStart).horizontalDistanceSqr()>.0025){
-                    Payloads.cue(npc,move.id(),MOVE,swing.evadeStart,end,.55f);
-                    npc.resolved(move.id());
-                    swing.evadeStart=null;
-                }else if(age>=move.windup()+3){
-                    Payloads.cue(npc,move.id(),WHIFF,swing.evadeStart,swing.evadeStart,.40f);
-                    swing.evadeStart=null;
-                }
-            }
             if(age==move.windup()){
-                var at=npc.position().add(0,npc.getBbHeight()*.65,0);
-                boolean guarding=move.prop().contains("guard");
-                if(guarding){
+                if(move.prop().contains("guard")){
+                    var at=npc.position().add(0,npc.getBbHeight()*.65,0);
                     npc.parryUntil=level.getGameTime()+6;
                     var facing=Vec3.directionFromRotation(0,npc.castYaw());
                     Payloads.cue(npc,move.id(),RELEASE,at,at.add(facing.scale(.33)),.52f);
-                }
-                else if(target!=null) {
-                    Vec3 away=npc.position().subtract(target.position()).multiply(1,0,1).normalize();
-                    float bias=npc.getId()%2==0?.45f:-.45f;
-                    for(float turn : new float[]{bias,-bias}){
-                        Vec3 side=away.yRot(turn).scale(.51);
-                        var endBox=npc.getBoundingBox().move(side);
-                        if(side.lengthSqr()<1e-4||!level.noCollision(npc,endBox)
-                                ||level.noCollision(npc,endBox.move(0,-.18,0)))continue;
-                        swing.evadeStart=npc.position().add(0,npc.getBbHeight()*.52,0);
-                        npc.setDeltaMovement(npc.getDeltaMovement().add(side));
-                        npc.hasImpulse=true;
-                        break;
-                    }
-                    if(swing.evadeStart==null)Payloads.cue(npc,move.id(),WHIFF,at,at,.40f);
+                } else if(move.prop().startsWith("close_evade") && target!=null) {
+                    beginEvade(level,npc,swing,target);
                 }
             }
+            if(swing.evadeStep!=null)tickEvade(level,npc,swing,age-move.windup());
             return;
         }
 
@@ -241,6 +220,51 @@ public final class CloseCombat {
             else if(target==null||move.id().equals("yuisen"))npc.resolved(move.id());
             Payloads.cue(npc,move.id(),RECOVER,current.grip,current.grip,1);
         }
+    }
+
+    private static void beginEvade(ServerLevel level,HumNpc npc,Swing swing,LivingEntity target) {
+        Vec3 away=npc.position().subtract(target.position()).multiply(1,0,1).normalize();
+        Vec3 at=npc.position().add(0,npc.getBbHeight()*.52,0);
+        float bias=npc.getId()%2==0?.99f:-.99f;
+        double distance=.69*Math.min(1.25,npc.phaseScale());
+        for(float turn : new float[]{bias,-bias}){
+            Vec3 step=away.yRot(turn).scale(distance/3);
+            if(step.lengthSqr()<1e-4)break;
+            boolean clear=true;
+            for(int i=1;i<=3;i++){
+                if(safeEvadeStep(level,npc,step.scale(i)))continue;
+                clear=false;
+                break;
+            }
+            if(!clear)continue;
+            swing.evadeStart=at;
+            swing.evadeStep=step;
+            return;
+        }
+        Payloads.cue(npc,swing.skill.id(),WHIFF,at,at,.40f);
+    }
+
+    private static boolean safeEvadeStep(ServerLevel level,HumNpc npc,Vec3 step) {
+        var end=npc.getBoundingBox().move(step);
+        // Floor support must be a block. Nearby entities can obstruct the step but cannot serve as its floor.
+        return level.getWorldBorder().isWithinBounds(end)
+                &&level.hasChunkAt(BlockPos.containing(npc.position().add(step)))
+                &&level.noCollision(npc,end)
+                &&level.getBlockCollisions(npc,end.move(0,-.18,0)).iterator().hasNext();
+    }
+
+    private static void tickEvade(ServerLevel level,HumNpc npc,Swing swing,long age) {
+        if(age<=2&&safeEvadeStep(level,npc,swing.evadeStep)){
+            npc.move(MoverType.SELF,swing.evadeStep.add(0,-.03,0));
+            if(age<2)return;
+        }
+        Vec3 at=npc.position().add(0,npc.getBbHeight()*.52,0);
+        if(at.subtract(swing.evadeStart).horizontalDistanceSqr()>.0025){
+            Payloads.cue(npc,swing.skill.id(),MOVE,swing.evadeStart,at,.55f);
+            npc.resolved(swing.skill.id());
+        }else Payloads.cue(npc,swing.skill.id(),WHIFF,swing.evadeStart,at,.40f);
+        swing.evadeStart=null;
+        swing.evadeStep=null;
     }
 
     private static void emitYuisenCanyonWave(HumNpc npc, ServerLevel level, Skills.Skill move,

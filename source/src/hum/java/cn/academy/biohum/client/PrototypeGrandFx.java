@@ -100,22 +100,14 @@ public final class PrototypeGrandFx {
     private static boolean drawKomoe(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                      Vec3 from, Vec3 to, float t, float alpha) {
         if (cue.skill().equals("komoe_first_aid")) {
-            if (cue.cue() == Payloads.Cue.FIELD) {
-                HumNpc caster = findNpc(cue.actor());
-                if (caster == null) return true;
-                Vec3 facing = Vec3.directionFromRotation(0, caster.castYaw());
-                Vec3 kit = liveHandCamRel(cue, from, false).add(facing.scale(0.13)).add(0, -0.14, 0);
-                float interval = Mth.clamp(t * 2.8f, 0f, 1f);
-                float open = interval * interval * (3f - 2f * interval) * Math.min(1f, (1f - t) * 3.5f);
-                GrandMeshKit.firstAidKit3D(buffers, pose, kit, facing, open);
-            } else if (cue.cue() == Payloads.Cue.IMPACT && cue.subject() != null) {
+            if (cue.cue() == Payloads.Cue.IMPACT && cue.subject() != null) {
                 Entity beneficiary = findEntity(cue.subject());
                 Vec3 foot = beneficiary == null ? from : beneficiary.position().subtract(cameraWorld(cue, from));
                 Vec3 badge = beneficiary == null ? to : foot.add(0, beneficiary.getBbHeight() + 0.13, 0);
                 GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, foot, 0.45 + 0.41 * t, false, null,
-                        t * 18f, 0x2ebf7e, 0x165b3f, 0xb5ffdd, alpha * 0.58f);
+                        t * 18f, 0x2ebf7e, 0x165b3f, 0xb5ffdd, alpha * 0.68f);
                 GrandMeshKit.medicalCrossBadge3D(buffers, pose, badge.add(0, t * 0.23, 0),
-                        0.15, 0.044, 0x2ed48f, 0xe8fff5);
+                        .16+.05*Mth.sin(t*Mth.PI), .048, 0x2ed48f, 0xe8fff5);
             }
             return true;
         }
@@ -246,20 +238,20 @@ public final class PrototypeGrandFx {
                 case WINDUP -> {
                     HumNpc npc = findNpc(cue.actor());
                     Skills.Skill skill = Skills.get(cue.skill());
-                    if (npc == null || !cue.skill().equals(npc.casting()) || npc.techniqueStarted() != cue.started()) {
-                        return true;
-                    }
-                    float charge = Mth.clamp(npc.motionTick(npc.signatureAge()) / skill.windup(), 0f, 1f);
-                    Vec3 hand = CastMotion.handWorld(npc, skill, npc.motionTick(npc.signatureAge()), true,
+                    if (npc == null || skill == null || !cue.skill().equals(npc.casting())
+                            || npc.techniqueStarted() != cue.started() || npc.abortAge() >= 0) return true;
+                    long castAge = npc.signatureAge();
+                    if (castAge >= npc.castWindup()) return true;
+                    float frame = npc.motionTick(castAge);
+                    float charge = Mth.clamp(frame / skill.windup(), 0f, 1f);
+                    Vec3 hand = CastMotion.handWorld(npc, skill, frame, true,
                             npc.castYaw()).subtract(cameraWorld(cue, from));
-                    Vec3 forward = Vec3.directionFromRotation(0, npc.castYaw());
-                    Vec3 arm = hand.subtract(forward.scale(0.30 + charge * 0.25)).add(0, -0.06, 0);
-                    GrandMeshKit.fractalLightningTree(buffers, pose, arm, hand.add(forward.scale(0.20)),
-                            0.078 + charge * 0.09, 73, 0x7ec8ff, 0x18437a, 0xf2fbff, charge * 15f, 0.58f);
-                    if (highOutput && charge > 0.47f) {
-                        Vec3 side = GrandMeshKit.orthoA(forward).scale(0.18);
-                        GrandMeshKit.fractalLightningTree(buffers, pose, arm.add(side), hand,
-                                0.12, 97, 0x9ebeff, 0x2355a1, 0xe5f3ff, charge * 20f, 0.58f * charge);
+                    Vec3 forward = Vec3.directionFromRotation(npc.castPitch(), npc.castYaw());
+                    Vec3 arm = hand.subtract(forward.scale((.30 + charge * .25) * npc.phaseScale())).add(0, -.06, 0);
+                    GrandMeshKit.fractalLightningTree(buffers, pose, arm, hand.add(forward.scale(.22)),
+                            .066 + charge * .075, 73, 0x7ec8ff, 0x18437a, 0xf2fbff, charge * 15f, .56f);
+                    if (highOutput) {
+                        GrandMeshKit.railgunFocusCoils(buffers, pose, hand, forward, npc.phaseScale(), charge, castAge);
                     }
                     return true;
                 }
@@ -273,7 +265,10 @@ public final class PrototypeGrandFx {
                     GrandMeshKit.prismaticBeamTube(buffers, pose, from, to,
                             coreR, jacketR, 10, 0xffb347, 0x8f3908, 0xfff8dc, stepT, alpha * 0.92f);
 
-                    int coneCount = highOutput ? Math.min(7, Math.max(2, (int)(dist / 10.5))) : 1;
+                    if (highOutput) {
+                        GrandMeshKit.railgunWakeFins(buffers, pose, from, dir, dist, t, alpha);
+                    }
+                    int coneCount = highOutput ? Math.min(6, Math.max(2, (int) (dist / 12.0))) : 1;
                     for (int i = 0; i < coneCount; i++) {
                         double station = 2.2 + i * (Math.min(dist, 66.0) / coneCount) + t * 3.2;
                         if (station >= dist) break;
@@ -307,8 +302,14 @@ public final class PrototypeGrandFx {
                 }
                 case RELEASE -> {
                     Vec3 dir = ContactFx.direction(from, to);
-                    GrandMeshKit.machShockCone(buffers, pose, from.add(dir.scale(0.45)), dir.scale(-1.0),
-                            0.95, 0.12, 0.72 + t * 0.45, 14, 0x8cd3ff, 0x1c4875, 0xffffff, alpha * 0.75f);
+                    GrandMeshKit.machShockCone(buffers, pose, from.add(dir.scale(.37)), dir.scale(-1.0),
+                            highOutput ? 1.15 : .68, .10, (highOutput ? .94 : .51) + t * .36,
+                            14, 0x8cd3ff, 0x1c4875, 0xffffff, alpha * .75f);
+                    if (highOutput) {
+                        double gate = .61 + t * .53;
+                        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, from, dir, gate - .16, gate,
+                                .08, 20, t * 1.5f, 0x276dde, 0xd7f5ff, false, alpha * .82f);
+                    }
                     return true;
                 }
                 default -> { return false; }

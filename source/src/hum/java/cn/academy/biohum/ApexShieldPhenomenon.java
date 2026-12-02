@@ -1,5 +1,9 @@
 package cn.academy.biohum;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -9,9 +13,11 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * Explicit, zero-hidden-mitigation 8-tier diegetic defense & Concept-Breaker shatter system.
@@ -31,6 +37,10 @@ public final class ApexShieldPhenomenon {
     public static final String NBT_PATTERN_ZERO_UNTIL = "BioHumPatternZeroUntil";
     private static final String NBT_SPECTACLE_CD = "BioHumSpectacleDefReadyAt";
     private static final String NBT_DODGE_CHARGE = "BioHumUnderstanderDodgeUntil";
+    private static final Map<Projectile, ProjectileIntercept> PROJECTILE_INTERCEPTS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private record ProjectileIntercept(UUID target, long tick, Vec3 motion) {}
 
     public static boolean isConceptBroken(HumNpc defender, long now) {
         return defender.getPersistentData().getLong(NBT_CONCEPT_BROKEN_UNTIL) > now;
@@ -109,9 +119,13 @@ public final class ApexShieldPhenomenon {
             return false;
         }
         long now = level.getGameTime();
+        Entity direct = e.getSource().getDirectEntity();
+        if (direct instanceof Projectile projectile && interceptedAt(projectile, defender, now)) {
+            e.setCanceled(true);
+            return true;
+        }
         defender.lastHurtGameTime = now;
 
-        Entity direct = e.getSource().getDirectEntity();
         Entity attacker = e.getSource().getEntity();
         int attackerRank = sourceRank(e.getSource());
         int defRank = defender.balanceStats().tier().rank;
@@ -139,15 +153,7 @@ public final class ApexShieldPhenomenon {
         // 1. Understander 15cm Othinus pre-warned automatic sidestep dodge frame
         if (defender.getPersistentData().getLong(NBT_DODGE_CHARGE) > now) {
             Vec3 from = defender.position();
-            Vec3 forward = attacker == null ? defender.getLookAngle() : attacker.position().subtract(from);
-            Vec3 side = forward.multiply(1, 0, 1).cross(new Vec3(0, 1, 0)).normalize().scale(1.45);
-            if (side.lengthSqr() < 1.0e-5) side = new Vec3(1.45, 0, 0);
-            for (int direction : new int[]{1, -1}) {
-                Vec3 dest = CombatSkills.ground(level, from.add(side.scale(direction)));
-                if (Math.abs(dest.y - from.y) > 1.05 || dest.distanceToSqr(from) < 0.8) continue;
-                Vec3 halfway = from.lerp(dest, .5);
-                if (!level.noCollision(defender, defender.getBoundingBox().move(halfway.subtract(from)))) continue;
-                if (!Abilities.teleport(defender, dest, false)) continue;
+            if (sidestep(level, defender, attacker, 1.45, 1)) {
                 defender.getPersistentData().remove(NBT_DODGE_CHARGE);
                 Payloads.cue(defender, "understander_dodge_cue", Payloads.Cue.MOVE,
                         from.add(0, 0.9, 0), defender.position().add(0, 0.9, 0), 1.4f);
@@ -202,8 +208,7 @@ public final class ApexShieldPhenomenon {
                 case "othinus" -> {
                     // 50/50 Infinite Possibility Voronoi Phase-Glass Refraction:
                     // Projectiles or attacks from T0..T5 refract harmlessly into a street-side explosion!
-                    if (isProj || (attackerRank <= 5 && now >= cdReady)) {
-                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 14L);
+                    if ((isProj || attackerRank <= 5) && payForSpectacle(defender, e, now, cdReady, 14)) {
                         Vec3 sideBlast = defender.position().add(
                                 (defender.getRandom().nextBoolean() ? 1 : -1) * 5.5, 0.6,
                                 (defender.getRandom().nextDouble() - 0.5) * 6.0);
@@ -233,16 +238,11 @@ public final class ApexShieldPhenomenon {
                     }
                 }
                 case "nephthys" -> {
-                    // 32-Strand Funerary Linen Bandage Dispersal & Reweave 1.5m Away
-                    if (now >= cdReady) {
+                    // The visible reweave is a dodge only when she can leave the impact point.
+                    Vec3 oldPos = defender.position();
+                    if (now >= cdReady
+                            && sidestep(level, defender, attacker, 1.8, defender.getRandom().nextBoolean() ? 1 : -1)) {
                         defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 38L);
-                        Vec3 oldPos = defender.position();
-                        Vec3 lateral = defender.getLookAngle().cross(new Vec3(0, 1, 0)).normalize()
-                                .scale(defender.getRandom().nextBoolean() ? 1.8 : -1.8);
-                        Vec3 reweave = CombatSkills.ground(level, oldPos.add(lateral));
-                        if (Abilities.safeDestination(defender, reweave)) {
-                            Abilities.teleport(defender, reweave, false);
-                        }
                         Payloads.cue(defender, "bandage_divide_storm", Payloads.Cue.MOVE,
                                 oldPos.add(0, 1.0, 0), defender.position().add(0, 1.0, 0), 2.6f);
                         e.setCanceled(true);
@@ -251,8 +251,7 @@ public final class ApexShieldPhenomenon {
                 }
                 case "niang_niang" -> {
                     // Orbiting Openwork Dragon Jade Disc & Qiankun Gold Ring Trigram Bounce
-                    if (isProj || (now >= cdReady && attackerRank <= 5)) {
-                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 18L);
+                    if ((isProj || attackerRank <= 5) && payForSpectacle(defender, e, now, cdReady, 18)) {
                         if (direct instanceof Projectile pr) {
                             redirectProjectile(pr, defender, new Vec3(0, 1, 0), 1.8);
                         }
@@ -268,17 +267,14 @@ public final class ApexShieldPhenomenon {
             switch (defender.characterId) {
                 case "aiwass" -> {
                     // 90-135 deg Hard Geometric Platinum Coronet Refraction into ground crater
-                    if (isProj || now >= cdReady) {
-                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 22L);
+                    if ((isProj || attackerRank <= 4) && payForSpectacle(defender, e, now, cdReady, 22)) {
                         Vec3 groundSnap = CombatSkills.ground(level, defender.position().add(2.8, 0, 2.2));
                         if (direct instanceof Projectile pr) {
                             redirectProjectile(pr, defender, groundSnap.subtract(center).normalize(), 1.9);
                         }
                         Payloads.cue(defender, "horus_aeon_refraction", Payloads.Cue.REFLECT, center, groundSnap, 2.2f);
-                        if (isProj || attackerRank <= 4) {
-                            e.setCanceled(true);
-                            return true;
-                        }
+                        e.setCanceled(true);
+                        return true;
                     }
                 }
                 case "alice" -> {
@@ -318,8 +314,7 @@ public final class ApexShieldPhenomenon {
             // T5 QUASI-MAGIC GODS / ALEISTER / FIAMMA / OLLERUS / 8-DRAGON
             switch (defender.characterId) {
                 case "fiamma" -> {
-                    if (isProj || (now >= cdReady && attackerRank <= 3)) {
-                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 22L);
+                    if ((isProj || attackerRank <= 3) && payForSpectacle(defender, e, now, cdReady, 22)) {
                         if (direct instanceof Projectile pr) pr.discard();
                         Payloads.cue(defender, "holy_right_intercept", Payloads.Cue.PARRY, center,
                                 attacker != null ? attacker.position() : center.add(0, 1.5, 2.0), 2.2f);
@@ -397,11 +392,75 @@ public final class ApexShieldPhenomenon {
         }
     }
 
+    private static boolean sidestep(ServerLevel level, HumNpc defender, Entity attacker, double distance, int firstSide) {
+        Vec3 from = defender.position();
+        Vec3 forward = attacker == null ? defender.getLookAngle() : attacker.position().subtract(from);
+        Vec3 side = forward.cross(new Vec3(0, 1, 0)).normalize().scale(distance);
+        if (side.lengthSqr() < 1.0e-5) side = new Vec3(distance, 0, 0);
+
+        for (int direction : new int[]{firstSide, -firstSide}) {
+            Vec3 dest = CombatSkills.ground(level, from.add(side.scale(direction)));
+            if (Math.abs(dest.y - from.y) > 1.05 || !Abilities.safeDestination(defender, dest)) continue;
+            Vec3 travel = dest.subtract(from);
+            var box = defender.getBoundingBox();
+            if (!level.noCollision(defender, box.move(travel.scale(.25)))
+                    || !level.noCollision(defender, box.move(travel.scale(.50)))
+                    || !level.noCollision(defender, box.move(travel.scale(.75)))) continue;
+            if (Abilities.teleport(defender, dest, false) && defender.position().distanceToSqr(from) >= .8) return true;
+        }
+        return false;
+    }
+
+    private static boolean payForSpectacle(HumNpc defender, LivingIncomingDamageEvent event, long now,
+                                           long readyAt, int cooldown) {
+        if (now < readyAt || isShieldZeroedByKnightLeader(defender, now)) return false;
+        float cost = Math.max(1f, event.getAmount() * .25f);
+        if (defender.shield() < cost) return false;
+        defender.setShield(defender.shield() - cost);
+        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + cooldown);
+        if (event.getSource().getDirectEntity() instanceof Projectile projectile) {
+            PROJECTILE_INTERCEPTS.put(projectile, new ProjectileIntercept(defender.getUUID(), now, null));
+        }
+        return true;
+    }
+
+    static boolean interceptedAt(Projectile projectile, Entity target, long now) {
+        var intercept = PROJECTILE_INTERCEPTS.get(projectile);
+        return intercept != null && intercept.tick == now && intercept.target.equals(target.getUUID());
+    }
+
+    static boolean wasJustDeflectedBy(AbstractArrow arrow, HumNpc target, long now) {
+        return arrow.getOwner() == target && (interceptedAt(arrow, target, now) || interceptedAt(arrow, target, now - 1));
+    }
+
+    static boolean arrowInterceptedThisTick(AbstractArrow arrow, long now) {
+        var intercept = PROJECTILE_INTERCEPTS.get(arrow);
+        return intercept != null && intercept.tick == now;
+    }
+
+    static void finishArrowDeflection(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof AbstractArrow arrow) || !(arrow.level() instanceof ServerLevel level)) return;
+        var intercept = PROJECTILE_INTERCEPTS.get(arrow);
+        if (intercept == null || intercept.motion == null) return;
+        PROJECTILE_INTERCEPTS.put(arrow, new ProjectileIntercept(intercept.target, intercept.tick, null));
+        // Vanilla reverses and slows an arrow after a canceled damage event. Restore the chosen outgoing motion.
+        if (!arrow.isRemoved() && level.getGameTime() == intercept.tick && arrow.getOwner() instanceof HumNpc owner
+                && intercept.target.equals(owner.getUUID())) {
+            arrow.setDeltaMovement(intercept.motion);
+            arrow.hasImpulse = true;
+        }
+    }
+
     private static void redirectProjectile(Projectile pr, HumNpc defender, Vec3 newDir, double speedMult) {
         double spd = Math.max(0.85, pr.getDeltaMovement().length() * speedMult);
+        Vec3 motion = newDir.scale(spd);
         pr.setOwner(defender);
-        pr.setDeltaMovement(newDir.scale(spd));
+        pr.setDeltaMovement(motion);
         pr.hasImpulse = true;
+        long now = defender.level().getGameTime();
+        if (pr instanceof AbstractArrow && interceptedAt(pr, defender, now)) {
+            PROJECTILE_INTERCEPTS.put(pr, new ProjectileIntercept(defender.getUUID(), now, motion));
+        }
     }
 
     private ApexShieldPhenomenon() {}

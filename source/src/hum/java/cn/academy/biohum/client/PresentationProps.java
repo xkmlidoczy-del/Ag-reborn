@@ -1,6 +1,7 @@
 package cn.academy.biohum.client;
 
 import cn.academy.biohum.BioHum;
+import cn.academy.biohum.CastMotion;
 import cn.academy.biohum.HumNpc;
 import cn.academy.biohum.Skills;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -9,11 +10,13 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 /** Held media use the same bone transform as equipment. Inventory transfer stays on the server. */
 final class PresentationProps {
@@ -23,6 +26,10 @@ final class PresentationProps {
                      MultiBufferSource buffers,int light,float partial){
         var skill=activeSkill(npc,partial);
         if(skill==null)return;
+        if(skill.id().equals("komoe_first_aid")){
+            drawFirstAidKit(npc,model,skill,stack,buffers,partial);
+            return;
+        }
         Item item=itemFor(skill.id());
         if(item==null)return;
         HumanoidArm arm=switch(skill.id()){
@@ -38,6 +45,23 @@ final class PresentationProps {
         stack.translate((left?-1:1)/16f,.125,-.625);
         renderer.renderItem(npc,MEDIA.computeIfAbsent(item,ItemStack::new),
                 left?ItemDisplayContext.THIRD_PERSON_LEFT_HAND:ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,left,stack,buffers,light);
+        stack.popPose();
+    }
+
+    private static void drawFirstAidKit(HumNpc npc,NpcModel model,Skills.Skill skill,PoseStack stack,
+                                        MultiBufferSource buffers,float partial){
+        var held=npc.getMainArm()==HumanoidArm.LEFT?npc.getMainHandItem():npc.getOffhandItem();
+        if(!held.isEmpty())return;
+        float age=npc.motionTick(npc.abortAge()>=0?npc.abortFrame():npc.signatureAge()+partial);
+        float hingeIn=(float)Mth.smoothstep(Mth.clamp((age-skill.windup()*.50f)/(skill.windup()*.36f),0,1));
+        float hingeOut=(float)Mth.smoothstep(Mth.clamp((age-skill.windup()-2)/6f,0,1));
+        float open=hingeIn*(1-hingeOut)*(1-Mth.clamp(npc.abortAge()/4f,0,1));
+        Vec3 palm=model.anchor(CastMotion.Anchor.LEFT);
+        stack.pushPose();
+        stack.translate(palm.x,palm.y,palm.z);
+        // Keep the tray level as the actual vanilla or YSM palm moves under it.
+        stack.mulPose(Axis.XP.rotationDegrees(180));
+        GrandMeshKit.firstAidKit3D(buffers,stack.last(),new Vec3(-.047,.106,.060),new Vec3(0,0,1),open);
         stack.popPose();
     }
 

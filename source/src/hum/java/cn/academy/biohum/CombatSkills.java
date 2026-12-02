@@ -3,6 +3,7 @@ package cn.academy.biohum;
 import static cn.academy.biohum.Payloads.Cue.*;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -50,8 +51,8 @@ public final class CombatSkills {
     }
 
     static boolean start(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 point, ServerPlayer player) {
-        Vec3 aim = aim(npc, skill, target, point);
         UUID issuer = player == null ? null : player.getUUID();
+        Vec3 aim = castAim(npc, skill, target, point, issuer);
         if (!eligible(npc, skill, target, aim, issuer)) {
             if (skill.action() == Skills.Action.PHASE_WORLD)
                 OthinusRewrite.trace(npc,skill,issuer,target==null?null:target.getUUID(),"rejected","start prerequisites");
@@ -67,12 +68,25 @@ public final class CombatSkills {
         if (skill.combat()) npc.getNavigation().stop();
         if (target != null) npc.getLookControl().setLookAt(target, 60, 45);
         if (skill.windup() > 0) {
-            npc.aimPending(skill.action() == Skills.Action.CARRY
-                    ? point == null ? null : aim(npc, skill, null, point)
-                    : aim, player);
+            Vec3 pendingAim = aim;
+            if (skill.action() == Skills.Action.CARRY) pendingAim = point == null ? null : aim(npc, skill, null, point);
+            if (issuer == null && target != null && acceptsBeamLead(skill) && point == null) pendingAim = null;
+            npc.aimPending(pendingAim, player);
             return true;
         }
         return finish(npc, skill, target, aim, issuer);
+    }
+
+    static boolean acceptsBeamLead(Skills.Skill skill) {
+        return skill.combat() && skill.windup() >= 8 && skill.shape() == Skills.Shape.BEAM
+                && switch (skill.action()) {
+                    case RAIL, RAY, PLASMA -> true;
+                    default -> false;
+                };
+    }
+
+    private static Vec3 castAim(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 point, UUID issuer) {
+        return aim(npc, skill, issuer == null && point != null && acceptsBeamLead(skill) ? null : target, point);
     }
 
     private static Vec3 aim(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 point) {
@@ -142,7 +156,7 @@ public final class CombatSkills {
 
     static boolean finish(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 point, UUID issuer) {
         var world = (ServerLevel) npc.level();
-        Vec3 at = aim(npc, skill, target, point);
+        Vec3 at = castAim(npc, skill, target, point, issuer);
         if (!eligible(npc, skill, target, at, issuer) || skill.action() == Skills.Action.ARS_MAGNA && npc.windDisrupted()) {
             if (skill.action() == Skills.Action.PHASE_WORLD)
                 OthinusRewrite.trace(npc,skill,issuer,target==null?null:target.getUUID(),"cancel","release prerequisites");
@@ -541,7 +555,7 @@ public final class CombatSkills {
     }
 
     static boolean available(HumNpc npc,Skills.Skill skill,LivingEntity target,Vec3 point) {
-        return eligible(npc,skill,target,aim(npc,skill,target,point),null);
+        return eligible(npc,skill,target,castAim(npc,skill,target,point,null),null);
     }
 
     static Vec3 hand(HumNpc npc, Vec3 at) {
@@ -715,8 +729,10 @@ public final class CombatSkills {
         }
         if (skill.id().equals("komoe_lesson")) {
             long until = level.getGameTime() + Math.max(200, skill.duration());
-            for (var ally : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
-                    a -> a.isAlive() && (npc.ally(a) || a == p))) {
+            var allies = level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
+                    a -> a.isAlive() && (npc.ally(a) || a == p));
+            shareShield(npc, allies, .35f);
+            for (var ally : allies) {
                 if (ally instanceof HumNpc allyNpc) {
                     allyNpc.getPersistentData().putLong("BioHumKomoeLessonUntil", until);
                     allyNpc.reduceCooldowns(28);
@@ -891,14 +907,12 @@ public final class CombatSkills {
             var patients = level.getEntitiesOfClass(LivingEntity.class, patient.getBoundingBox().inflate(r),
                     a -> a.isAlive() && (a == patient || a == npc || a == p || npc.ally(a))
                             && a.distanceToSqr(patient) <= r * r && npc.hasLineOfSight(a));
-            var shieldTargets = patients.stream().filter(HumNpc.class::isInstance).map(HumNpc.class::cast)
-                    .filter(ally -> ally.shield() < ally.maxShield()).toList();
-            float shieldShare = npc.maxShield() * 0.35f / Math.max(1, shieldTargets.size());
+            Set<HumNpc> shielded = shareShield(npc, patients, .35f);
             for (var ally : patients) {
                 boolean needsAid = ally.getHealth() < ally.getMaxHealth() || ally.isOnFire()
                         || ally.hasEffect(MobEffects.POISON) || ally.hasEffect(MobEffects.WITHER)
                         || ally.hasEffect(MobEffects.WEAKNESS) || ally.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)
-                        || ally.hasEffect(MobEffects.BLINDNESS);
+                        || ally.hasEffect(MobEffects.BLINDNESS) || shielded.contains(ally);
                 ally.heal(healAmt);
                 ally.clearFire();
                 ally.removeEffect(MobEffects.POISON);
@@ -907,10 +921,6 @@ public final class CombatSkills {
                 ally.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
                 ally.removeEffect(MobEffects.BLINDNESS);
                 ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Math.max(160, skill.duration()), 1), npc);
-                if (ally instanceof HumNpc allyNpc && shieldShare > 0 && allyNpc.shield() < allyNpc.maxShield()) {
-                    allyNpc.addShield(Math.min(shieldShare, allyNpc.maxShield() - allyNpc.shield()), 1.0f);
-                    needsAid = true;
-                }
                 if (needsAid) {
                     Vec3 center = ally.getBoundingBox().getCenter();
                     Payloads.cue(npc, skill.id(), IMPACT, center, center, .8f, -1, ally.getUUID());
@@ -923,7 +933,7 @@ public final class CombatSkills {
             if (skill.id().contains("triage") || skill.id().contains("rescue") || skill.id().contains("frog")) {
                 patient.removeEffect(MobEffects.POISON);
                 patient.removeEffect(MobEffects.WEAKNESS);
-                if (patient instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.45f, 1.0f);
+                if (patient instanceof HumNpc allyNpc) restoreShield(allyNpc, npc.maxShield() * 0.45f);
             }
             impact(npc, skill, patient.getEyePosition());
         }
@@ -934,11 +944,9 @@ public final class CombatSkills {
         var level = (ServerLevel) npc.level();
         var p = audience(npc, issuer);
         var team = level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
-                a -> npc.ally(a) || a == p);
+                a -> a.isAlive() && (npc.ally(a) || a == p) && a.distanceToSqr(npc) <= skill.radius() * skill.radius());
+        shareShield(npc, team, .35f);
         for (var member : team) {
-            if (member instanceof HumNpc allyNpc) {
-                allyNpc.addShield(allyNpc.maxShield() * 0.35f, 1.35f);
-            }
             if (skill.action() == Skills.Action.FORMATION && member instanceof HumNpc other && other != npc
                     && other.getTarget() == null && other.distanceTo(npc) > 2) {
                 other.getNavigation().moveTo(npc, 1.1);
@@ -960,6 +968,34 @@ public final class CombatSkills {
         }
         field(npc, skill, npc.position(), skill.radius());
         return true;
+    }
+
+    static Set<HumNpc> shareShield(HumNpc caster, List<? extends LivingEntity> patients, float fraction) {
+        float budget = caster.maxShield() * fraction;
+        var eligible = patients.stream().filter(HumNpc.class::isInstance).map(HumNpc.class::cast)
+                .filter(ally -> ally.shield() < ally.maxShield())
+                .sorted(Comparator.comparingDouble(ally -> ally.maxShield() - ally.shield())).toList();
+        var shielded = new HashSet<HumNpc>();
+        for (int i = 0; i < eligible.size() && budget > 0; i++) {
+            var ally = eligible.get(i);
+            // Cover small deficits before splitting the remaining budget among larger deficits.
+            float restored = restoreShield(ally, budget / (eligible.size() - i));
+            if (restored > 0) {
+                budget -= restored;
+                shielded.add(ally);
+            }
+        }
+        return shielded;
+    }
+
+    static float restoreShield(HumNpc ally, float budget) {
+        float before = ally.shield();
+        float after = (float) Math.min(ally.maxShield(), (double) before + budget);
+        // At large shield totals, the rounded value must still fit the caster's budget.
+        if ((double) after - before > budget) after = Math.nextDown(after);
+        if (after <= before) return 0f;
+        ally.setShield(after);
+        return after - before;
     }
 
     private static boolean summon(HumNpc npc, Skills.Skill skill, Vec3 at, LivingEntity target, UUID issuer) {
@@ -1146,7 +1182,7 @@ public final class CombatSkills {
             LivingEntity beneficiary = target != null && npc.ally(target) ? target : npc;
             float heal = Math.max((float) skill.power(), RosterBalance.skillPower(npc, skill) * 1.5f);
             beneficiary.heal(heal);
-            if (beneficiary instanceof HumNpc allyNpc) allyNpc.addShield(allyNpc.maxShield() * 0.2f, 1.1f);
+            if (beneficiary instanceof HumNpc allyNpc) restoreShield(allyNpc, npc.maxShield() * .20f);
             int nextDeeds = Math.min(3, data.getInt("BioHumGoodDeeds") + 1);
             data.putInt("BioHumGoodDeeds", nextDeeds);
             Payloads.cue(npc, skill.id(), FIELD, beneficiary.position(), beneficiary.position(), 3.6f, 0, beneficiary.getUUID());

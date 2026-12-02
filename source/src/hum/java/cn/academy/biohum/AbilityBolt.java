@@ -54,6 +54,10 @@ public final class AbilityBolt extends Projectile {
    }
    if(getOwner() instanceof LivingEntity owner&&t.hurt(kind.equals("magic")?damageSources().indirectMagic(this,owner):damageSources().mobProjectile(this,owner),power))
     cue(Payloads.Cue.IMPACT,eh.getLocation());
+   if(ApexShieldPhenomenon.interceptedAt(this,t,level().getGameTime())){
+    if(!isRemoved())setPos(eh.getLocation().add(getDeltaMovement().normalize().scale(.04)));
+    return;
+   }
    if(kind.equals("fire"))t.igniteForSeconds(3);discard();
   }else if(hit.getType()==HitResult.Type.BLOCK){cue(Payloads.Cue.WALL,hit.getLocation());Abilities.particles((ServerLevel)level(),hit.getLocation(),ParticleTypes.CRIT,5);discard();}
   else {setPos(position().add(delta));Abilities.particles((ServerLevel)level(),position(),kind.equals("electric")?ParticleTypes.ELECTRIC_SPARK:kind.equals("fire")?ParticleTypes.FLAME:kind.equals("magic")?ParticleTypes.WITCH:ParticleTypes.CRIT,2);}

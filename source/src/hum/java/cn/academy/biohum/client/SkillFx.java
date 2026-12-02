@@ -357,7 +357,9 @@ public final class SkillFx {
                     :cue.skill().equals("alice_door_bridge")?34
                     :cue.skill().equals("saint_intercept")?18
                     :cue.skill().equals("gungnir")?13:cue.skill().equals("world_rejecter")?21:11;
-            case IMPACT,CANCEL,WALL,PARRY -> cue.skill().startsWith("mental_")?20
+            case IMPACT,CANCEL,WALL,PARRY -> cue.cue()==Payloads.Cue.CANCEL&&cue.subject()!=null
+                    && (cue.skill().equals("coronzon_manifest")||cue.skill().equals("adikalika"))?22
+                    :cue.skill().startsWith("mental_")?20
                     :cue.skill().equals("triple_loading")||cue.skill().equals("steward_spatial_tray")
                      ||cue.skill().equals("aiwass_manifest")||cue.skill().equals("seven_walled_tomb")
                      ||cue.skill().equals("comet_mudra_crash")||cue.skill().equals("aurora_rising_leap")?28
@@ -365,7 +367,7 @@ public final class SkillFx {
             case RELEASE -> style.quiet()?8:14;
             case TERRAIN -> 18;
             case WHIFF -> 5;
-            case WINDUP -> cue.skill().equals("railgun") ? Skills.get(cue.skill()).windup() * 3 + 6 : 1;
+            case WINDUP -> cue.skill().equals("railgun") ? Math.max(1, cue.step()) + 2 : 1;
             case RECOVER,ILLUSION -> 1;
         };
     }
@@ -446,18 +448,14 @@ public final class SkillFx {
             return;
         }
         if(style.pattern().equals("rail")) {
-            // Coin flips independently 0.56m above Mikoto's thumb with high-frequency spin before entering the rail.
+            if (age >= npc.castWindup()) return;
+            // Coin spin returns to the thumb on the real, possibly stretched wind-up.
             var coins=buffers.getBuffer(RenderType.entityCutoutNoCull(
                     ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/item/rail_coin.png")));
-            double flip=Mth.clamp((charge-.10)/.90,0,1);
+            float chargeAtRelease=Mth.clamp(age/Math.max(1,npc.castWindup()),0f,1f);
+            double flip=Mth.clamp((chargeAtRelease-.10)/.90,0,1);
             Vec3 center=at.add(0,-.04-.56*Math.sin(flip*Math.PI),-.05);
             coin(coins,pose,center,new Vec3(Math.cos(flip*22),0,Math.sin(flip*22)),Y,.155);
-            if(charge>.38f){
-                var discharge=buffers.getBuffer(material("electric_shock",false));
-                double reach=.24+.36*charge;
-                electric(discharge,pose,center.add(-reach,-.14,0),center.add(reach,.05,0),
-                        Z,Y,.15,charge,0xffffff,alpha);
-            }
             return;
         }
         var v=buffers.getBuffer(material(skill.id(),false));

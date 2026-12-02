@@ -17,7 +17,7 @@ import net.minecraft.util.Mth;
  *
  * Supports three runtime scale modes:
  * - STANDARD_A387: Direct exponential 8-tier curve (T0=45..65 HP -> T3 LV5=2800..4800 HP -> T7 True Magic God=820,000..960,000 HP)
- * - BARE_A382: Compressed reference scale anchored around LV5 = 180 HP / 90 Shield / D=36
+ * - BARE_A382: Compressed reference scale (T3 Mikoto: 380 HP / 180 Shield / D≈65.69)
  * - HIGHPOWER_LEDGER: Logarithmic ContinuousHighPowerGrowth ledger (D=12 -> 1,000,000) for Ascalon / Omnitrix / Titan parity.
  */
 public final class RosterBalance {
@@ -46,7 +46,7 @@ public final class RosterBalance {
 
     public enum ScaleMode {
         STANDARD_A387("standard", "八阶标准原著指数曲线 (T0=55HP -> T3 LV5=3600HP -> T7真魔神=960,000HP)"),
-        BARE_A382("a382", "紧凑沙盒基准曲线 (LV5=180HP/90盾/D=36)"),
+        BARE_A382("a382", "紧凑沙盒基准曲线（T3御坂示例 380HP/180盾/D≈65.69）"),
         HIGHPOWER_LEDGER("ledger", "高能护甲/巨兽百万对数账本 (D=12..1,000,000)");
 
         public final String key;

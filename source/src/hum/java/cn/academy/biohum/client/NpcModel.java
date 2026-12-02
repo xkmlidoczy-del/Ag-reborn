@@ -69,13 +69,14 @@ final class NpcModel extends PlayerModel<HumNpc> {
         float lookYaw=Mth.clamp(yaw-facing,-18,18)*Mth.DEG_TO_RAD;
         float lookPitch=Mth.clamp(pitch,-12,12)*Mth.DEG_TO_RAD;
         var anchor=CastMotion.style(skill).anchor();
+        boolean stance=CastMotion.usesStance(skill);
         storyCastAnchor=anchor;
         storyCastWeight=blend;
         boolean facialAnchor=anchor==CastMotion.Anchor.MOUTH || anchor==CastMotion.Anchor.EYES;
         for (int i = 0; i < joints.length; i++) {
             var joint = joints[i];
-            // Cast poses carry the hands and shoulders. Navigation can keep driving the feet.
-            float weight=i<4?blend:blend*(1-.88f*Mth.clamp(amount*2.3f,0,1));
+            // Stepping clips control their own feet; other casts blend with travel.
+            float weight=i<4||stance?blend:blend*(1-.88f*Mth.clamp(amount*2.3f,0,1));
             joint.xRot=Mth.lerp(weight,joint.xRot,angles[i*3]+(i==3&&!facialAnchor?lookPitch*.25f:0));
             joint.yRot=Mth.lerp(weight,joint.yRot,angles[i*3+1]+(i==3&&!facialAnchor?lookYaw*.3f:0));
             joint.zRot=Mth.lerp(weight,joint.zRot,angles[i*3+2]);
@@ -83,12 +84,18 @@ final class NpcModel extends PlayerModel<HumNpc> {
             angles[i*3+1]=joint.yRot;
             angles[i*3+2]=joint.zRot;
         }
+        CastMotion.fitStance(angles,blend,npc.onGround());
         activeAngles=angles;
         SkillFx.recordPose(npc,body.zRot);
         move(rightArm,CastMotion.shoulder(angles,slim,true));
         move(leftArm,CastMotion.shoulder(angles,slim,false));
         move(head,CastMotion.upperBody(angles,Vec3.ZERO));
         move(body,CastMotion.upperBody(angles,Vec3.ZERO));
+        if(stance){
+            var offset=CastMotion.stanceOffset(angles);
+            shift(rightLeg,offset);
+            shift(leftLeg,offset);
+        }
         rightSleeve.copyFrom(rightArm);
         leftSleeve.copyFrom(leftArm);
         rightPants.copyFrom(rightLeg);
@@ -141,5 +148,9 @@ final class NpcModel extends PlayerModel<HumNpc> {
 
     private static void move(ModelPart part,Vec3 point) {
         part.setPos((float)point.x*16,(float)point.y*16,(float)point.z*16);
+    }
+
+    private static void shift(ModelPart part,Vec3 offset) {
+        part.setPos(part.x+(float)offset.x*16,part.y+(float)offset.y*16,part.z+(float)offset.z*16);
     }
 }

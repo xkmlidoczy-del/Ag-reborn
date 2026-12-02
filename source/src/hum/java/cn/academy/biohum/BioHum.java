@@ -58,6 +58,7 @@ public final class BioHum {
   NeoForge.EVENT_BUS.addListener(CombatSkills::suppressRetarget);
   NeoForge.EVENT_BUS.addListener(CombatSkills::suppressUse);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,Abilities::arrowImpact);
+  NeoForge.EVENT_BUS.addListener(ApexShieldPhenomenon::finishArrowDeflection);
   NeoForge.EVENT_BUS.addListener(WorldEffects::tick);
   NeoForge.EVENT_BUS.addListener(WindowlessBuilding::useConsole);
   NeoForge.EVENT_BUS.addListener(WindowlessBuilding::tickAcademyChamber);

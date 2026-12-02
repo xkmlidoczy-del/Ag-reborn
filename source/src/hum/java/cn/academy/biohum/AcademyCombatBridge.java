@@ -45,6 +45,10 @@ final class AcademyCombatBridge {
                 return Skills.get(charge.skill);
             }
         }
+        // Scatter Bomb has a server-tracked tell only once a suspended orb is visible.
+        if (invoke(Parent.SCATTER_BALLS, null, player) instanceof Number balls && balls.intValue() > 0) {
+            return Skills.get("meltdowner_scatter");
+        }
         return null;
     }
 
@@ -92,6 +96,7 @@ final class AcademyCombatBridge {
         private static final Method GET_ABILITY = method("AbilityStorage", "peek", ServerPlayer.class);
         private static final Field ABILITY_LEVEL = publicLevel(GET_ABILITY);
         private static final Method SKILL_POWER = method("highpower.CombatAttributes", "skillPower", LivingEntity.class);
+        private static final Method SCATTER_BALLS = method("skill.ScatterBomb", "ballCount", ServerPlayer.class);
         private static final Charge[] CHARGES = {
                 new Charge("Meltdowner", "meltdowner"),
                 new Charge("PlasmaCannon", "wind_plasma"),

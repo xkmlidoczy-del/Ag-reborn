@@ -205,13 +205,63 @@ public final class GrandMeshKit {
         draw3DCross(solid, pose, centerCamRel, armHalfLen, thickness, baseRgb, rimRgb);
     }
 
+    public static void styxBoundaryAndConfluence(MultiBufferSource buffers, PoseStack.Pose pose,
+                                                 Vec3 center, double radius, float age, float flow, int liveBranches) {
+        var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        for (int i = 0; i < 96; i++) {
+            if (i % 4 == 3) continue;
+            double a = i * Math.PI / 48;
+            double b = (i + 1) * Math.PI / 48;
+            Vec3 d0 = new Vec3(Math.cos(a), 0, Math.sin(a));
+            Vec3 d1 = new Vec3(Math.cos(b), 0, Math.sin(b));
+            Vec3 p0 = center.add(d0.scale(radius)).add(0, .10, 0);
+            Vec3 p1 = center.add(d1.scale(radius)).add(0, .10, 0);
+            float fade = .52f * nearCameraFade(p0.lerp(p1, .5));
+            int rim = BioGrandMaterial.argb(0x89d6d9, fade, p0);
+            quad(ink, pose, p0.subtract(d0.scale(.14)), p1.subtract(d1.scale(.14)), p1, p0, rim);
+            if (i % 8 == 0) {
+                quadGrad(ink, pose, p0, p1, p1.add(0, .62, 0), p0.add(0, .62, 0), rim,
+                        BioGrandMaterial.argb(0x267780, 0, p0));
+            }
+        }
+
+        // The joined current sends low ripples through the basin once a tributary reaches it.
+        if (flow < 1f || liveBranches == 0) return;
+        for (int ripple = 0; ripple < 2; ripple++) {
+            double cycle = Math.max(0, age - 60) * .055 + ripple * .5;
+            double q = cycle - Math.floor(cycle);
+            double outside = 1.05 + q * 2.03;
+            float alpha = (float) Math.sin(q * Math.PI) * (.26f + liveBranches * .13f);
+            cosmicPlanetaryRing(buffers, pose, center.add(0, .19 + .06 * ripple, 0), new Vec3(0, 1, 0),
+                    outside - .13, outside, .09, 24, -age * .05f, 0x2b749b, 0xc4f0ea, false, alpha);
+        }
+    }
+
+    public static void styxCurrentCrest(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 tail, Vec3 nose,
+                                         double halfSpan, int currentRgb, float alpha) {
+        Vec3 heading = nose.subtract(tail);
+        Vec3 side = new Vec3(-heading.z, 0, heading.x).normalize();
+        if (side.lengthSqr() < 1e-6) return;
+        var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        Vec3 crest = nose.add(0, .19, 0);
+        Vec3 left = tail.subtract(side.scale(halfSpan));
+        Vec3 right = tail.add(side.scale(halfSpan));
+        Vec3 inner = tail.lerp(nose, .72).add(0, .069, 0);
+        float fade = nearCameraFade(inner) * alpha;
+        int bright = BioGrandMaterial.argb(0xebfff3, fade, crest);
+        int water = BioGrandMaterial.argb(currentRgb, fade * .48f, tail);
+        quadGrad(ink, pose, left, crest, right, inner, water, bright);
+        quadGrad(ink, pose, left, inner, right, tail.add(0, -.19, 0), water,
+                BioGrandMaterial.argb(currentRgb, 0, tail));
+    }
+
     /**
      * Nephthys (T7): 3D Banked Volumetric Styx River Channel (`逆流冥河厚水体`) with raised dark-lapis silt banks,
      * thick translucent river water volume, and upstream-scrolling white-gold reverse-current wave crests!
      */
     public static void volumetricRiverChannel(MultiBufferSource buffers, PoseStack.Pose pose,
                                               List<Vec3> centerlineCamRel, double halfWidth, double waterDepth,
-                                              float scrollAge, boolean intact, float alpha) {
+                                              float scrollAge, boolean intact, float alpha, int currentRgb) {
         if (centerlineCamRel.size() < 2 || alpha <= 0.01f) return;
         List<Vec3> curve = SplineRibbonMesh.subdivide(centerlineCamRel, 3);
         int m = curve.size();
@@ -233,8 +283,8 @@ public final class GrandMeshKit {
             else side = side.normalize();
 
             // Channel widens gracefully as tributaries converge into the central Styx basin
-            double w0 = halfWidth * (0.68 + 0.45 * q0);
-            double w1 = halfWidth * (0.68 + 0.45 * q1);
+            double w0 = halfWidth * (.72 + .37 * Math.sin(q0 * Math.PI));
+            double w1 = halfWidth * (.72 + .37 * Math.sin(q1 * Math.PI));
             double crest0 = waterDepth * (0.82 + 0.26 * Math.sin(q0 * 14.0 - scrollAge * 0.42));
             double crest1 = waterDepth * (0.82 + 0.26 * Math.sin(q1 * 14.0 - scrollAge * 0.42));
 
@@ -246,13 +296,15 @@ public final class GrandMeshKit {
 
             float fade = nearCameraFade(p0) * alpha;
             int bedRgb = intact ? 0x133c55 : 0x2b3036;
-            int surfRgb = intact ? 0x35b0d6 : 0x56616b;
+            int surfRgb = intact ? currentRgb : 0x56616b;
             int foamRgb = intact ? 0xfff3c4 : 0x9aa6b2;
 
             // Raised dark silt/lapis riverbanks & opaque riverbed spine so channel volume reads in all modes
             int bankCol = BioGrandMaterial.shadeAnalytical(0, 0.85, 0.2, p0, bedRgb, surfRgb, 1.7, 1.0f);
-            quad(solid, pose, lBed0, p0.add(up.scale(waterDepth * 0.32)), p1.add(up.scale(waterDepth * 0.32)), lBed1, bankCol);
-            quad(solid, pose, p0.add(up.scale(waterDepth * 0.32)), rBed0, rBed1, p1.add(up.scale(waterDepth * 0.32)), bankCol);
+            var bed = p0.lengthSqr() < 9.0 ? sheath : solid;
+            if (bed == sheath) bankCol = BioGrandMaterial.argb(bedRgb, fade * .65f, p0);
+            quad(bed, pose, lBed0, p0.add(up.scale(waterDepth * 0.32)), p1.add(up.scale(waterDepth * 0.32)), lBed1, bankCol);
+            quad(bed, pose, p0.add(up.scale(waterDepth * 0.32)), rBed0, rBed1, p1.add(up.scale(waterDepth * 0.32)), bankCol);
 
             // Thick arched 3D water surface body + side water walls
             int waterCol = BioGrandMaterial.argb(surfRgb, fade * (intact ? 0.68f : 0.34f), mTop0);
@@ -318,122 +370,125 @@ public final class GrandMeshKit {
      */
     public static void sculptedBaguaFurnace(MultiBufferSource buffers, PoseStack.Pose pose,
                                             Vec3 groundCenterCamRel, double radius, float age, float alpha) {
-        float effAlpha = alpha * nearCameraFade(groundCenterCamRel);
-        if (effAlpha <= 0.02f || radius <= 0.5) return;
-
+        if (radius <= 0.5) return;
         var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
         Vec3 up = new Vec3(0, 1, 0);
 
         double bellyR = Math.max(2.2, radius * 0.67);
         double lidHeight = Math.min(ApexArtsManager.FURNACE_HEIGHT - .8, 4.4 + radius * 0.24);
-
-        // A thin ember line marks the exact outer radius of the repulsion band.
+        boolean inside = groundCenterCamRel.horizontalDistance() < radius + .6 && -groundCenterCamRel.y < lidHeight;
         double inner = Math.max(0, radius - ApexArtsManager.FURNACE_WALL_THICKNESS);
-        for (int i = 0; i < 48; i++) {
-            double a0 = i * (Math.PI / 24.0), a1 = (i + 1) * (Math.PI / 24.0);
+        for (int i = 0; i < 64; i++) {
+            double a0 = i * (Math.PI / 32.0), a1 = (i + 1) * (Math.PI / 32.0);
             Vec3 d0 = new Vec3(Math.cos(a0), 0, Math.sin(a0));
             Vec3 d1 = new Vec3(Math.cos(a1), 0, Math.sin(a1));
-            Vec3 outer0 = groundCenterCamRel.add(d0.scale(radius)).add(0, .12, 0);
-            Vec3 outer1 = groundCenterCamRel.add(d1.scale(radius)).add(0, .12, 0);
-            Vec3 inner0 = groundCenterCamRel.add(d0.scale(inner)).add(0, .075, 0);
-            Vec3 inner1 = groundCenterCamRel.add(d1.scale(inner)).add(0, .075, 0);
-            float edgeFade = alpha * nearCameraFade(outer0.lerp(outer1, 0.5));
-            float heat = 0.39f + 0.17f * Mth.sin(age * .24f + i * .73f);
-            int outer = BioGrandMaterial.argb(0xe07832, edgeFade * heat, outer0);
-            int clear = BioGrandMaterial.argb(0x572039, edgeFade * .075f, inner0);
-            quadGrad(sheath, pose, inner0, inner1, outer1, outer0, clear, outer);
+            Vec3 outer0 = groundCenterCamRel.add(d0.scale(radius)).add(0, .09, 0);
+            Vec3 outer1 = groundCenterCamRel.add(d1.scale(radius)).add(0, .09, 0);
+            Vec3 inner0 = groundCenterCamRel.add(d0.scale(inner)).add(0, .08, 0);
+            Vec3 inner1 = groundCenterCamRel.add(d1.scale(inner)).add(0, .08, 0);
+            float edge = alpha * nearCameraFade(outer0.lerp(outer1, .5));
+            float heat = .50f + .11f * Mth.sin(age * .24f + i * .57f);
+            quadGrad(sheath, pose, inner0, inner1, outer1, outer0,
+                    BioGrandMaterial.argb(0x803867, edge * .08f, inner0),
+                    BioGrandMaterial.argb(0xe07832, edge * .28f, outer0));
+            quad(sheath, pose, outer0.subtract(d0.scale(.10)), outer1.subtract(d1.scale(.10)), outer1, outer0,
+                    BioGrandMaterial.argb(0xffcc72, heat * edge, outer0));
+            if (i % 4 < 2) {
+                quad(sheath, pose, inner0, inner1, inner1.add(d1.scale(.065)), inner0.add(d0.scale(.065)),
+                        BioGrandMaterial.argb(0xf09869, edge * .44f, inner0));
+            }
+            if (i % 8 == 0) {
+                Vec3 tip = outer0.lerp(inner0, .73).add(0, .12, 0);
+                Vec3 across = new Vec3(-d0.z, 0, d0.x).scale(.26);
+                Vec3 heel = outer0.lerp(inner0, .24).add(0, .12, 0);
+                int gold = BioGrandMaterial.argb(0xffc17b, edge * heat, tip);
+                quadGrad(sheath, pose, heel.add(across), tip, heel.subtract(across), heel.lerp(tip, .28),
+                        gold, BioGrandMaterial.argb(0xda702c, 0, heel));
+            }
         }
 
-        // 2. Three Heavy Sculpted Bronze Cauldron Tripod Legs (`三足鼎立`)
+        // The three bronze feet carry the silhouette even when the belly is open in the interior view.
         for (int leg = 0; leg < 3; leg++) {
-            double ang = leg * (2.0 * Math.PI / 3.0) + 0.52;
+            double ang = leg * (2.0 * Math.PI / 3.0) + .52;
             Vec3 radial = new Vec3(Math.cos(ang), 0, Math.sin(ang));
             Vec3 tang = new Vec3(-radial.z, 0, radial.x);
-            int bronze = BioGrandMaterial.shadeAnalytical(radial.x, .55, radial.z, groundCenterCamRel, 0xaf7749, 0xd1a36a, 1.45, 1.0f);
-            int darkBronze = BioGrandMaterial.shadeAnalytical(-radial.x, .22, -radial.z, groundCenterCamRel, 0x412b27, 0x765340, 1.22, 1.0f);
-            Vec3 foot = groundCenterCamRel.add(radial.scale(bellyR * 1.13)).add(0, 0.28, 0);
-            Vec3 knee = groundCenterCamRel.add(radial.scale(bellyR * 1.09)).add(0, 0.98, 0);
-            Vec3 root = groundCenterCamRel.add(radial.scale(bellyR * .94)).add(0, 1.67, 0);
+            Vec3 foot = groundCenterCamRel.add(radial.scale(bellyR * 1.13)).add(0, .28, 0);
+            Vec3 knee = groundCenterCamRel.add(radial.scale(bellyR * 1.09)).add(0, .98, 0);
+            Vec3 root = groundCenterCamRel.add(radial.scale(bellyR * .94)).add(0, 1.59, 0);
+            float clearance = nearCameraFade(knee);
+            boolean openFoot = knee.lengthSqr() < 10.24;
+            var bronzeBuffer = openFoot ? sheath : solid;
+            int bronze = BioGrandMaterial.shadeAnalytical(radial.x, .55, radial.z, knee, 0xaf7749, 0xf2cc86, 1.82,
+                    openFoot ? .42f * clearance : 1f);
+            int dark = BioGrandMaterial.shadeAnalytical(-radial.x, .22, -radial.z, knee, 0x412b27, 0x765340, 1.22,
+                    openFoot ? .31f * clearance : 1f);
             Vec3 shin = knee.subtract(foot).normalize();
             Vec3 thigh = root.subtract(knee).normalize();
-            double scale = Mth.clamp(bellyR * .105, .40, 1.23);
-            drawOrientedSlab(solid, pose, foot.add(0, -.08, 0), radial, tang, up,
-                    scale * .79, .20, scale * .90, bronze, darkBronze, darkBronze);
-            drawOrientedSlab(solid, pose, foot.lerp(knee, .5), shin, tang, shin.cross(tang),
-                    scale * .55, scale * .47, foot.distanceTo(knee) * .5 + .12, bronze, darkBronze, darkBronze);
-            drawOrientedSlab(solid, pose, knee.lerp(root, .5), thigh, tang, thigh.cross(tang),
-                    scale * .71, scale * .59, knee.distanceTo(root) * .5 + .12, bronze, bronze, darkBronze);
+            double scale = Mth.clamp(bellyR * .074, .28, inside ? .63 : .92);
+            drawOrientedSlab(bronzeBuffer, pose, foot.add(0, -.08, 0), radial, tang, up,
+                    scale * .84, .18, scale * .94, bronze, dark, dark);
+            drawOrientedSlab(bronzeBuffer, pose, foot.lerp(knee, .5), shin, tang, shin.cross(tang),
+                    scale * .54, scale * .40, foot.distanceTo(knee) * .5 + .08, bronze, dark, dark);
+            drawOrientedSlab(bronzeBuffer, pose, knee.lerp(root, .5), thigh, tang, thigh.cross(tang),
+                    scale * .64, scale * .52, knee.distanceTo(root) * .5 + .08, bronze, bronze, dark);
         }
 
-        // 3. Lower Octagonal Cauldron Belly Apron (y = 0.45..1.35m) + 8 Recessed Glowing Bagua Tuyere Fire-Vents!
-        for (int i = 0; i < 8; i++) {
-            double a0 = i * (Math.PI * 0.25);
-            double a1 = (i + 1) * (Math.PI * 0.25);
-            double aMid = 0.5 * (a0 + a1);
-            Vec3 r0 = new Vec3(Math.cos(a0), 0, Math.sin(a0));
-            Vec3 r1 = new Vec3(Math.cos(a1), 0, Math.sin(a1));
-            Vec3 rMid = new Vec3(Math.cos(aMid), 0, Math.sin(aMid));
-
-            Vec3 b0 = groundCenterCamRel.add(r0.scale(bellyR * 0.94)).add(0, 0.42, 0);
-            Vec3 b1 = groundCenterCamRel.add(r1.scale(bellyR * 0.94)).add(0, 0.42, 0);
-            Vec3 m0 = groundCenterCamRel.add(r0.scale(bellyR * 1.01)).add(0, 1.29, 0);
-            Vec3 m1 = groundCenterCamRel.add(r1.scale(bellyR * 1.01)).add(0, 1.29, 0);
-            Vec3 t0 = groundCenterCamRel.add(r0.scale(bellyR * .98)).add(0, 1.73, 0);
-            Vec3 t1 = groundCenterCamRel.add(r1.scale(bellyR * .98)).add(0, 1.73, 0);
-            int wallCol = BioGrandMaterial.shadeAnalytical(rMid.x, 0.35, rMid.z, m0, 0x51312b, 0xb27758, 1.42, 1.0f);
-            int trim = BioGrandMaterial.shadeAnalytical(rMid.x, 0.64, rMid.z, m0, 0xa16138, 0xc69e69, 1.45, 1.0f);
-            quad(solid, pose, b0, b1, m1, m0, wallCol);
-            quad(solid, pose, m0, m1, t1, t0, trim);
-
-            // Bagua Vent Tuyere Window (`风火眼`) in the middle of each octagonal belly facet
-            Vec3 vL = b0.lerp(b1, 0.38).lerp(m0.lerp(m1, .38), .56).add(rMid.scale(0.08));
-            Vec3 vR = b0.lerp(b1, 0.62).lerp(m0.lerp(m1, .62), .56).add(rMid.scale(0.08));
-            BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
-                    vL, vR, vR.add(0, 0.28, 0).add(rMid.scale(.10)), vL.add(0, 0.28, 0).add(rMid.scale(.10)),
-                    0f, 0f, 1f, 1f, 0xffb66e, 0xc26831, effAlpha * 0.79f);
-        }
-
-        // 4. Two Sculpted Cauldron Ear Handles (`双耳`) + 4 Slender Corner Pillars (keeps y = 1.2..4.2m wide open!)
-        for (int h = 0; h < 4; h++) {
-            double ang = h * (Math.PI * 0.5) + 0.39;
-            Vec3 rDir = new Vec3(Math.cos(ang), 0, Math.sin(ang));
-            Vec3 pBot = groundCenterCamRel.add(rDir.scale(bellyR * 1.02)).add(0, 1.73, 0);
-            Vec3 pTop = groundCenterCamRel.add(rDir.scale(bellyR * 0.86)).add(0, lidHeight - 0.4, 0);
-            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(pBot, pBot.lerp(pTop, 0.5).add(rDir.scale(0.28)), pTop),
-                    0.13, 0.13, 0x916240, 0x352231, 0xbda176, effAlpha * 0.80f);
-        }
-
-        // 5. Tiered Crown Furnace Neck & Floating Eight-Trigram Lid (`炉口与悬空炉盖`)
-        Vec3 neck = groundCenterCamRel.add(0, lidHeight - 0.35, 0);
-        Vec3 crownLid = groundCenterCamRel.add(0, lidHeight + 0.55 + 0.16 * Math.sin(age * 0.12), 0);
+        Vec3 neck = groundCenterCamRel.add(0, lidHeight - .35, 0);
+        Vec3 lid = groundCenterCamRel.add(0, lidHeight + .67 + .16 * Math.sin(age * .12), 0);
+        Vec3 crown = lid.add(0, .54, 0);
         for (int i = 0; i < 8; i++) {
             double a0 = i * Math.PI * .25, a1 = (i + 1) * Math.PI * .25;
             Vec3 d0 = new Vec3(Math.cos(a0), 0, Math.sin(a0));
             Vec3 d1 = new Vec3(Math.cos(a1), 0, Math.sin(a1));
+            Vec3 radial = d0.add(d1).normalize();
+            Vec3 b0 = groundCenterCamRel.add(d0.scale(bellyR * .94)).add(0, .41, 0);
+            Vec3 b1 = groundCenterCamRel.add(d1.scale(bellyR * .94)).add(0, .41, 0);
+            Vec3 m0 = groundCenterCamRel.add(d0.scale(bellyR)).add(0, 1.07, 0);
+            Vec3 m1 = groundCenterCamRel.add(d1.scale(bellyR)).add(0, 1.07, 0);
+            Vec3 vent = m0.lerp(m1, .5);
+            float aperture = alpha * nearCameraFade(vent);
+            int trim = BioGrandMaterial.argb(0xf5af67, aperture * .84f, vent);
+            if (!inside && vent.lengthSqr() > 10.24) {
+                int bronze = BioGrandMaterial.shadeAnalytical(radial.x, .42, radial.z, vent, 0x54332b, 0xb47955, 1.43, 1f);
+                quad(solid, pose, b0, b1, m1, m0, bronze);
+            }
+            quad(sheath, pose, b0, b1, b1.add(0, .055, 0), b0.add(0, .055, 0), trim);
+            quad(sheath, pose, m0, m1, m1.add(0, .068, 0), m0.add(0, .068, 0), trim);
+            Vec3 vL = m0.lerp(m1, .42).add(radial.scale(.055)).add(0, -.22, 0);
+            Vec3 vR = m0.lerp(m1, .58).add(radial.scale(.055)).add(0, -.22, 0);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
+                    vL, vR, vR.add(0, .32, 0), vL.add(0, .32, 0), 0f, 0f, 1f, 1f,
+                    0xffbd65, 0xa95537, aperture * .78f);
+
+            // The narrow lip and the raised roof have a real open space between them.
             Vec3 rim0 = neck.add(d0.scale(bellyR * .93));
             Vec3 rim1 = neck.add(d1.scale(bellyR * .93));
-            Vec3 shoulder0 = crownLid.add(d0.scale(bellyR * .71));
-            Vec3 shoulder1 = crownLid.add(d1.scale(bellyR * .71));
-            Vec3 cap = crownLid.add(0, 0.47, 0);
-            Vec3 side = d0.add(d1).normalize();
-            int rim = BioGrandMaterial.shadeAnalytical(side.x, .55, side.z, neck, 0x88543b, 0xbd8760, 1.43, 1.0f);
-            int lid = BioGrandMaterial.shadeAnalytical(side.x, .70, side.z, crownLid, 0x553e5a, 0xb29385, 1.56, 1.0f);
-            quad(solid, pose, rim0, rim1, shoulder1, shoulder0, rim);
-            quad(solid, pose, shoulder0, shoulder1, cap, cap, lid);
+            Vec3 roof0 = lid.add(d0.scale(bellyR * .63));
+            Vec3 roof1 = lid.add(d1.scale(bellyR * .63));
+            int mouth = BioGrandMaterial.argb(0xffd188, .84f * alpha * nearCameraFade(rim0.lerp(rim1, .5)), rim0);
+            quad(sheath, pose, rim0, rim1, rim1.add(0, .072, 0), rim0.add(0, .072, 0), mouth);
+            quad(sheath, pose, rim0, rim1, rim1.subtract(d1.scale(.16)), rim0.subtract(d0.scale(.16)), mouth);
+            int roof = BioGrandMaterial.shadeAnalytical(radial.x, .72, radial.z, roof0, 0x684457, 0xc68668, 1.55,
+                    inside ? .20f * alpha : 1f);
+            quad(inside ? sheath : solid, pose, roof0, roof1, crown, crown, roof);
+            Vec3 eave = roof0.lerp(roof1, .5);
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(roof0, eave, roof1),
+                    .065, .034, 0xbb723c, 0x472337, 0xffd395, .73f * alpha);
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(roof0, roof0.lerp(crown, .50), crown),
+                    .063, .039, 0xa65b3b, 0x452639, 0xfccd91, .68f * alpha);
         }
-        cosmicPlanetaryRing(buffers, pose, neck, up, bellyR * .89, bellyR * .93, .075,
-                8, 0f, 0xb77049, 0xfcbd87, true, effAlpha * .59f);
 
-        // Subtle rising violet-gold alchemical heat shimmer column inside upper lid throat only
-        int heatBot = BioGrandMaterial.argb(0x7b2cbf, effAlpha * 0.26f, neck);
-        int heatTop = BioGrandMaterial.argb(0xffd166, 0.0f, crownLid);
-        for (int s = 0; s < 8; s++) {
-            double a0 = s * (Math.PI * 0.25), a1 = (s + 1) * (Math.PI * 0.25);
-            Vec3 n0 = neck.add(Math.cos(a0) * bellyR * 0.55, -0.5, Math.sin(a0) * bellyR * 0.55);
-            Vec3 n1 = neck.add(Math.cos(a1) * bellyR * 0.55, -0.5, Math.sin(a1) * bellyR * 0.55);
-            quadGrad(sheath, pose, n0, n1, n1.add(0, 1.25, 0), n0.add(0, 1.25, 0), heatBot, heatTop);
+        for (int handle : new int[]{0, 1}) {
+            Vec3 radial = new Vec3(0, 0, handle == 0 ? 1 : -1);
+            Vec3 tang = new Vec3(radial.z, 0, 0);
+            Vec3 base = groundCenterCamRel.add(radial.scale(bellyR * .95)).add(0, 1.08, 0);
+            Vec3 hoop = base.add(radial.scale(.50)).add(0, .77, 0);
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose,
+                    List.of(base.add(tang.scale(.7)), hoop.add(tang.scale(.46)), hoop.subtract(tang.scale(.46)), base.subtract(tang.scale(.7))),
+                    .067, .053, 0xa2633f, 0x512934, 0xe1a46c, alpha * .79f);
         }
+        sculptedSphere(buffers, pose, crown.add(0, .11, 0), .26, 4, 8, 0xad6c51, 0xffd08e, false, false, alpha);
     }
 
     /**
@@ -442,7 +497,7 @@ public final class GrandMeshKit {
      */
     public static void sculptedArchitecturalDoor(MultiBufferSource buffers, PoseStack.Pose pose,
                                                  Vec3 baseCamRel, Vec3 towardOther, float opening,
-                                                 int frameRgb, int portalRgb, float alpha) {
+                                                 boolean passable, int frameRgb, int portalRgb, float alpha) {
         float effAlpha = alpha * nearCameraFade(baseCamRel);
         if (effAlpha <= 0.02f) return;
 
@@ -458,10 +513,10 @@ public final class GrandMeshKit {
         int revealDark = BioGrandMaterial.shadeAnalytical(-fwd.x, 0.2, -fwd.z, baseCamRel, 0x1c1529, frameRgb, 1.5, 1.0f);
         int sillCol = BioGrandMaterial.shadeAnalytical(0, 1, 0, baseCamRel, 0xd8d2c5, 0xffffff, 1.7, 1.0f);
 
-        double innerHalfW = 0.74;
+        double innerHalfW = ApexArtsManager.ALICE_DOOR_HALF_WIDTH;
         double jambThick = 0.16;
         double jambDepth = 0.27; // 0.54m total 3D architectural thickness!
-        double doorH = 2.68;
+        double doorH = ApexArtsManager.ALICE_DOOR_HEIGHT;
 
         // 1. Stepped Stone/Brass Threshold Sill anchored to ground
         drawOrientedSlab(solid, pose, baseCamRel.add(up.scale(0.06)), fwd, right, up,
@@ -481,13 +536,26 @@ public final class GrandMeshKit {
         drawOrientedSlab(solid, pose, lintel.add(up.scale(0.20)), fwd, right, up,
                 innerHalfW + jambThick * 2.7, 0.06, jambDepth * 1.32, sillCol, frameLit, frameSide);
 
-        // 4. Recessed Cosmic Abyss Portal Plane + Dark Occlusion Backplate inside the deep frame reveal
-        Vec3 p0 = baseCamRel.subtract(right.scale(innerHalfW)).add(up.scale(0.12)).subtract(fwd.scale(0.06));
-        Vec3 p1 = baseCamRel.add(right.scale(innerHalfW)).add(up.scale(0.12)).subtract(fwd.scale(0.06));
-        if (opening > .05f) {
+        // The threshold's light turns on with the server transfer window and its per-door exit bit.
+        var veil = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        Vec3 threshold = baseCamRel.add(0, .13, 0);
+        Vec3 left = threshold.subtract(right.scale(innerHalfW));
+        Vec3 lowerRight = threshold.add(right.scale(innerHalfW));
+        int thresholdColor = BioGrandMaterial.argb(passable ? 0xffebbd : 0xaf745c,
+                effAlpha * (passable ? .89f : .30f), threshold);
+        quad(veil, pose, left.subtract(fwd.scale(.12)), lowerRight.subtract(fwd.scale(.12)),
+                lowerRight.add(fwd.scale(.12)), left.add(fwd.scale(.12)), thresholdColor);
+        if (passable) {
+            Vec3 portalTop = up.scale(doorH - .13);
             BioCosmicShaders.quadCosmicPortal(buffers, pose,
-                    p0, p1, p1.add(0, doorH - 0.08, 0), p0.add(0, doorH - 0.08, 0),
-                    0f, 0f, 1f, 1f, portalRgb, frameRgb, effAlpha * 0.73f * opening);
+                    left, lowerRight, lowerRight.add(portalTop), left.add(portalTop),
+                    0f, 0f, 1f, 1f, portalRgb, frameRgb, effAlpha * .29f);
+            for (int side : new int[]{-1, 1}) {
+                Vec3 jamb = threshold.add(right.scale(side * (innerHalfW - .028)));
+                Vec3 span = right.scale(.036);
+                quad(veil, pose, jamb.subtract(span), jamb.add(span), jamb.add(portalTop).add(span),
+                        jamb.add(portalTop).subtract(span), thresholdColor);
+            }
         }
 
         // Retain a clear doorway at the server's trigger width when the leaf reaches its open pose.
@@ -503,6 +571,36 @@ public final class GrandMeshKit {
         // Brass doorknob on ajar leaf
         Vec3 knob = hinge.add(leafRight.scale(leafHalfW * 1.72)).add(up.scale(1.05)).add(leafNormal.scale(0.07));
         drawOrientedSlab(solid, pose, knob, leafNormal, leafRight, up, 0.045, 0.045, 0.055, sillCol, sillCol, sillCol);
+    }
+
+    public static void coronzonAnchorBreak(MultiBufferSource buffers, PoseStack.Pose pose,
+                                            Vec3 ground, int seed, float t, float alpha) {
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 foot = ground.add(0, .12, 0);
+        double radius = .46 + 1.85 * Math.sqrt(t);
+        cosmicPlanetaryRing(buffers, pose, foot, up, radius * .82, radius, .05,
+                20, t * .70f, 0x7b1939, 0xffb786, false, alpha * .88f);
+        var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        float flash = 1f - Mth.clamp(t * 2.9f, 0f, 1f);
+        if (flash > .01f) {
+            Vec3 point = ground.add(0, 2.35, 0);
+            fractalLightningTree(buffers, pose, foot, point, .29, seed, 0xff6290, 0x532552, 0xffdeb0,
+                    t * 8f, flash * .92f);
+        }
+        for (int i = 0; i < 9; i++) {
+            double angle = seed * .013 + i * (2.0 * Math.PI / 9);
+            Vec3 radial = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 tangent = new Vec3(-radial.z, 0, radial.x);
+            double rise = Math.max(.05, .33 + i * .13 + t * 2.4 - 3.9 * t * t);
+            Vec3 center = ground.add(radial.scale(.18 + t * (1.2 + i % 3 * .38))).add(0, rise, 0);
+            Vec3 axis = up.scale(.60).add(radial.scale(i % 2 == 0 ? .48 : -.48)).normalize();
+            Vec3 top = center.add(axis.scale(.26));
+            Vec3 bottom = center.subtract(axis.scale(.23));
+            int hot = BioGrandMaterial.argb(0xffbd94, alpha * nearCameraFade(center), top);
+            int ash = BioGrandMaterial.argb(0x571d38, alpha * .79f * nearCameraFade(center), center);
+            quadGrad(ink, pose, bottom, center.subtract(tangent.scale(.12)), top, center.add(tangent.scale(.12)),
+                    ash, hot);
+        }
     }
 
     /**
@@ -761,6 +859,65 @@ public final class GrandMeshKit {
                 Vec3 mid0 = n0.lerp(f0, 0.42), mid1 = n1.lerp(f1, 0.42);
                 quadGrad(core, pose, n0, n1, mid1, mid0, cCoreFront, cCoreBack);
             }
+        }
+    }
+
+    public static void railgunFocusCoils(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 hand,
+                                         Vec3 axis, double scale, float charge, float age) {
+        // Opaque machined arcs provide the readable edge even at low quality, with open space around the coin.
+        boolean close = hand.lengthSqr() < 2.56;
+        var metal = buffers.getBuffer(close ? BioGrandMaterial.DARK_SHEATH : BioGrandMaterial.IRIS_SOLID_SCULPT);
+        Vec3 side = orthoA(axis);
+        Vec3 up = axis.cross(side).normalize();
+        float opacity = close ? .64f * nearCameraFade(hand) : 1f;
+        for (int coil = 0; coil < 3; coil++) {
+            float power = Mth.clamp((charge - (.11f + coil * .105f)) / .29f, 0f, 1f);
+            if (power <= .06f) continue;
+            Vec3 center = hand.add(axis.scale((.23 + coil * .66 + charge * .12) * scale));
+            double radius = (.65 - coil * .06 - charge * .085) * scale;
+            double width = (.052 + .058 * power) * scale;
+            Vec3 depth = axis.scale((.055 + .095 * power) * scale);
+            double spin = age * (coil % 2 == 0 ? .26 : -.31) + coil * .70;
+            int core = BioGrandMaterial.argb(coil == 2 ? 0x90dfff : 0x68b9ef, opacity, center);
+            int edge = BioGrandMaterial.argb(0x254d88, opacity, center);
+            int span = 24 / (coil + 2);
+            for (int segment = 0; segment < 24; segment++) {
+                if (segment % span >= span - 2) continue;
+                double a = spin + segment * Math.PI / 12;
+                double b = spin + (segment + 1) * Math.PI / 12;
+                Vec3 radial0 = side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                Vec3 radial1 = side.scale(Math.cos(b)).add(up.scale(Math.sin(b)));
+                Vec3 r0 = center.add(radial0.scale(radius));
+                Vec3 r1 = center.add(radial1.scale(radius));
+                quadGrad(metal, pose, r0.subtract(radial0.scale(width)), r1.subtract(radial1.scale(width)),
+                        r1, r0, core, edge);
+                quadGrad(metal, pose, r0, r1, r1.subtract(depth), r0.subtract(depth), edge, core);
+            }
+        }
+    }
+
+    public static void railgunWakeFins(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 origin,
+                                       Vec3 axis, double distance, float t, float alpha) {
+        if (distance < .45 || t >= .72f) return;
+        var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        Vec3 side = orthoA(axis);
+        Vec3 up = axis.cross(side).normalize();
+        double front = Math.min(distance, 10.0 + t * 6.0);
+        double lift = .82 + t * .46;
+        for (int i = 0; i < 4; i++) {
+            double angle = i * Math.PI / 2 + .48 + t * .25;
+            Vec3 radial = side.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+            Vec3 p0 = origin.add(axis.scale(front * .03)).add(radial.scale(.17));
+            Vec3 p1 = origin.add(axis.scale(front * .24)).add(radial.scale(lift));
+            Vec3 p2 = origin.add(axis.scale(front * .64)).add(radial.scale(lift * .67));
+            Vec3 p3 = origin.add(axis.scale(front)).add(radial.scale(.13));
+            Vec3 inward = radial.scale(.14);
+            int core = BioGrandMaterial.argb(0xb6e8ff, alpha * .83f * nearCameraFade(p1), p1);
+            int edge = BioGrandMaterial.argb(0x3769c4, alpha * .48f * nearCameraFade(p1), p1);
+            quadGrad(ink, pose, p0, p0, p1, p1.subtract(inward), core, edge);
+            quadGrad(ink, pose, p1.subtract(inward), p2.subtract(inward.scale(.55)), p2, p1, core, edge);
+            quadGrad(ink, pose, p2.subtract(inward.scale(.55)), p2, p3, p3, core,
+                    BioGrandMaterial.argb(0x6d92cc, 0, p3));
         }
     }
 

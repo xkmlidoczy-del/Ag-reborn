@@ -28,6 +28,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  */
 public final class ApexGrandFx {
     private static ClientLevel seenLevel;
+    private static final int[] STYX_CURRENTS = {0x5ce2ee, 0x7d99f4, 0x8ce9b5};
     private static final Map<UUID, Payloads.ApexState> ACTIVE_STATES = new LinkedHashMap<>();
 
     private static final int[] PLANET_SOLID = {
@@ -198,27 +199,53 @@ public final class ApexGrandFx {
                     0.14, 4, 8, 0x5cd6ff, 0xfff2b2, false, false, 0.95f);
         }
 
-        // Ground-level Styx Confluence Vortex Basin (annular water ring keeping target feet/body visible)
         double basinOuter = fullStyxCanopy ? 3.1 : 2.65;
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, target.add(0, 0.10, 0), new Vec3(0, 1, 0),
-                basinOuter * 0.66, basinOuter, 0.10, 24, -age * 0.045f, 0x184e6e, 0x599fb1, false, 0.46f * (1f - t * 0.2f));
+        float flow = ApexArtsManager.nephthysTributaryProgress(age);
+        int liveBranches = Integer.bitCount(st.stateMask() & 0b111);
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, target.add(0, .10, 0), new Vec3(0, 1, 0),
+                basinOuter * .77, basinOuter, .10, 28, -age * .045f,
+                0x184e6e, 0x81d4de, false, (.35f + .14f * flow) * (1f - t * .15f));
+        if (fullStyxCanopy) {
+            GrandMeshKit.styxBoundaryAndConfluence(buffers, pose, target, st.radius(), age, flow, liveBranches);
+        }
 
-        // 3 Thick Banked Volumetric Styx Tributary Rivers converging upstream into the central basin!
-        if (age >= 12f) {
-            float flow = Mth.clamp((age - 12f) / 48f, 0.05f, 1.0f);
-            for (int i = 0; i < 3; i++) {
-                boolean intact = (st.stateMask() & (1 << i)) != 0;
-                double limit = intact ? flow : Math.min(flow, 0.20f);
-                var riverPath = new ArrayList<Vec3>(8);
-                for (int k = 0; k < 8; k++) {
-                    double q = (k / 7.0) * limit;
-                    Vec3 point = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, q);
-                    riverPath.add(point.subtract(cam).add(0, -0.30, 0));
+        for (int i = 0; i < 3; i++) {
+            boolean intact = (st.stateMask() & (1 << i)) != 0;
+            int currentRgb = fullStyxCanopy ? STYX_CURRENTS[i] : 0x35b0d6;
+            if (fullStyxCanopy && intact) {
+                // Small arrows identify each incoming lane during the build-up, before the water arrives there.
+                float guide = 1f - Mth.clamp((flow - .73f) / .20f, 0f, 1f);
+                for (int j = 0; j < 2 && guide > .01f; j++) {
+                    double q = .76 + j * .11;
+                    Vec3 tail = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, q - .055).subtract(cam);
+                    Vec3 nose = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, q).subtract(cam);
+                    GrandMeshKit.styxCurrentCrest(buffers, pose, tail, nose, .47, currentRgb, guide * .59f);
                 }
-                GrandMeshKit.volumetricRiverChannel(buffers, pose, riverPath,
-                        intact ? (fullStyxCanopy ? 1.02 : 0.68) : 0.34,
-                        intact ? 0.50 : 0.13,
-                        age + i * 7f, intact, intact ? 0.92f : 0.42f);
+            }
+
+            double limit = intact ? flow : Math.min(flow, .16);
+            if (limit <= .01) continue;
+            var path = new ArrayList<Vec3>(8);
+            for (int k = 0; k < 8; k++) {
+                Vec3 point = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, (k / 7.0) * limit);
+                path.add(point.subtract(cam).add(0, -.30, 0));
+            }
+            GrandMeshKit.volumetricRiverChannel(buffers, pose, path,
+                    intact ? (fullStyxCanopy ? 1.03 : .68) : .28,
+                    intact ? (fullStyxCanopy ? .67 : .50) : .12, age + i * 7f,
+                    intact, intact ? .92f : .42f, currentRgb);
+            if (fullStyxCanopy && intact) {
+                // Trains of bright foam actually travel from headwaters toward the shared basin.
+                for (int j = 0; j < 4; j++) {
+                    double travel = age * .022 + j * .25 + i * .077;
+                    double q = travel - Math.floor(travel);
+                    if (q < .075 || q > limit) continue;
+                    Vec3 tail = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, q - .065)
+                            .subtract(cam).add(0, .42, 0);
+                    Vec3 nose = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, q)
+                            .subtract(cam).add(0, .42, 0);
+                    GrandMeshKit.styxCurrentCrest(buffers, pose, tail, nose, .68 - q * .24, currentRgb, .88f);
+                }
             }
         }
     }
@@ -360,11 +387,16 @@ public final class ApexGrandFx {
         Vec3 b = st.secondary().subtract(cam);
         float open = Mth.clamp(age / ApexArtsManager.ALICE_DOOR_OPEN_TICKS, 0f, 1f);
         open = open * open * (3f - 2f * open);
-        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, a, b.subtract(a), open, 0xe8ba54, 0xff4d6d, 0.95f);
-        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, b, a.subtract(b), open, 0x61b8ff, 0x7209b7, 0.95f);
+        boolean aClear = (st.stateMask() & 1) != 0;
+        boolean bClear = (st.stateMask() & 2) != 0;
+        boolean transferWindow = age >= ApexArtsManager.ALICE_DOOR_OPEN_TICKS;
+        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, a, b.subtract(a), aClear ? open : 0f,
+                aClear && transferWindow, 0xe8ba54, 0xff4d6d, .95f);
+        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, b, a.subtract(b), bClear ? open : 0f,
+                bClear && transferWindow, 0x61b8ff, 0x7209b7, .95f);
 
         double span = a.distanceTo(b);
-        if (span > 1.5) {
+        if (span > 1.5 && transferWindow && (aClear || bClear)) {
             var bridgePts = new ArrayList<Vec3>(13);
             for (int i = 0; i <= 12; i++) {
                 double q = i / 12.0;
@@ -634,8 +666,7 @@ public final class ApexGrandFx {
                                                     Vec3 from, Vec3 to, float t, float alpha) {
         if (cue.cue() == Payloads.Cue.CANCEL) {
             if (cue.subject() != null) {
-                GrandMeshKit.voronoiConceptShatter(buffers, pose, from.add(0, .54, 0), 1.50,
-                        9, 0xb94f69, t, alpha * .74f);
+                GrandMeshKit.coronzonAnchorBreak(buffers, pose, from, cue.subject().hashCode(), t, alpha);
             }
             return true;
         }
@@ -677,8 +708,13 @@ public final class ApexGrandFx {
             if (cue.cue() == Payloads.Cue.MOVE) {
                 Vec3 axis = ContactFx.direction(from, to);
                 var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-                ContactFx.spray(ink, pose, from, axis, 5, .63, cue.time(), t, alpha, 0x93633e, 0xffdca6);
-                ContactFx.spray(ink, pose, to, axis, 5, .84, cue.time(), t, alpha, 0x4f6db6, 0xc8edff);
+                ContactFx.spray(ink, pose, from, axis.scale(-1), 6, .63, cue.time(), t, alpha, 0x93633e, 0xffdca6);
+                ContactFx.spray(ink, pose, to, axis, 7, .84, cue.time(), t, alpha, 0x4f6db6, 0xc8edff);
+                double reach = .65 + t * .85;
+                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, from, axis, reach * .81, reach, .06,
+                        14, t * 1.3f, 0x9b4b47, 0xffe3ac, false, alpha * .74f);
+                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(axis.scale(.45 * t)), axis, reach * .82, reach, .06,
+                        14, -t * 1.3f, 0x4b62a9, 0xc9efff, false, alpha * .88f);
             }
             return true;
         }

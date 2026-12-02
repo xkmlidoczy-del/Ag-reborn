@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -48,6 +49,9 @@ public final class ApexArtsManager {
     public static final double FURNACE_WALL_THICKNESS = 1.35;
     public static final double STYX_HEIGHT = 8.0;
     public static final int ALICE_DOOR_OPEN_TICKS = 7;
+    public static final double ALICE_DOOR_HALF_WIDTH = .74;
+    public static final double ALICE_DOOR_HEIGHT = 2.60;
+    private static final double ALICE_EXIT_OFFSET = 1.55;
 
     public static final class Phenomenon {
         public final UUID id;
@@ -86,7 +90,7 @@ public final class ApexArtsManager {
     }
 
     private static final Map<ServerLevel, Map<UUID, Phenomenon>> BY_LEVEL = new HashMap<>();
-    private static final Map<UUID, Long> DOOR_COOLDOWN = new HashMap<>();
+    private static final Map<ServerLevel, Map<UUID, Long>> DOOR_COOLDOWN = new WeakHashMap<>();
 
     private static Map<UUID, Phenomenon> map(ServerLevel level) {
         return BY_LEVEL.computeIfAbsent(level, k -> new LinkedHashMap<>());
@@ -394,12 +398,16 @@ public final class ApexArtsManager {
 
     public static void startAliceDoors(ServerLevel level, HumNpc caster, Vec3 doorA, Vec3 doorB) {
         var active = map(level);
-        active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_ALICE_DOORS));
+        active.values().removeIf(p -> {
+            if (!p.caster.equals(caster.getUUID()) || !p.kind.equals(KIND_ALICE_DOORS)) return false;
+            Payloads.broadcastApex(level, Payloads.ApexState.remove(p.id, p.caster));
+            return true;
+        });
         UUID id = UUID.randomUUID();
-        Vec3 floorA = CombatSkills.ground(level, doorA);
-        Vec3 floorB = CombatSkills.ground(level, doorB);
+        Vec3 floorA = doorFloor(level, doorA);
+        Vec3 floorB = doorFloor(level, doorB);
         var phen = new Phenomenon(id, KIND_ALICE_DOORS, caster.getUUID(), null,
-                floorA, floorB, 2.2f, level.getGameTime(), 280, 0b11, 0);
+                floorA, floorB, 2.2f, level.getGameTime(), 280, aliceExitMask(level, floorA, floorB), 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
     }
@@ -407,13 +415,16 @@ public final class ApexArtsManager {
     public static Vec3 findAliceShortcut(ServerLevel level, HumNpc traveler, Vec3 goal) {
         double direct = traveler.position().distanceTo(goal);
         if (direct < 10.0) return null;
+        var cooldowns = DOOR_COOLDOWN.get(level);
+        if (cooldowns != null && cooldowns.getOrDefault(traveler.getUUID(), 0L) > level.getGameTime()) return null;
         for (var p : map(level).values()) {
             if (!p.kind.equals(KIND_ALICE_DOORS)) continue;
+            if (level.getGameTime() - p.started < ALICE_DOOR_OPEN_TICKS) continue;
             if (level.getEntity(p.caster) instanceof HumNpc alice && !alice.ally(traveler) && alice != traveler) continue;
             double viaAB = traveler.position().distanceTo(p.primary) + p.secondary.distanceTo(goal);
-            if (viaAB + 7.5 < direct && traveler.position().distanceTo(p.primary) > 1.8) return p.primary;
+            if ((p.stateMask & 1) != 0 && viaAB + 7.5 < direct) return p.primary;
             double viaBA = traveler.position().distanceTo(p.secondary) + p.primary.distanceTo(goal);
-            if (viaBA + 7.5 < direct && traveler.position().distanceTo(p.secondary) > 1.8) return p.secondary;
+            if ((p.stateMask & 2) != 0 && viaBA + 7.5 < direct) return p.secondary;
         }
         return null;
     }
@@ -440,9 +451,13 @@ public final class ApexArtsManager {
     public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         var active = map(level);
-        if (active.isEmpty()) return;
         long now = level.getGameTime();
-        DOOR_COOLDOWN.values().removeIf(until -> until <= now);
+        var cooldowns = DOOR_COOLDOWN.get(level);
+        if (cooldowns != null) {
+            cooldowns.values().removeIf(until -> until <= now);
+            if (cooldowns.isEmpty()) DOOR_COOLDOWN.remove(level);
+        }
+        if (active.isEmpty()) return;
 
         Iterator<Map.Entry<UUID, Phenomenon>> it = active.entrySet().iterator();
         while (it.hasNext()) {
@@ -762,29 +777,74 @@ public final class ApexArtsManager {
     }
 
     private static void tickAliceDoors(ServerLevel level, HumNpc caster, Phenomenon phen, long now) {
-        if (now - phen.started < ALICE_DOOR_OPEN_TICKS) return;
         Vec3 a = phen.primary;
         Vec3 b = phen.secondary;
-        transferPortal(level, caster, a, b, now);
-        transferPortal(level, caster, b, a, now);
+        int mask = aliceExitMask(level, a, b);
+        if (mask != phen.stateMask) {
+            phen.stateMask = mask;
+            phen.dirty = false;
+            Payloads.broadcastApex(level, phen.toPayload());
+        }
+        if (now - phen.started < ALICE_DOOR_OPEN_TICKS || mask == 0) return;
+        var cooldowns = DOOR_COOLDOWN.computeIfAbsent(level, key -> new HashMap<>());
+        if ((mask & 1) != 0) transferPortal(level, caster, a, b, now, cooldowns);
+        if ((mask & 2) != 0) transferPortal(level, caster, b, a, now, cooldowns);
     }
 
-    private static void transferPortal(ServerLevel level, HumNpc caster, Vec3 enter, Vec3 exit, long now) {
-        var box = new AABB(enter.x - 1.1, enter.y, enter.z - 1.1, enter.x + 1.1, enter.y + 2.6, enter.z + 1.1);
-        Vec3 outDir = exit.subtract(enter).multiply(1, 0, 1).normalize();
-        if (outDir.lengthSqr() < 1e-4) outDir = new Vec3(0, 0, 1);
+    private static Vec3 doorDirection(Vec3 enter, Vec3 exit) {
+        Vec3 horizontal = exit.subtract(enter).multiply(1, 0, 1).normalize();
+        return horizontal.lengthSqr() > 1e-4 ? horizontal : new Vec3(0, 0, 1);
+    }
+
+    private static Vec3 doorFloor(ServerLevel level, Vec3 desired) {
+        Vec3 cell = Vec3.atBottomCenterOf(BlockPos.containing(desired));
+        return CombatSkills.ground(level, cell);
+    }
+
+    private static int aliceExitMask(ServerLevel level, Vec3 a, Vec3 b) {
+        return (clearDoorExit(level, b, doorDirection(a, b)) ? 1 : 0)
+                | (clearDoorExit(level, a, doorDirection(b, a)) ? 2 : 0);
+    }
+
+    private static boolean clearDoorExit(ServerLevel level, Vec3 exit, Vec3 outward) {
+        for (int i = 0; i <= 2; ++i) {
+            Vec3 step = exit.add(outward.scale(ALICE_EXIT_OFFSET * i / 2.0));
+            BlockPos feet = BlockPos.containing(step);
+            if (!level.hasChunkAt(feet) || !level.getWorldBorder().isWithinBounds(feet)) return false;
+            var aperture = new AABB(step.x - .30, step.y + .03, step.z - .30, step.x + .30, step.y + 1.86, step.z + .30);
+            if (level.getBlockCollisions(null, aperture).iterator().hasNext()) return false;
+        }
+        BlockPos landing = BlockPos.containing(exit.add(outward.scale(ALICE_EXIT_OFFSET)));
+        return level.getBlockState(landing.below()).isSolid() && level.getFluidState(landing).isEmpty();
+    }
+
+    private static void transferPortal(ServerLevel level, HumNpc caster, Vec3 enter, Vec3 exit, long now,
+                                       Map<UUID, Long> cooldowns) {
+        var box = new AABB(enter.x - 1.1, enter.y, enter.z - 1.1,
+                enter.x + 1.1, enter.y + ALICE_DOOR_HEIGHT, enter.z + 1.1);
+        Vec3 outDir = doorDirection(enter, exit);
         Vec3 across = outDir.cross(new Vec3(0, 1, 0));
-        Vec3 dest = exit.add(outDir.scale(1.55));
-        for (var entity : level.getEntities((Entity) null, box, e -> e.isAlive() && !e.isPassenger() && !e.isVehicle())) {
+        Vec3 dest = exit.add(outDir.scale(ALICE_EXIT_OFFSET));
+        for (var entity : level.getEntities((Entity) null, box, e -> e.isAlive() && !e.isSpectator()
+                && !e.isPassenger() && !e.isVehicle())) {
             if (entity instanceof RuneAnchor) continue;
-            if (DOOR_COOLDOWN.getOrDefault(entity.getUUID(), 0L) > now) continue;
+            if (cooldowns.getOrDefault(entity.getUUID(), 0L) > now) continue;
             Vec3 delta = entity.getBoundingBox().getCenter().subtract(enter);
-            if (Math.abs(delta.dot(across)) > .74 || Math.abs(delta.dot(outDir)) > .45
-                    || delta.y < 0 || delta.y > 2.6) continue;
+            if (Math.abs(delta.dot(across)) > ALICE_DOOR_HALF_WIDTH || Math.abs(delta.dot(outDir)) > .45
+                    || delta.y < 0 || delta.y > ALICE_DOOR_HEIGHT) continue;
             Vec3 from = entity.position().add(0, entity.getBbHeight() * .5, 0);
             if (entity instanceof Projectile proj) {
-                double height = Math.clamp(entity.getY() - enter.y, 0, 2.6);
-                proj.setPos(dest.x, dest.y + height, dest.z);
+                double height = Math.clamp(entity.getY() - enter.y, 0, ALICE_DOOR_HEIGHT);
+                Vec3 landing = dest.add(0, height, 0);
+                for (int step = 0; step <= 2; ++step) {
+                    Vec3 check = exit.add(0, height, 0).lerp(landing, step / 2.0);
+                    if (level.getBlockCollisions(proj, proj.getBoundingBox().move(check.subtract(proj.position()))).iterator().hasNext()) {
+                        landing = null;
+                        break;
+                    }
+                }
+                if (landing == null) continue;
+                proj.setPos(landing.x, landing.y, landing.z);
                 proj.hasImpulse = true;
             } else if (Abilities.safeDestination(entity, dest)) {
                 Vec3 vel = entity.getDeltaMovement();
@@ -794,7 +854,7 @@ public final class ApexArtsManager {
             } else {
                 continue;
             }
-            DOOR_COOLDOWN.put(entity.getUUID(), now + 22L);
+            cooldowns.put(entity.getUUID(), now + 22L);
             Payloads.cue(caster, "alice_door_bridge", Payloads.Cue.MOVE, from,
                     entity.getBoundingBox().getCenter(), 1.2f, -1, entity.getUUID());
         }

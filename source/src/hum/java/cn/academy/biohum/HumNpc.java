@@ -187,10 +187,13 @@ public class HumNpc extends PathfinderMob {
   var skill=Skills.get(technique());
   return skill==null?elapsed:CastMotion.clipTick(elapsed,castWindup(),skill.windup());
  }
- public float hitSide(){return entityData.get(HIT_SIDE);}
+ public float hitSide(){return net.minecraft.util.Mth.sin(entityData.get(HIT_SIDE));}
+ public float hitFront(){return net.minecraft.util.Mth.cos(entityData.get(HIT_SIDE));}
  void hitSide(Vec3 incoming){
   var right=Vec3.directionFromRotation(0,castYaw()+90f);
-  entityData.set(HIT_SIDE,(float)Math.clamp(incoming.dot(right),-1,1));
+  var front=Vec3.directionFromRotation(0,castYaw());
+  // One synchronized float carries both the lateral and front/back components.
+  entityData.set(HIT_SIDE,(float)Math.atan2(incoming.dot(right),-incoming.dot(front)));
  }
  void beginSignature(NpcMove move){beginTechnique(move.id());}
  int visualTier(String skill){
@@ -399,13 +402,12 @@ public class HumNpc extends PathfinderMob {
   if(getPersistentData().getLong(Rc9CosmicArts.NBT_NO_JUMP_UNTIL)>now&&getDeltaMovement().y>0.05){
    setDeltaMovement(getDeltaMovement().x,-0.35,getDeltaMovement().z);hurtMarked=true;
   }
-  // Passive base shield/barrier recovery & Komoe heuristic classroom CDR/shield boost
+  // Standard shield regeneration and the cooldown bonus from Komoe's lesson.
   if(now%10==0){
    boolean komoeBoost=getPersistentData().getLong("BioHumKomoeLessonUntil")>now;
    if(komoeBoost)reduceCooldowns(4);
-   long regenDelay=komoeBoost?25L:70L;
-   if(maxShield()>0f&&shield()<maxShield()&&now-lastHurtGameTime>=regenDelay){
-    setShield(Math.min(maxShield(),shield()+maxShield()*(komoeBoost?.06f:.025f)));
+   if(maxShield()>0f&&shield()<maxShield()&&now-lastHurtGameTime>=70L){
+    setShield(Math.min(maxShield(),shield()+maxShield()*.025f));
    }
   }
   if(!wings().isEmpty()&&getPersistentData().getLong("BioHumWings")<=now)entityData.set(WINGS,"");
@@ -427,8 +429,10 @@ public class HumNpc extends PathfinderMob {
   if(move!=null){
    if((abortAge()>=8||abortAge()<0&&signatureAge()>=castWindup()+move.recovery())&&pending.isEmpty())clearSignature();
    else if(pendingTarget!=null&&level.getEntity(pendingTarget) instanceof LivingEntity target&&target.isAlive()){
-    getLookControl().setLookAt(target,45,45);
-    faceCast(target.getBoundingBox().getCenter());
+    Vec3 aim=pendingIssuer==null&&pendingPoint!=null&&CombatSkills.acceptsBeamLead(move)
+      ?pendingPoint:target.getBoundingBox().getCenter();
+    getLookControl().setLookAt(aim.x,aim.y,aim.z,45,45);
+    faceCast(aim);
    }
   }
   if(!pending.isEmpty()){
