@@ -61,7 +61,7 @@ final class NpcModel extends PlayerModel<HumNpc> {
         float partial=Mth.clamp(age-npc.tickCount,0,1);
         float tick=npc.signatureAge()+partial;
         boolean aborted=npc.abortAge()>=0;
-        float poseAt=aborted?Math.max(0,npc.abortFrame()):tick;
+        float poseAt=npc.motionTick(aborted?Math.max(0,npc.abortFrame()):tick);
         float blend=CastMotion.blend(skill,poseAt);
         if(aborted)blend*=1-Mth.smoothstep(Mth.clamp((npc.abortAge()+partial)/8f,0,1));
         float[] angles=CastMotion.aimed(npc,skill,poseAt);

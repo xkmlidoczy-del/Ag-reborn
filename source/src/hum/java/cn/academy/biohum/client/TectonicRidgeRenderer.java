@@ -8,9 +8,12 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -118,8 +121,11 @@ public final class TectonicRidgeRenderer {
     }
 
     private record CachedRidge(int revision, PresentationConfig.Quality quality, MeshBuilder mesh, int upliftedCount) {}
+    private record ScarpRun(int outX, int outZ, int plane, int lowHalf, int highHalf) {}
+    private record Growth(int cell, long start) {}
 
     private static final Map<UUID, CachedRidge> CACHE = new HashMap<>();
+    private static final Map<UUID, Map<Integer, Growth>> GROWTH = new HashMap<>();
 
     public static void registerBuffers(RegisterRenderBuffersEvent event) {
         event.registerRenderBuffer(SOLID_ROCK);
@@ -127,12 +133,28 @@ public final class TectonicRidgeRenderer {
     }
 
     public static void evictStale(Collection<Payloads.DomainState> activeDomains) {
-        if (CACHE.isEmpty()) return;
+        if (CACHE.isEmpty() && GROWTH.isEmpty()) return;
         Set<UUID> keep = new HashSet<>();
         for (var d : activeDomains) {
             if (EncounterDomainManager.KIND_PRIEST.equals(d.kind())) keep.add(d.id());
         }
         CACHE.keySet().retainAll(keep);
+        GROWTH.keySet().retainAll(keep);
+    }
+
+    static void receiveGrowth(Payloads.DomainState old, Payloads.DomainState current, long now) {
+        if (current.restoring() || old == null || current.waveProgress() >= 1f
+                && now - current.started() > EncounterDomainManager.PRIEST_GROWTH_TICKS + 12) return;
+        Map<Integer, Growth> born = GROWTH.computeIfAbsent(current.id(), k -> new LinkedHashMap<>());
+        born.values().removeIf(sample -> now - sample.start() >= 16);
+        var previous = new HashSet<Integer>();
+        for (int cell : old.columnCells()) previous.add(cell & 0xFFF);
+        for (int cell : current.columnCells()) {
+            int column = cell & 0xFFF;
+            if (!previous.contains(column) && Payloads.DomainState.cellHalfSteps(cell) > 0) {
+                born.put(column, new Growth(cell, now));
+            }
+        }
     }
 
     public static void renderOpaque(Collection<Payloads.DomainState> domains, PoseStack stack, Vec3 camera, float partial) {
@@ -168,8 +190,6 @@ public final class TectonicRidgeRenderer {
             double offZ = oz - camera.z;
             cached.mesh.emit(rockBuf, pose, offX, offY, offZ);
 
-            // Detached secondary fault-scarp slabs anchored strictly to uplifted scarp columns
-            renderDetachedSlabsFromCells(rockBuf, pose, d, cells, offX, offY, offZ);
             drewAny = true;
         }
         if (drewAny) {
@@ -192,15 +212,15 @@ public final class TectonicRidgeRenderer {
         for (var d : domains) {
             if (!EncounterDomainManager.KIND_PRIEST.equals(d.kind())) continue;
             if (!d.glowEnabled() || d.restoring()) continue;
-            int[] cells = d.columnCells();
-            if (cells == null || cells.length == 0) continue;
+            Map<Integer, Growth> growth = GROWTH.get(d.id());
+            if (growth == null || growth.isEmpty()) continue;
 
             double ox = d.origin().getX(), oy = d.origin().getY(), oz = d.origin().getZ();
             if (camera.distanceToSqr(ox + 0.5, oy, oz + 0.5) > 110.0 * 110.0) continue;
 
-            float age = (gameTime - d.started()) + partial;
             var dustBuf = buffers.getBuffer(DUST_PLUME);
-            renderUpliftedFaultDust(dustBuf, pose, d, cells, ox - camera.x, oy - camera.y, oz - camera.z, age);
+            renderUpliftedFaultDust(dustBuf, pose, growth.values(), ox - camera.x, oy - camera.y, oz - camera.z,
+                    gameTime + (double) partial);
             drewAny = true;
         }
         if (drewAny) {
@@ -253,6 +273,7 @@ public final class TectonicRidgeRenderer {
                 d.dirX(), d.dirZ());
         int ox = d.origin().getX(), oy = d.origin().getY(), oz = d.origin().getZ();
         boolean highDetail = (quality == PresentationConfig.Quality.SHOWCASE);
+        Map<ScarpRun, List<Integer>> cliffs = new LinkedHashMap<>();
 
         // Precompute continuous shared corner heights on gentle steps:
         // For every corner (vx, vz) of cell (gx, gz), if surrounding uplifted cells differ by <= 1.0m,
@@ -307,28 +328,42 @@ public final class TectonicRidgeRenderer {
 
                 // Stratified cliff scarps & tight basal foothill bevels on all 4 cardinal edges where height drops
                 // -Z edge (neighbor gz - 1)
-                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                emitEdgeScarpOrFoothill(mb, cliffs, ox, oy, oz, field,
                         x0, z0, y00, x1, z0, y10, 0.0, -1.0,
                         h0, active[gx][gz - 1] ? colTop[gx][gz - 1] : 0.0,
                         !active[gx][gz - 1], scarp, highDetail);
                 // +Z edge (neighbor gz + 1)
-                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                emitEdgeScarpOrFoothill(mb, cliffs, ox, oy, oz, field,
                         x1, z1, y11, x0, z1, y01, 0.0, +1.0,
                         h0, active[gx][gz + 1] ? colTop[gx][gz + 1] : 0.0,
                         !active[gx][gz + 1], scarp, highDetail);
                 // -X edge (neighbor gx - 1)
-                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                emitEdgeScarpOrFoothill(mb, cliffs, ox, oy, oz, field,
                         x0, z1, y01, x0, z0, y00, -1.0, 0.0,
                         h0, active[gx - 1][gz] ? colTop[gx - 1][gz] : 0.0,
                         !active[gx - 1][gz], scarp, highDetail);
                 // +X edge (neighbor gx + 1)
-                emitEdgeScarpOrFoothill(mb, ox, oy, oz, field,
+                emitEdgeScarpOrFoothill(mb, cliffs, ox, oy, oz, field,
                         x1, z0, y10, x1, z1, y11, +1.0, 0.0,
                         h0, active[gx + 1][gz] ? colTop[gx + 1][gz] : 0.0,
                         !active[gx + 1][gz], scarp, highDetail);
             }
         }
 
+        cliffs.forEach((face, segments) -> {
+            segments.sort(Integer::compareTo);
+            int start = segments.getFirst();
+            int end = start + 1;
+            for (int i = 1; i < segments.size(); i++) {
+                int next = segments.get(i);
+                if (next != end) {
+                    emitContinuousCliff(mb, face, start, end, ox, oy, oz, field);
+                    start = next;
+                }
+                end = next + 1;
+            }
+            emitContinuousCliff(mb, face, start, end, ox, oy, oz, field);
+        });
         return new CachedRidge(d.terrainRevision(), quality, mb, upliftedCount);
     }
 
@@ -374,13 +409,24 @@ public final class TectonicRidgeRenderer {
      * Emits stratified rock side-scarps between differing uplifted columns and tight, natural jagged
      * basal edges along the uplifted columns.
      */
-    private static void emitEdgeScarpOrFoothill(MeshBuilder mb, int ox, int oy, int oz, TectonicRidgeField field,
+    private static void emitEdgeScarpOrFoothill(MeshBuilder mb, Map<ScarpRun, List<Integer>> cliffs,
+                                                int ox, int oy, int oz, TectonicRidgeField field,
                                                 double ax, double az, double ayTop,
                                                 double bx, double bz, double byTop,
                                                 double outX, double outZ,
                                                 double selfVoxelTop, double neighborVoxelTop,
                                                 boolean toGround, boolean faultScarp, boolean highDetail) {
         if (!toGround && selfVoxelTop <= neighborVoxelTop) return;
+        // Merge coplanar cliff segments away from the walkable cap. Keeping the
+        // exact height interval prevents cosmetic ramps across unsupported air.
+        if (selfVoxelTop - neighborVoxelTop >= 1.5) {
+            int plane = (int) (outX == 0 ? az : ax);
+            int along = (int) (outX == 0 ? Math.min(ax, bx) : Math.min(az, bz));
+            ScarpRun key = new ScarpRun((int) outX, (int) outZ, plane, (int) (neighborVoxelTop * 2),
+                    (int) (selfVoxelTop * 2));
+            cliffs.computeIfAbsent(key, ignored -> new ArrayList<>()).add(along);
+            return;
+        }
         double baseY = toGround ? .006 : neighborVoxelTop + .016;
         double maxTop = Math.max(ayTop, byTop);
         if (maxTop <= baseY + 0.025) return;
@@ -426,6 +472,35 @@ public final class TectonicRidgeRenderer {
                     p3x, y1A, p3z, cBotA
             );
         }
+    }
+
+    private static void emitContinuousCliff(MeshBuilder mb, ScarpRun face, int start, int end,
+                                            int ox, int oy, int oz, TectonicRidgeField field) {
+        boolean acrossX = face.outZ() != 0;
+        double bottom = face.lowHalf() * .5 + .009;
+        double top = face.highHalf() * .5 + .043;
+        Vec3 normal = new Vec3(face.outX(), .20, face.outZ()).normalize();
+        // A single face spans the full connected run; the shader breaks it into
+        // oblique strata that cross the original voxel cell boundaries.
+        double ax = acrossX ? start : face.plane();
+        double az = acrossX ? face.plane() : start;
+        double bx = acrossX ? end : face.plane();
+        double bz = acrossX ? face.plane() : end;
+        double bevel = .023;
+        ax += face.outX() * bevel;
+        az += face.outZ() * bevel;
+        bx += face.outX() * bevel;
+        bz += face.outZ() * bevel;
+        double toe = Math.min(.095, .026 * (top - bottom));
+        double cx = bx + face.outX() * toe;
+        double cz = bz + face.outZ() * toe;
+        double dx = ax + face.outX() * toe;
+        double dz = az + face.outZ() * toe;
+        int a = shadeWorldStrata(ox + ax, oy + top, oz + az, top, normal, true, field);
+        int b = shadeWorldStrata(ox + bx, oy + top, oz + bz, top, normal, true, field);
+        int c = shadeWorldStrata(ox + cx, oy + bottom, oz + cz, bottom, normal, true, field);
+        int d = shadeWorldStrata(ox + dx, oy + bottom, oz + dz, bottom, normal, true, field);
+        mb.addQuad(ax, top, az, a, bx, top, bz, b, cx, bottom, cz, c, dx, bottom, dz, d);
     }
 
     /**
@@ -491,53 +566,26 @@ public final class TectonicRidgeRenderer {
         return (0xFF << 24) | (ir << 16) | (ig << 8) | ib;
     }
 
-    private static void renderDetachedSlabsFromCells(VertexConsumer v, PoseStack.Pose pose,
-                                                     Payloads.DomainState d, int[] cells,
-                                                     double offX, double offY, double offZ) {
-        if (d.waveProgress() < 0.45f || cells.length < 8) return;
-        int stride = Math.max(1, cells.length / 10);
+    private static void renderUpliftedFaultDust(VertexConsumer v, PoseStack.Pose pose, Collection<Growth> growth,
+                                                double offX, double offY, double offZ, double now) {
+        int skip = Math.max(1, growth.size() / 16);
+        int index = 0;
         int emitted = 0;
-        for (int idx = 0; idx < cells.length && emitted < 10; idx += stride) {
-            int packed = cells[idx];
-            int hs = Payloads.DomainState.cellHalfSteps(packed);
-            int flags = Payloads.DomainState.cellFlags(packed);
-            if (hs < 4 && (flags & EncounterDomainManager.CELL_FLAG_SCARP) == 0) continue;
-
-            int dx = Payloads.DomainState.cellDx(packed);
-            int dz = Payloads.DomainState.cellDz(packed);
-            double topY = hs * 0.5;
-            double sx = 0.34 + (emitted % 3) * 0.11;
-            double sy = 0.16 + (emitted % 2) * 0.09;
-            double sz = 0.30 + ((emitted + 1) % 3) * 0.10;
-            drawShadedBox(v, pose,
-                    offX + dx + 0.5, offY + topY * 0.42 + sy, offZ + dz + 0.5,
-                    sx, sy, sz, 0xff696761, 0xff494846, 0xff242528);
-            emitted++;
-        }
-    }
-
-    private static void renderUpliftedFaultDust(VertexConsumer v, PoseStack.Pose pose,
-                                                Payloads.DomainState d, int[] cells,
-                                                double offX, double offY, double offZ, float age) {
-        int stride = Math.max(1, cells.length / 8);
-        int count = 0;
-        for (int idx = 0; idx < cells.length && count < 8; idx += stride) {
-            int packed = cells[idx];
-            int hs = Payloads.DomainState.cellHalfSteps(packed);
-            if (hs < 2) continue;
-            int dx = Payloads.DomainState.cellDx(packed);
-            int dz = Payloads.DomainState.cellDz(packed);
-            double cycle = (age * 0.032 + count * 0.19) % 1.0;
-            double wx = offX + dx + 0.5;
-            double wy = offY + 0.25 + cycle * 0.95;
-            double wz = offZ + dz + 0.5;
-            float alpha = (float) (Math.sin(cycle * Math.PI) * 0.20 * d.waveProgress());
-            if (alpha <= 0.01f) continue;
-            int c = ((int) (alpha * 255) << 24) | 0x969084;
-            double r = 0.42 + cycle * 0.52;
-            tri(v, pose, wx - r, wy, wz, c, wx + r, wy, wz, c, wx, wy + r * 0.75, wz, c);
-            tri(v, pose, wx, wy, wz - r, c, wx, wy, wz + r, c, wx, wy + r * 0.75, wz, c);
-            count++;
+        for (var sample : growth) {
+            double age = (now - sample.start()) / 16.0;
+            if (age <= 0 || age >= 1 || index++ % skip != 0) continue;
+            int packed = sample.cell();
+            double x = offX + Payloads.DomainState.cellDx(packed) + .5;
+            double z = offZ + Payloads.DomainState.cellDz(packed) + .5;
+            double floor = offY + Payloads.DomainState.cellHalfSteps(packed) * .5;
+            double y = floor + .09 + age * .55;
+            double r = .18 + age * .56;
+            int alpha = (int) (Math.sin(age * Math.PI) * 95.0);
+            int color = (alpha << 24) | 0xB4A58B;
+            int upper = ((alpha / 4) << 24) | 0xB4A58B;
+            tri(v, pose, x - r, y, z, color, x + r, y, z, color, x, y + r * .85, z, upper);
+            tri(v, pose, x, y, z - r, color, x, y, z + r, color, x, y + r * .85, z, upper);
+            if (++emitted >= 16) break;
         }
     }
 

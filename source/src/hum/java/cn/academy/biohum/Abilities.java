@@ -45,9 +45,8 @@ public final class Abilities {
   long now=s.getGameTime();
   var active=Skills.get(a.technique());
   if(a.readyAt(id)>now||!a.casting().isEmpty()||a.closeSwing!=null
-          ||active!=null&&a.abortAge()<0&&a.signatureAge()<active.windup())return false;
+          ||active!=null&&a.abortAge()<0&&a.signatureAge()<a.castWindup())return false;
   if(skill.action()==Skills.Action.CLOSE||id.equals("imagine_breaker")){
-   if(id.equals("imagine_breaker"))EncounterDomainManager.get(s).dispelNear(s,a.position(),7.5);
    return CloseCombat.begin(a,skill,id.equals("imagine_breaker")&&!CloseCombat.canReach(a,t,skill)?null:t);
   }
   if(skill.action()!=Skills.Action.LEGACY)return CombatSkills.start(a,skill,t,point,issuer);
@@ -212,6 +211,12 @@ public final class Abilities {
           &&CombatSkills.divineSuppressed(attacker)){e.setCanceled(true);return;}
   if(OthinusRewrite.protect(e))return;
   if(CharacterArts.screenDamage(e))return;
+  if(e.getAmount()>0&&e.getEntity() instanceof HumNpc defender
+     &&e.getSource().is(DamageTypes.PLAYER_ATTACK)&&e.getSource().getDirectEntity() instanceof Player attacker
+     &&CloseCombat.parry(defender,attacker,defender.getBoundingBox().getCenter())){
+   e.setCanceled(true);
+   return;
+  }
   if(CombatSkills.protect(e))return;
   if(e.getEntity() instanceof HumNpc defender && defender.level() instanceof ServerLevel srvLevel){
    if(defender.characterId.equals("accelerator")
@@ -258,6 +263,7 @@ public final class Abilities {
    var at=npc.getBoundingBox().getCenter();
    var source=event.getSource().getSourcePosition();
    var direction=source==null?npc.getLookAngle().reverse():at.subtract(source).normalize();
+   npc.hitSide(direction);
    var contact=at.subtract(direction.scale(npc.getBbWidth()*.42));
    Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,contact.subtract(direction.scale(.15)),contact,.45f);
   }

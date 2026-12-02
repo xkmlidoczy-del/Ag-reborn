@@ -58,7 +58,7 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
   if(skill!=null&&npc.isAlive()){
    float frame=npc.signatureAge()+partial;
    boolean canceled=npc.abortAge()>=0;
-   float blend=CastMotion.blend(skill,canceled?Math.max(0,npc.abortFrame()):frame);
+   float blend=CastMotion.blend(skill,npc.motionTick(canceled?Math.max(0,npc.abortFrame()):frame));
    if(canceled)blend*=1-Mth.smoothstep(Mth.clamp((npc.abortAge()+partial)/8f,0,1));
    bodyYaw=Mth.rotLerp(blend,bodyYaw,npc.castYaw());
   }
@@ -139,7 +139,8 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
    scabbard=profile.id().equals("kanzaki")?stripProp("scabbard",new float[]{4.5f,10,-1.4f,1,1.15f,22.6f},
        new float[]{5,10,0},new float[]{-.38f,.13f,0},43,6,25,new float[]{1,1,.79f,.79f}):null;
    drawnBlade=profile.id().equals("kanzaki")?stripProp("blade",new float[]{-.39f,9.2f,-23.3f,.78f,.35f,23.2f},
-       new float[]{0,9.4f,-.35f},new float[]{1.396f,0,0},72,4,27,new float[]{1,1,.95f,1}):null;
+       new float[]{0,CastMotion.NODACHI_GRIP_ALONG,CastMotion.NODACHI_GRIP_DEPTH},
+       new float[]{CastMotion.NODACHI_PITCH,0,0},72,4,27,new float[]{1,1,.95f,1}):null;
    drawnHilt=profile.id().equals("kanzaki")?stripProp("hilt",new float[]{-1.06f,8.95f,-.52f,2.12f,.9f,4.7f},
        new float[]{0,9.4f,-.35f},new float[]{1.396f,0,0},108,6,10,new float[]{1,1,1,1}):null;
    sheathedHilt=profile.id().equals("kanzaki")?stripProp("hip_hilt",new float[]{4.26f,10,-5.3f,1.5f,.94f,4.8f},
@@ -199,10 +200,11 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
    }
    if(swordHeld){
     var skill=Skills.get(npc.technique());
+    float slashFrame=npc.motionTick(npc.abortAge()>=0?npc.abortFrame():npc.signatureAge()+partial);
     boolean drawn=skill!=null&&(skill.id().equals("saint_intercept")||skill.id().equals("yuisen")
             ||skill.id().equals("nana_wire_dome")||skill.id().startsWith("close_kanzaki"))
-         &&!skill.id().endsWith("_flinch")&&npc.signatureAge()+partial>=Math.max(2,skill.windup()-3)
-         &&npc.signatureAge()+partial<skill.length()-3;
+         &&!skill.id().endsWith("_flinch")&&slashFrame>=Math.max(2,skill.windup()-3)
+         &&slashFrame<skill.length()-3;
     drawSheathed(scabbard,model,pose,vertices,light,overlay);
     if(drawn){
      drawHeld(drawnBlade,model,pose,vertices,light,overlay);

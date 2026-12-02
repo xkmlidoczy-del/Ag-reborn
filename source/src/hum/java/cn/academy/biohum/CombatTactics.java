@@ -6,6 +6,8 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -13,6 +15,7 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
@@ -27,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
  * 5. Scores all 94 new rc9 skills (including 18-22t LawCadence starters) so high-tier phases maintain 0 downtime.
  */
 final class CombatTactics {
+    private static final String RESUPPLY_AT = "BioHumResupplyAt";
     private static final Set<String> UTILITY = Set.of(
             "material_body", "saint_mercy", "aim_track", "teleport_rescue", "white_wing_flight",
             "guts_guard", "protect_takitsubo", "frog_doctor_care", "komoe_first_aid", "komoe_lesson",
@@ -71,11 +75,70 @@ final class CombatTactics {
     private record Choice(Skills.Skill skill, LivingEntity target, Vec3 point, double score) {}
     private record Situation(HumNpc npc, LivingEntity enemy, ServerLevel world, double range,
                              boolean sight, Skills.Skill enemyCast, boolean projectile,
-                             int enemies, HumNpc support, Vec3 priorityBreakPoint) {
+                             int enemies, LivingEntity support, Vec3 priorityBreakPoint) {
         boolean low() { return npc.getHealth() < npc.getMaxHealth() * 0.55f; }
         boolean attacking() { return CharacterArts.threatenedBy(npc, enemy); }
         boolean remote() { return projectile || enemy instanceof RangedAttackMob || enemyCast != null && enemyCast.range() > 6; }
         boolean air() { return !enemy.onGround() && enemy.getBoundingBox().minY > npc.getY() + 1.65 * npc.phaseScale(); }
+    }
+
+    static void replenish(HumNpc npc, long now) {
+        if (npc.controlled() || !npc.getOffhandItem().isEmpty()) {
+            npc.getPersistentData().remove(RESUPPLY_AT);
+            return;
+        }
+        String character = npc.characterId;
+        if (!character.equals("mikoto") && !character.equals("mugino") && !character.equals("aureolus")
+                && !character.equals("fiamma") && !character.equals("lidvia")) return;
+        long ready = npc.getPersistentData().getLong(RESUPPLY_AT);
+        if (ready == 0L) {
+            npc.getPersistentData().putLong(RESUPPLY_AT, now + 100L);
+            return;
+        }
+        if (now < ready || !npc.technique().isEmpty() || !npc.casting().isEmpty()) return;
+        ItemStack medium = switch (character) {
+            case "mikoto" -> new ItemStack(Items.IRON_NUGGET, 12);
+            case "mugino" -> new ItemStack(Items.AMETHYST_SHARD, 4);
+            case "aureolus" -> new ItemStack(Items.GOLD_NUGGET, 6);
+            default -> new ItemStack(BioHum.RELIC.get());
+        };
+        npc.setItemSlot(EquipmentSlot.OFFHAND, medium);
+        npc.getPersistentData().remove(RESUPPLY_AT);
+    }
+
+    static boolean visibleMeleeThreat(HumNpc npc, LivingEntity enemy) {
+        return enemy instanceof ServerPlayer player && player.swinging && player.swingTime >= 2
+                && player.distanceToSqr(npc) <= 3.5 * 3.5 && directedAt(player, npc, .65)
+                && npc.hasLineOfSight(player)
+                && !ApexArtsManager.isSightOccluded(player.serverLevel(), npc, player);
+    }
+
+    static boolean visibleRangedThreat(HumNpc npc, ServerPlayer player) {
+        if (!npc.hasLineOfSight(player) || !directedAt(player, npc, .80)
+                || ApexArtsManager.isSightOccluded(player.serverLevel(), npc, player)) return false;
+        var use = player.getUseItem().getUseAnimation();
+        return (player.getTicksUsingItem() >= 4 && (use == UseAnim.BOW || use == UseAnim.CROSSBOW || use == UseAnim.SPEAR))
+                || playerCast(player) != null;
+    }
+
+    private static Skills.Skill playerCast(ServerPlayer player) {
+        return AcademyCombatBridge.observedCharge(player);
+    }
+
+    private static boolean directedAt(LivingEntity observer, LivingEntity target, double alignment) {
+        Vec3 delta = target.getBoundingBox().getCenter().subtract(observer.getEyePosition());
+        return delta.lengthSqr() <= 1.0e-5 || observer.getLookAngle().dot(delta.normalize()) >= alignment;
+    }
+
+    private static double aidPriority(HumNpc npc, LivingEntity threat, LivingEntity ally) {
+        double missingHealth = 1.0 - ally.getHealth() / ally.getMaxHealth();
+        double missingShield = ally instanceof HumNpc other && other.maxShield() > 0
+                ? 1.0 - other.shield() / other.maxShield() : 0;
+        double urgency = Math.max(missingHealth, missingShield * 0.65);
+        if (ally.isOnFire() || ally.hasEffect(MobEffects.POISON) || ally.hasEffect(MobEffects.WITHER)) urgency += .25;
+        if (urgency < .28 || !npc.hasLineOfSight(ally)) return Double.NEGATIVE_INFINITY;
+        boolean underPressure = threat.distanceToSqr(ally) < 6 * 6 && threat.hasLineOfSight(ally);
+        return urgency + (underPressure ? .18 : 0) - npc.distanceTo(ally) * .011;
     }
 
     static boolean choose(HumNpc npc, LivingEntity enemy) {
@@ -83,14 +146,8 @@ final class CombatTactics {
         if (npc.controlled()) return false;
         long now = level.getGameTime();
 
-        // Autonomous medium replenishment for Mikoto, Fiamma, Mugino, Aureolus
-        if (npc.tickCount % 100 == 0 && npc.getOffhandItem().isEmpty()) {
-            switch (npc.characterId) {
-                case "mikoto" -> npc.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.IRON_NUGGET, 12));
-                case "mugino" -> npc.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.AMETHYST_SHARD, 4));
-                case "aureolus" -> npc.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.GOLD_NUGGET, 6));
-                case "fiamma", "lidvia" -> npc.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(BioHum.RELIC.get()));
-            }
+        if (visibleMeleeThreat(npc, enemy) && CloseCombat.guard(npc, enemy)) {
+            return true;
         }
 
         if (npc.riposteUntil > now && npc.characterId.equals("kanzaki") && CloseCombat.react(npc, enemy)) return true;
@@ -109,13 +166,21 @@ final class CombatTactics {
 
         if (!WorldEffects.inWorld(level, enemy.blockPosition())) return false;
 
-        int enemies = level.getEntitiesOfClass(Mob.class, enemy.getBoundingBox().inflate(6),
-                other -> npc.validTarget(other) && (other == enemy || other.getTarget() == npc
-                        || other.getTarget() == npc.owner() && npc.owner() != null)).size();
-        var support = level.getEntitiesOfClass(HumNpc.class, npc.getBoundingBox().inflate(24),
-                        other -> other != npc && other.isAlive() && npc.ally(other)
-                                && (other.getHealth() < other.getMaxHealth() * 0.72f || other.shield() < other.maxShield() * 0.5f))
-                .stream().min(Comparator.comparingDouble(npc::distanceToSqr)).orElse(null);
+        int enemies = level.getEntitiesOfClass(LivingEntity.class, enemy.getBoundingBox().inflate(6),
+                other -> npc.validTarget(other) && (other == enemy
+                        || other instanceof Mob mob && (mob.getTarget() == npc || npc.owner() != null && mob.getTarget() == npc.owner())
+                        || other instanceof ServerPlayer && CharacterArts.threatenedBy(npc, other))).size();
+        LivingEntity support = null;
+        double aidScore = Double.NEGATIVE_INFINITY;
+        for (var ally : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(24),
+                other -> other != npc && other.isAlive() && npc.ally(other)
+                        && (other instanceof HumNpc || other instanceof ServerPlayer p && !p.isSpectator()))) {
+            double priority = aidPriority(npc, enemy, ally);
+            if (priority > aidScore) {
+                support = ally;
+                aidScore = priority;
+            }
+        }
 
         // Substantive AI Sight Occlusion (Komoe chalk, medical smoke, flashbang) & Measure Heart Range Distortion
         boolean rawSight = npc.hasLineOfSight(enemy) && !ApexArtsManager.isSightOccluded(level, npc, enemy);
@@ -127,9 +192,11 @@ final class CombatTactics {
         Vec3 breakPoint = (npc.characterId.equals("touma") || npc.characterId.equals("kamizato"))
                 ? ApexArtsManager.findPriorityBreakPoint(level, npc) : null;
 
-        var s = new Situation(npc, enemy, level, perceivedRange, rawSight,
-                enemy instanceof HumNpc other ? Skills.get(other.casting()) : null,
-                shot, enemies, support, breakPoint);
+        boolean enemyRangedGesture = rawSight && enemy instanceof ServerPlayer player && visibleRangedThreat(npc, player);
+        Skills.Skill enemyCast = !rawSight ? null : enemy instanceof HumNpc other ? Skills.get(other.casting())
+                : enemyRangedGesture && enemy instanceof ServerPlayer player ? playerCast(player) : null;
+        var s = new Situation(npc, enemy, level, perceivedRange, rawSight, enemyCast,
+                shot || enemyRangedGesture, enemies, support, breakPoint);
 
         if (npc.characterId.equals("othinus") && npc.phaseId().equals("nt09_magic_god")
                 && OthinusRewrite.get(level).phase() == null
@@ -181,9 +248,7 @@ final class CombatTactics {
             if (TERRAIN.contains(id) && !clearFriendlies(s, skill, point)) continue;
             if (skill.action() != Skills.Action.LEGACY && skill.action() != Skills.Action.CLOSE
                     && !CombatSkills.available(npc, skill, target, point)) continue;
-            if (id.equals(npc.getPersistentData().getString("BioHumResolved")) && !Rc9CosmicArts.isZeroDowntimeStarter(id)) {
-                score -= 12;
-            }
+            score += tacticalAdjustment(s, skill, target, point, now);
             if (score > 0) choices.add(new Choice(skill, hallucinating && target == enemy && skill.target() == Skills.Target.OPTIONAL ? null : target, point, score));
         }
 
@@ -204,6 +269,30 @@ final class CombatTactics {
             case DEVICE -> SUPPORT_DEVICES.contains(skill.id());
             default -> false;
         };
+    }
+
+    private static double tacticalAdjustment(Situation s, Skills.Skill skill, LivingEntity target, Vec3 point, long now) {
+        var memory = s.npc.getPersistentData();
+        String last = memory.getString("BioHumAiSkill");
+        boolean repeated = skill.id().equals(last) && now - memory.getLong("BioHumAiSkillAt") < 80;
+        double score = repeated ? (Rc9CosmicArts.isZeroDowntimeStarter(skill.id()) ? -5.0 : -14.0) : 0;
+        if ((skill.action() == Skills.Action.DISRUPT || skill.action() == Skills.Action.SEAL)
+                && s.enemyCast != null && s.sight) score += 14;
+        if (!skill.combat() || target != s.enemy && skill.target() != Skills.Target.POINT) return score;
+        if ((s.projectile || s.attacking() && s.range <= 4.5) && skill.windup() >= 12) {
+            score -= Math.min(22.0, skill.windup() * .85);
+        }
+        if (skill.windup() >= 8 && (skill.shape() == Skills.Shape.BEAM || skill.target() == Skills.Target.POINT)) {
+            Vec3 actual = s.enemy.getBoundingBox().getCenter();
+            Vec3 projected = actual.add(s.enemy.getDeltaMovement().scale(Math.min(8, skill.windup())));
+            Vec3 from = s.npc.getEyePosition();
+            if (projected.distanceToSqr(from) > skill.range() * skill.range()) score -= 22;
+            double drift = projected.distanceTo(actual);
+            if (point != null && drift > Math.max(1.5, skill.radius() * .42)) score -= 15;
+            if (drift > .7 && skill.shape() == Skills.Shape.BEAM
+                    && SkillTrajectory.surface(s.world, from, projected).block() != null) score -= 20;
+        }
+        return score;
     }
 
     private static Vec3 evacuation(HumNpc npc, LivingEntity enemy) {
@@ -317,7 +406,7 @@ final class CombatTactics {
             case "white_wing_flight" -> !s.sight && d > 7 ? 112 : 0;
             case "material_body" -> s.low() ? 171 : 0;
             case "guts_guard" -> s.projectile && d < 18 ? 146 : 0;
-            case "protect_takitsubo" -> s.support != null && s.support.characterId.equals("takitsubo") ? 142 : 0;
+            case "protect_takitsubo" -> s.support instanceof HumNpc ally && ally.characterId.equals("takitsubo") ? 142 : 0;
             case "gunshot" -> s.sight && d >= 2.5 ? 114 : 0;
             case "cover" -> s.sight && d > 4 && (s.remote() || s.low()) && now >= n.coverUntil ? 142 : 0;
             case "teleport_self" -> d >= 5 && !s.sight || s.projectile ? 122 : 0;
@@ -570,10 +659,11 @@ final class CombatTactics {
         private static double preferred(HumNpc npc) {
             if (npc.controlled()) return 1.08;
             int rank = npc.balanceStats().tier().rank;
-            if (rank >= 6) return 18.0;
-            if (rank == 5 && !npc.characterId.equals("touma")) return 15.0;
             return switch (npc.characterId) {
-                case "mugino", "mikoto", "kakine", "fiamma", "crc", "othinus", "high_priest", "nephthys", "niang_niang" -> 16.0;
+                case "mugino", "mikoto", "kakine", "fiamma", "crc" -> 16.0;
+                case "othinus", "nephthys", "aiwass" -> rank >= 6 ? 19.0 : 12.0;
+                case "high_priest", "niang_niang", "coronzon" -> 11.5;
+                case "alice" -> 8.5;
                 case "leivinia", "matthai", "marian", "orsola", "kumokawa_seria", "misaka_tabigake",
                      "rimea", "villlian", "aureolus", "lidvia", "vasilisa", "elizard", "st_germain", "vento", "terra" -> 11.5;
                 case "komoe", "saten", "aogami", "maika", "kamijou_touya", "kamijou_shiina", "misaka_misuzu",
@@ -583,7 +673,8 @@ final class CombatTactics {
                 case "hamazura" -> npc.getOffhandItem().isEmpty() ? 1.4 : 8.5;
                 case "takitsubo", "index", "aleister" -> 10.5;
                 case "misaki", "accelerator", "misaka_10032", "misaka_worst" -> 9.5;
-                default -> Math.max(1.04, CloseCombat.reach(npc) * 0.84);
+                default -> rank >= 6 ? 18.0 : rank == 5 && !npc.characterId.equals("touma")
+                        ? 15.0 : Math.max(1.04, CloseCombat.reach(npc) * 0.84);
             };
         }
 

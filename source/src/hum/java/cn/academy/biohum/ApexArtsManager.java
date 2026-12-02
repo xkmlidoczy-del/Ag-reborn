@@ -44,6 +44,10 @@ public final class ApexArtsManager {
     public static final String KIND_AIWASS = "aiwass_refract";
     public static final String KIND_WIND_DEFLECT = "wind_deflect_zone";
     public static final String KIND_SMOKE_OCCLUDE = "smoke_occlusion_zone";
+    public static final double FURNACE_HEIGHT = 9.0;
+    public static final double FURNACE_WALL_THICKNESS = 1.35;
+    public static final double STYX_HEIGHT = 8.0;
+    public static final int ALICE_DOOR_OPEN_TICKS = 7;
 
     public static final class Phenomenon {
         public final UUID id;
@@ -159,6 +163,19 @@ public final class ApexArtsManager {
         return targetPos.add(Math.cos(angle) * dist, heightOffset, Math.sin(angle) * dist);
     }
 
+    public static Vec3 nephthysTributaryPoint(Vec3 center, int yaw, int index, double progress) {
+        Vec3 start = nephthysTributaryStart(center, yaw, index);
+        Vec3 aim = center.add(0, .85, 0);
+        Vec3 shaft = aim.subtract(start);
+        Vec3 across = shaft.cross(new Vec3(0, 1, 0)).normalize();
+        double bend = Math.sin(progress * Math.PI) * (index == 1 ? -1.6 : 1.6);
+        return start.lerp(aim, progress).add(across.scale(bend));
+    }
+
+    public static float nephthysTributaryProgress(double age) {
+        return (float) Mth.clamp((age - 12.0) / 48.0, 0.0, 1.0);
+    }
+
     public static void startNephthysTears(ServerLevel level, HumNpc caster, LivingEntity beneficiary) {
         var active = map(level);
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NEPHTHYS));
@@ -170,13 +187,13 @@ public final class ApexArtsManager {
         Payloads.broadcastApex(level, phen.toPayload());
     }
 
-    public static void startNephthysInvertedStyx(ServerLevel level, HumNpc caster, Vec3 center, int duration) {
+    public static void startNephthysInvertedStyx(ServerLevel level, HumNpc caster, Vec3 center, double radius, int duration) {
         var active = map(level);
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NEPHTHYS_STYX));
         UUID id = UUID.randomUUID();
         int yawDeg = Math.round(caster.castYaw());
-        var phen = new Phenomenon(id, KIND_NEPHTHYS_STYX, caster.getUUID(), caster.getUUID(),
-                caster.position(), center, 34.0f, level.getGameTime(), Math.max(160, duration), 0b111, yawDeg);
+        var phen = new Phenomenon(id, KIND_NEPHTHYS_STYX, caster.getUUID(), null,
+                caster.position(), center, (float) radius, level.getGameTime(), Math.max(160, duration), 0b111, yawDeg);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
     }
@@ -188,16 +205,20 @@ public final class ApexArtsManager {
             if ((p.stateMask & 0b111) == 0) continue;
             if (!(level.getEntity(p.caster) instanceof HumNpc nephthys) || !nephthys.isAlive()) continue;
             if (victim != nephthys && !nephthys.ally(victim)) continue;
-            if (victim.position().distanceToSqr(p.secondary) > (p.radius + 8.0) * (p.radius + 8.0)) continue;
-
-            int lowestIntactBit = Integer.numberOfTrailingZeros(p.stateMask & 0b111);
-            p.stateMask &= ~(1 << lowestIntactBit);
+            if (p.kind.equals(KIND_NEPHTHYS) && !victim.getUUID().equals(p.subject)) continue;
+            double age = level.getGameTime() - p.started;
+            double progress = nephthysTributaryProgress(age);
+            if (progress <= 0) continue;
+            int protecting = nearestProtectingTributary(p, victim, progress);
+            if (protecting < 0) continue;
+            p.stateMask &= ~(1 << protecting);
             p.dirty = true;
             Payloads.broadcastApex(level, p.toPayload());
             victim.setHealth(Math.max(victim.getHealth(), victim.getMaxHealth() * 0.45f));
             victim.setShield(victim.maxShield() * 0.65f);
+            Vec3 from = nephthysTributaryPoint(p.secondary, p.auxData, protecting, progress);
             Payloads.cue(nephthys, "nephthys_tears", Payloads.Cue.IMPACT,
-                    nephthys.getEyePosition(), victim.getBoundingBox().getCenter(), 2.6f);
+                    from, victim.getBoundingBox().getCenter(), 2.6f, protecting, victim.getUUID());
             return true;
         }
         return false;
@@ -229,7 +250,7 @@ public final class ApexArtsManager {
         active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_NIANG_QIANKUN));
         UUID id = UUID.randomUUID();
         var phen = new Phenomenon(id, KIND_NIANG_QIANKUN, caster.getUUID(), null,
-                caster.position(), CombatSkills.ground(level, center), (float) Math.max(9.0, radius),
+                caster.position(), center, (float) radius,
                 level.getGameTime(), Math.max(140, duration), 1, 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
@@ -239,13 +260,18 @@ public final class ApexArtsManager {
     public static float enemyWindupMultiplier(ServerLevel level, HumNpc actor) {
         for (var p : map(level).values()) {
             if (p.kind.equals(KIND_NIANG_QIANKUN)
-                    && p.secondary.distanceToSqr(actor.position()) <= p.radius * p.radius
+                    && insideCylinder(p.secondary, actor.position(), p.radius, FURNACE_HEIGHT)
                     && level.getEntity(p.caster) instanceof HumNpc niang
                     && niang != actor && !niang.ally(actor)) {
                 return 1.80f;
             }
         }
         return 1.0f;
+    }
+
+    static boolean insideCylinder(Vec3 center, Vec3 position, double radius, double height) {
+        Vec3 delta = position.subtract(center);
+        return delta.y >= -.25 && delta.y <= height && delta.horizontalDistanceSqr() <= radius * radius;
     }
 
     public static void startWindDeflectZone(ServerLevel level, HumNpc caster, Vec3 center, double radius, int duration) {
@@ -317,34 +343,53 @@ public final class ApexArtsManager {
 
     public static void startCoronzonRitual(ServerLevel level, HumNpc caster, Vec3 center) {
         var active = map(level);
-        active.values().removeIf(p -> p.caster.equals(caster.getUUID()) && p.kind.equals(KIND_CORONZON));
+        var previous = active.values().stream().filter(p -> p.caster.equals(caster.getUUID())
+                && p.kind.equals(KIND_CORONZON)).toList();
+        for (var old : previous) {
+            for (UUID anchor : old.anchors) {
+                if (level.getEntity(anchor) instanceof RuneAnchor rune) rune.discard();
+            }
+            active.remove(old.id);
+            Payloads.broadcastApex(level, Payloads.ApexState.remove(old.id, old.caster));
+        }
         UUID id = UUID.randomUUID();
         var phen = new Phenomenon(id, KIND_CORONZON, caster.getUUID(), null,
-                caster.position(), center, 28.0f, level.getGameTime(), 260, 0b1111, 0);
+                caster.position(), center, 28.0f, level.getGameTime(), 260, 0, 0);
         double nodeHp = Math.max(60.0, caster.getMaxHealth() * 0.012);
         for (int i = 0; i < 4; i++) {
-            double ang = i * (Math.PI * 0.5) + 0.38;
-            Vec3 candidate = CombatSkills.ground(level, center.add(Math.cos(ang) * 11.5, 0, Math.sin(ang) * 11.5));
+            Vec3 candidate = CombatSkills.ground(level, coronzonAnchor(center, 0, i));
             var node = BioHum.RUNE.get().create(level);
             if (node != null && WorldEffects.inWorld(level, BlockPos.containing(candidate))) {
                 node.bind(caster, caster.technique());
                 node.expires = level.getGameTime() + 260;
                 node.setPos(candidate);
+                node.setNoGravity(true);
                 var hpAttr = node.getAttribute(Attributes.MAX_HEALTH);
                 if (hpAttr != null) hpAttr.setBaseValue(nodeHp);
                 node.setHealth((float) nodeHp);
                 node.addTag("acabiohum.coronzon_node_" + i);
                 if (level.addFreshEntity(node)) {
                     phen.anchors.add(node.getUUID());
+                    int offset = Mth.clamp((int) Math.round((candidate.y - center.y) * 16.0), -128, 127);
+                    phen.auxData |= (offset & 0xFF) << (i * 8);
+                    phen.stateMask |= 1 << i;
                 } else {
-                    phen.anchors.add(UUID.randomUUID());
+                    phen.anchors.add(phen.id);
                 }
             } else {
-                phen.anchors.add(UUID.randomUUID());
+                phen.anchors.add(phen.id);
             }
         }
-        active.put(id, phen);
-        Payloads.broadcastApex(level, phen.toPayload());
+        if (phen.stateMask != 0) {
+            active.put(id, phen);
+            Payloads.broadcastApex(level, phen.toPayload());
+        }
+    }
+
+    public static Vec3 coronzonAnchor(Vec3 center, int terrainOffsets, int index) {
+        double angle = index * (Math.PI * .5) + .38;
+        double elevation = (byte) (terrainOffsets >>> (index * 8)) / 16.0;
+        return center.add(Math.cos(angle) * 11.5, elevation, Math.sin(angle) * 11.5);
     }
 
     public static void startAliceDoors(ServerLevel level, HumNpc caster, Vec3 doorA, Vec3 doorB) {
@@ -435,7 +480,13 @@ public final class ApexArtsManager {
                         phen.dirty = true;
                     }
                 }
-                case KIND_CORONZON -> tickCoronzon(level, caster, phen, age);
+                case KIND_CORONZON -> {
+                    if (!tickCoronzon(level, caster, phen, age)) {
+                        Payloads.broadcastApex(level, Payloads.ApexState.remove(phen.id, phen.caster));
+                        it.remove();
+                        continue;
+                    }
+                }
                 case KIND_ALICE_DOORS -> tickAliceDoors(level, caster, phen, now);
                 case KIND_AIWASS -> {
                     if (phen.primary.distanceToSqr(caster.position()) > 0.09) {
@@ -479,11 +530,17 @@ public final class ApexArtsManager {
 
     /** Nephthys 65m Inverted Styx Celestial Wave Sea: reverse-quicksand drag on foes + severable causal tributaries! */
     private static void tickNephthysStyx(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
-        phen.primary = caster.position();
-        tickNephthys(level, caster, phen, Math.min(48, age));
+        if (phen.primary.distanceToSqr(caster.position()) > .09) {
+            phen.primary = caster.position();
+            phen.dirty = true;
+        }
+        if (age % 3 == 0) cutNephthysTributaries(level, caster, null, phen, age);
         if (age % 6 == 0) {
-            AABB zone = new AABB(phen.secondary, phen.secondary).inflate(phen.radius, 12.0, phen.radius);
-            for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone, e -> e != caster && caster.validTarget(e))) {
+            Vec3 center = phen.secondary;
+            AABB zone = new AABB(center.x - phen.radius, center.y - .25, center.z - phen.radius,
+                    center.x + phen.radius, center.y + STYX_HEIGHT, center.z + phen.radius);
+            for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone,
+                    e -> e != caster && caster.validTarget(e) && insideCylinder(center, e.position(), phen.radius, STYX_HEIGHT))) {
                 Vec3 pull = phen.secondary.subtract(foe.position()).multiply(1, 0, 1);
                 if (pull.lengthSqr() > 1.0) {
                     Vec3 dir = pull.normalize().scale(0.14);
@@ -499,11 +556,14 @@ public final class ApexArtsManager {
     private static void tickNiangQiankun(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
         phen.primary = caster.position();
         double r = phen.radius;
-        AABB zone = new AABB(phen.secondary, phen.secondary).inflate(r + 2.5, 14.0, r + 2.5);
-        for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone, e -> e != caster && caster.validTarget(e))) {
-            Vec3 delta = foe.position().subtract(phen.secondary).multiply(1, 0, 1);
+        Vec3 center = phen.secondary;
+        AABB zone = new AABB(center.x - r, center.y - .25, center.z - r,
+                center.x + r, center.y + FURNACE_HEIGHT, center.z + r);
+        for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone,
+                e -> e != caster && caster.validTarget(e) && insideCylinder(center, e.position(), r, FURNACE_HEIGHT))) {
+            Vec3 delta = foe.position().subtract(center).multiply(1, 0, 1);
             double dist = delta.length();
-            if (dist >= r - 1.35 && dist <= r + 1.85) {
+            if (dist >= r - FURNACE_WALL_THICKNESS) {
                 Vec3 inward = delta.scale(-1.0 / Math.max(0.1, dist));
                 foe.setDeltaMovement(inward.x * 0.95, 0.28, inward.z * 0.95);
                 foe.hurtMarked = true;
@@ -541,25 +601,56 @@ public final class ApexArtsManager {
             phen.secondary = patient.position();
             phen.dirty = true;
         }
-        if (age >= 12 && age <= 72 && phen.stateMask != 0) {
-            float progress = Mth.clamp((age - 12f) / 48f, 0.05f, 1.0f);
-            for (int i = 0; i < 3; i++) {
-                if ((phen.stateMask & (1 << i)) == 0) continue;
-                Vec3 start = nephthysTributaryStart(phen.secondary, phen.auxData, i);
-                Vec3 head = start.lerp(phen.secondary.add(0, 0.85, 0), progress);
-                var segBox = ObbSweep.Box3D.alongSegment(start, head, 0.85, 1.15);
-                boolean severed = !ObbSweep.collect(level, LivingEntity.class, segBox,
-                        e -> e != caster && e != patient && caster.validTarget(e)).isEmpty()
-                        || !ObbSweep.collect(level, Projectile.class, segBox,
-                        pr -> !pr.onGround() && pr.getOwner() != caster && (pr.getOwner() == null || !caster.ally(pr.getOwner()))).isEmpty();
-                if (severed) {
-                    phen.stateMask &= ~(1 << i);
-                    phen.dirty = true;
-                    Payloads.broadcastApex(level, phen.toPayload());
-                    Payloads.cue(caster, "nephthys_tears", Payloads.Cue.CANCEL, head, head, 1.35f);
+        if (age % 3 == 0 && age <= 72) cutNephthysTributaries(level, caster, patient, phen, age);
+    }
+
+    private static int nearestProtectingTributary(Phenomenon phen, HumNpc victim, double progress) {
+        Vec3 point = victim.getBoundingBox().getCenter();
+        int best = -1;
+        double nearest = 2.75 * 2.75;
+        for (int i = 0; i < 3; i++) {
+            if ((phen.stateMask & (1 << i)) == 0) continue;
+            Vec3 from = nephthysTributaryPoint(phen.secondary, phen.auxData, i, 0);
+            for (int segment = 1; segment <= 5; segment++) {
+                Vec3 to = nephthysTributaryPoint(phen.secondary, phen.auxData, i, progress * segment / 5.0);
+                Vec3 line = to.subtract(from);
+                double t = Math.clamp(point.subtract(from).dot(line) / Math.max(1.0e-6, line.lengthSqr()), 0.0, 1.0);
+                double distance = point.distanceToSqr(from.add(line.scale(t)));
+                if (distance < nearest) {
+                    nearest = distance;
+                    best = i;
                 }
+                from = to;
             }
         }
+        return best;
+    }
+
+    private static void cutNephthysTributaries(ServerLevel level, HumNpc caster, LivingEntity patient,
+                                               Phenomenon phen, long age) {
+        double progress = nephthysTributaryProgress(age);
+        if (progress <= 0 || phen.stateMask == 0) return;
+        int before = phen.stateMask;
+        for (int i = 0; i < 3; i++) {
+            if ((before & (1 << i)) == 0) continue;
+            Vec3 from = nephthysTributaryPoint(phen.secondary, phen.auxData, i, 0);
+            for (int segment = 1; segment <= 5; segment++) {
+                Vec3 to = nephthysTributaryPoint(phen.secondary, phen.auxData, i, progress * segment / 5.0);
+                var hitbox = ObbSweep.Box3D.alongSegment(from, to, .85, 1.15);
+                var foes = ObbSweep.collect(level, LivingEntity.class, hitbox,
+                        e -> e != caster && e != patient && caster.validTarget(e));
+                var projectiles = ObbSweep.collect(level, Projectile.class, hitbox,
+                        p -> !p.onGround() && p.getOwner() != caster && (p.getOwner() == null || !caster.ally(p.getOwner())));
+                if (!foes.isEmpty() || !projectiles.isEmpty()) {
+                    phen.stateMask &= ~(1 << i);
+                    Vec3 contact = (!foes.isEmpty() ? foes.getFirst() : projectiles.getFirst()).position();
+                    Payloads.cue(caster, "nephthys_tears", Payloads.Cue.CANCEL, contact, contact, 1.35f, i, null);
+                    break;
+                }
+                from = to;
+            }
+        }
+        if (phen.stateMask != before) Payloads.broadcastApex(level, phen.toPayload());
     }
 
     private static void completeNephthysTears(ServerLevel level, HumNpc caster, Phenomenon phen) {
@@ -639,7 +730,7 @@ public final class ApexArtsManager {
         }
     }
 
-    private static void tickCoronzon(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
+    private static boolean tickCoronzon(ServerLevel level, HumNpc caster, Phenomenon phen, long age) {
         int mask = 0;
         for (int i = 0; i < phen.anchors.size(); i++) {
             Entity e = level.getEntity(phen.anchors.get(i));
@@ -647,15 +738,13 @@ public final class ApexArtsManager {
                 mask |= (1 << i);
             }
         }
+        if (mask == 0) {
+            Payloads.cue(caster, "coronzon_manifest", Payloads.Cue.CANCEL, phen.secondary, phen.secondary, 2.5f);
+            return false;
+        }
         if (mask != phen.stateMask) {
             phen.stateMask = mask;
-            phen.dirty = true;
             Payloads.broadcastApex(level, phen.toPayload());
-        }
-        if (mask == 0) {
-            phen.stateMask = 0;
-            Payloads.cue(caster, "coronzon_manifest", Payloads.Cue.CANCEL, phen.secondary, phen.secondary, 2.5f);
-            return;
         }
         if (age % 20 == 0) {
             int liveNodes = Integer.bitCount(mask);
@@ -669,9 +758,11 @@ public final class ApexArtsManager {
                 }
             }
         }
+        return true;
     }
 
     private static void tickAliceDoors(ServerLevel level, HumNpc caster, Phenomenon phen, long now) {
+        if (now - phen.started < ALICE_DOOR_OPEN_TICKS) return;
         Vec3 a = phen.primary;
         Vec3 b = phen.secondary;
         transferPortal(level, caster, a, b, now);
@@ -680,25 +771,32 @@ public final class ApexArtsManager {
 
     private static void transferPortal(ServerLevel level, HumNpc caster, Vec3 enter, Vec3 exit, long now) {
         var box = new AABB(enter.x - 1.1, enter.y, enter.z - 1.1, enter.x + 1.1, enter.y + 2.6, enter.z + 1.1);
+        Vec3 outDir = exit.subtract(enter).multiply(1, 0, 1).normalize();
+        if (outDir.lengthSqr() < 1e-4) outDir = new Vec3(0, 0, 1);
+        Vec3 across = outDir.cross(new Vec3(0, 1, 0));
+        Vec3 dest = exit.add(outDir.scale(1.55));
         for (var entity : level.getEntities((Entity) null, box, e -> e.isAlive() && !e.isPassenger() && !e.isVehicle())) {
             if (entity instanceof RuneAnchor) continue;
             if (DOOR_COOLDOWN.getOrDefault(entity.getUUID(), 0L) > now) continue;
-            Vec3 outDir = exit.subtract(enter).multiply(1, 0, 1);
-            if (outDir.lengthSqr() < 1e-4) outDir = new Vec3(0, 0, 1);
-            else outDir = outDir.normalize();
-            Vec3 dest = exit.add(outDir.scale(1.55));
-            DOOR_COOLDOWN.put(entity.getUUID(), now + 22L);
+            Vec3 delta = entity.getBoundingBox().getCenter().subtract(enter);
+            if (Math.abs(delta.dot(across)) > .74 || Math.abs(delta.dot(outDir)) > .45
+                    || delta.y < 0 || delta.y > 2.6) continue;
+            Vec3 from = entity.position().add(0, entity.getBbHeight() * .5, 0);
             if (entity instanceof Projectile proj) {
-                proj.setPos(dest.x, dest.y + 1.1, dest.z);
+                double height = Math.clamp(entity.getY() - enter.y, 0, 2.6);
+                proj.setPos(dest.x, dest.y + height, dest.z);
                 proj.hasImpulse = true;
-                Payloads.cue(caster, "alice_door_bridge", Payloads.Cue.MOVE, enter.add(0, 1.1, 0), dest.add(0, 1.1, 0), 1.2f);
             } else if (Abilities.safeDestination(entity, dest)) {
                 Vec3 vel = entity.getDeltaMovement();
                 entity.teleportTo(dest.x, dest.y, dest.z);
                 entity.setDeltaMovement(vel);
                 entity.hurtMarked = true;
-                Payloads.cue(caster, "alice_door_bridge", Payloads.Cue.MOVE, enter.add(0, 1.1, 0), dest.add(0, 1.1, 0), 1.45f);
+            } else {
+                continue;
             }
+            DOOR_COOLDOWN.put(entity.getUUID(), now + 22L);
+            Payloads.cue(caster, "alice_door_bridge", Payloads.Cue.MOVE, from,
+                    entity.getBoundingBox().getCenter(), 1.2f, -1, entity.getUUID());
         }
     }
 

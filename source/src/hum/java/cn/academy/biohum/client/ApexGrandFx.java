@@ -184,16 +184,13 @@ public final class ApexGrandFx {
         if (fullStyxCanopy) {
             Vec3 skySea = target.add(0, 52.0, 0);
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, skySea, new Vec3(0.06, 1.0, 0.08),
-                    8.0, 34.0, 2.4, 28, -age * 0.016f, 0x1b4965, 0x89c2d9, false, 0.84f);
-            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, skySea.add(0, -1.8, 0), new Vec3(0, 1, 0),
-                    30.0, 35.2, 1.2, 28, age * 0.012f, 0xd9b24c, 0xfff8d6, true, 0.94f);
-            // Rising reverse-gravity golden Styx teardrops outside central 4m combat sightline
-            for (int d = 0; d < 8; d++) {
-                double ang = d * (Math.PI * 0.25) + age * 0.028;
+                    24.0, 33.0, 0.40, 24, -age * 0.016f, 0x143348, 0x5a8ea1, false, 0.24f);
+            for (int d = 0; d < 6; d++) {
+                double ang = d * (Math.PI / 3.0) + age * 0.028;
                 double r = 5.5 + (d % 3) * 6.5;
                 double rise = (age * 0.35 + d * 6.0) % 44.0;
                 Vec3 drop = target.add(Math.cos(ang) * r, 1.4 + rise, Math.sin(ang) * r);
-                GrandMeshKit.sculptedSphere(buffers, pose, drop, 0.28, 4, 6, 0x62d4ff, 0xfff6cc, false, true, 0.85f);
+                GrandMeshKit.sculptedSphere(buffers, pose, drop, 0.22, 4, 6, 0x5cafc3, 0xabdddf, false, false, 0.64f);
             }
         } else if (age < 22f) {
             float dropFall = Mth.clamp(age / 14f, 0f, 1f);
@@ -202,34 +199,25 @@ public final class ApexGrandFx {
         }
 
         // Ground-level Styx Confluence Vortex Basin (annular water ring keeping target feet/body visible)
-        double basinOuter = fullStyxCanopy ? Math.max(4.8, st.radius() * 0.58) : 2.65;
+        double basinOuter = fullStyxCanopy ? 3.1 : 2.65;
         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, target.add(0, 0.10, 0), new Vec3(0, 1, 0),
-                1.05, basinOuter, 0.22, 24, -age * 0.045f, 0x184e6e, 0x89e2f5, false, 0.82f * (1f - t * 0.2f));
-        GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, target, basinOuter, false, null,
-                -age * 0.8f, 0x3bb8e0, 0x143e54, 0xfff3b8, 0.72f * (1f - t * 0.2f));
+                basinOuter * 0.66, basinOuter, 0.10, 24, -age * 0.045f, 0x184e6e, 0x599fb1, false, 0.46f * (1f - t * 0.2f));
 
         // 3 Thick Banked Volumetric Styx Tributary Rivers converging upstream into the central basin!
-        if (age >= 6f) {
-            float flow = Mth.clamp((age - 6f) / 34f, 0.12f, 1.0f);
+        if (age >= 12f) {
+            float flow = Mth.clamp((age - 12f) / 48f, 0.05f, 1.0f);
             for (int i = 0; i < 3; i++) {
                 boolean intact = (st.stateMask() & (1 << i)) != 0;
-                Vec3 start = ApexArtsManager.nephthysTributaryStart(st.secondary(), st.auxData(), i).subtract(cam);
-                Vec3 toCenter = target.subtract(start);
-                Vec3 perp = new Vec3(-toCenter.z, 0, toCenter.x);
-                if (perp.lengthSqr() > 1e-4) perp = perp.normalize();
-                Vec3 dest = target.subtract(toCenter.lengthSqr() > 1.0 ? toCenter.normalize().scale(1.05) : Vec3.ZERO);
-
-                double limit = intact ? flow : Math.min(flow, 0.44f);
+                double limit = intact ? flow : Math.min(flow, 0.20f);
                 var riverPath = new ArrayList<Vec3>(8);
                 for (int k = 0; k < 8; k++) {
                     double q = (k / 7.0) * limit;
-                    double meander = Math.sin(q * Math.PI * 2.0 + i * 1.4) * 1.15 * (1.0 - q * 0.65);
-                    double lift = (i == 2 ? Math.sin(q * Math.PI) * 0.48 : 0.06);
-                    riverPath.add(start.lerp(dest, q).add(perp.scale(meander)).add(0, lift, 0));
+                    Vec3 point = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, q);
+                    riverPath.add(point.subtract(cam).add(0, -0.30, 0));
                 }
                 GrandMeshKit.volumetricRiverChannel(buffers, pose, riverPath,
-                        intact ? (fullStyxCanopy ? 0.96 : 0.68) : 0.34,
-                        intact ? 0.46 : 0.18,
+                        intact ? (fullStyxCanopy ? 1.02 : 0.68) : 0.34,
+                        intact ? 0.50 : 0.13,
                         age + i * 7f, intact, intact ? 0.92f : 0.42f);
             }
         }
@@ -343,22 +331,25 @@ public final class ApexGrandFx {
         Vec3 center = st.secondary().subtract(cam);
         Vec3 crown = center.add(0, 21.0, 0);
         int mask = st.stateMask();
+        if (mask == 0) return;
 
         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, crown, new Vec3(0, 1, 0),
-                7.5, 15.5, 1.4, 24, -age * 0.02f, 0x480ca8, 0xf72585, false, 0.84f);
-        for (int s = 0; s < 10; s++) {
-            double ang = s * (Math.PI * 0.2) + age * 0.022;
+                9.2, 14.5, 0.48, 24, -age * 0.02f, 0x290d59, 0xae365a, false, 0.52f);
+        for (int s = 0; s < 6; s++) {
+            double ang = s * (Math.PI / 3.0) + age * 0.022;
             double r = 6.8 + (s % 2) * 3.6;
-            GrandMeshKit.sculptedSphere(buffers, pose, crown.add(Math.cos(ang) * r, (s - 4.5) * 0.85, Math.sin(ang) * r),
-                    0.78, 5, 8, 0x240046, 0xff4d6d, true, false, 0.90f);
+            GrandMeshKit.sculptedSphere(buffers, pose, crown.add(Math.cos(ang) * r, (s - 2.5) * 0.85, Math.sin(ang) * r),
+                    0.46, 5, 8, 0x240046, 0xbd4566, false, false, 0.70f);
         }
 
         for (int i = 0; i < 4; i++) {
             double ang = i * (Math.PI * 0.5) + 0.38;
-            Vec3 nodePos = center.add(Math.cos(ang) * 11.5, 0.0, Math.sin(ang) * 11.5);
+            Vec3 nodePos = ApexArtsManager.coronzonAnchor(st.secondary(), st.auxData(), i).subtract(cam);
             Vec3 crownHook = crown.add(Math.cos(ang) * 8.2, -0.6, Math.sin(ang) * 8.2);
             boolean alive = (mask & (1 << i)) != 0;
-            GrandMeshKit.sculptedAbyssPylonAndChain(buffers, pose, nodePos, crownHook, alive, age, 0f, 0.92f);
+            if (alive) {
+                GrandMeshKit.sculptedAbyssPylonAndChain(buffers, pose, nodePos, crownHook, age, 0.84f);
+            }
         }
     }
 
@@ -367,8 +358,10 @@ public final class ApexGrandFx {
                                               Vec3 cam, float age) {
         Vec3 a = st.primary().subtract(cam);
         Vec3 b = st.secondary().subtract(cam);
-        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, a, b.subtract(a), age, 0xe8ba54, 0xff4d6d, 0.95f);
-        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, b, a.subtract(b), age + 11f, 0x61b8ff, 0x7209b7, 0.95f);
+        float open = Mth.clamp(age / ApexArtsManager.ALICE_DOOR_OPEN_TICKS, 0f, 1f);
+        open = open * open * (3f - 2f * open);
+        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, a, b.subtract(a), open, 0xe8ba54, 0xff4d6d, 0.95f);
+        GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, b, a.subtract(b), open, 0x61b8ff, 0x7209b7, 0.95f);
 
         double span = a.distanceTo(b);
         if (span > 1.5) {
@@ -379,7 +372,7 @@ public final class ApexGrandFx {
                 bridgePts.add(a.lerp(b, q).add(0, 2.85 + arch, 0));
             }
             SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, bridgePts, 0.38, 0.12,
-                    0xf2d179, 0x3f2c66, 0xfff7d6, 0.78f);
+                    0xf2d179, 0x3f2c66, 0xfff7d6, 0.62f * open);
         }
     }
 
@@ -387,7 +380,7 @@ public final class ApexGrandFx {
                                                  Vec3 cam, float age) {
         Vec3 center = st.primary().subtract(cam).add(0, 2.8, 0);
         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, new Vec3(0.15, 1.0, -0.1),
-                2.6, 4.4, 0.38, 24, age * 0.04f, 0xf2ebd9, 0xffffff, true, 0.92f);
+                3.98, 4.4, 0.24, 24, age * 0.04f, 0x93918d, 0xd6d4c8, true, 0.92f);
         GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, st.primary().subtract(cam), Math.min(22.0, st.radius() * 0.48),
                 false, null, age * 0.6f, 0xe6dec8, 0x4f4a3d, 0xfffff0, 0.66f);
     }
@@ -404,16 +397,23 @@ public final class ApexGrandFx {
             return true;
         }
         if (cue.skill().equals("comet_mudra_crash")) {
-            // Pull Buddha palm higher (stopping at y + 5.2m overhead) & sleeker scale so target & caster stay clear!
-            Vec3 skyStart = to.add(-5.5, 28.0, -5.5);
-            Vec3 palmPos = skyStart.lerp(to.add(0, 5.2, 0), Mth.clamp(t * 2.1f, 0.15f, 1.0f));
-            GrandMeshKit.sculptedBuddhaPalm(buffers, pose, palmPos, to.subtract(skyStart).normalize(),
-                    5.6, 0xe0a938, 0xfff8dc);
-            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, Math.max(4.8, cue.size() * (0.4 + 0.6 * t)),
-                    false, null, t * 24f, 0xffb703, 0x5c2b12, 0xffffe0, alpha * 0.84f);
+            if (cue.cue() == Payloads.Cue.BEAM) {
+                // The server resolves the impact on release. Keep the palm at the contact pose
+                // while the target reacts, then lift it back along the same vector.
+                Vec3 axis = ContactFx.direction(from, to);
+                Vec3 palm = to.subtract(axis.scale(4.35 + 17.0 * t * t));
+                double scale = 5.1 * (1.0 - 0.59 * t * t);
+                GrandMeshKit.sculptedBuddhaPalm(buffers, pose, palm, axis, scale, 0xad7b27, 0xffd58a);
+            } else if (cue.cue() == Payloads.Cue.IMPACT) {
+                GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, Math.max(1.0, cue.size() * t),
+                        false, null, t * 24f, 0xd8a24d, 0x5c2b12, 0xffe8ba, alpha * 0.62f);
+                ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to,
+                        new Vec3(0, 1, 0), 11, 2.4, cue.started(), t, alpha * .81f, 0x654628, 0xffcf7d);
+            }
             return true;
         }
         if (cue.skill().equals("tectonic_clap_convergence")) {
+            if (cue.cue() != Payloads.Cue.IMPACT) return true;
             for (int s : new int[]{-1, 1}) {
                 // Stop outside ±3.0m so target in the middle remains 100% visible!
                 double distOut = Mth.lerp(Mth.clamp(t * 1.8f, 0f, 1f), 9.5, 3.0);
@@ -424,6 +424,7 @@ public final class ApexGrandFx {
                     false, null, t * 25f, 0xe8a838, 0x593411, 0xfff8dc, alpha * 0.84f);
             return true;
         }
+        if (cue.cue() != Payloads.Cue.BEAM && cue.cue() != Payloads.Cue.FIELD) return true;
         // vajra_palm_shock / sutra_pillar_cage / priest_earth_wave: frame palm behind/above caster shoulder
         Vec3 dir = to.subtract(from).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : to.subtract(from).normalize();
         Vec3 framedPalm = from.subtract(dir.scale(1.35)).add(0, 2.35, 0);
@@ -443,15 +444,7 @@ public final class ApexGrandFx {
             return true;
         }
         if (cue.skill().equals("inverted_styx_deluge")) {
-            // Surging 3D banked Styx deluge channels converging across ground toward `to`
-            for (int k = 0; k < 4; k++) {
-                double ang = k * (Math.PI * 0.5) + 0.42;
-                Vec3 outer = to.add(Math.cos(ang) * Math.max(7.5, cue.size() * 0.85), 0.05, Math.sin(ang) * Math.max(7.5, cue.size() * 0.85));
-                Vec3 inner = to.add(Math.cos(ang) * 1.45, 0.12, Math.sin(ang) * 1.45);
-                Vec3 mid = outer.lerp(inner, 0.5).add(-Math.sin(ang) * 1.3, 0.22, Math.cos(ang) * 1.3);
-                GrandMeshKit.volumetricRiverChannel(buffers, pose, List.of(outer, mid, inner),
-                        0.85, 0.48, t * 24f + k * 5f, true, alpha * 0.90f);
-            }
+            // The persistent state owns all three real channels and their individual cut states.
             return true;
         }
         if (cue.skill().equals("linen_lash_cadence")) {
@@ -485,7 +478,12 @@ public final class ApexGrandFx {
     private static boolean drawNiangCosmicCue(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                               Vec3 from, Vec3 to, float t, float alpha) {
         if (cue.skill().equals("qiankun_furnace_dome")) {
-            GrandMeshKit.sculptedBaguaFurnace(buffers, pose, to, Math.max(4.5, cue.size() * 0.75), t * 30f, alpha * 0.92f);
+            if (cue.cue() == Payloads.Cue.PARRY || cue.cue() == Payloads.Cue.IMPACT) {
+                Vec3 inward = ContactFx.direction(from, to);
+                ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, from,
+                        inward.add(0, .34, 0).normalize(), 8, 1.38, cue.time(), t,
+                        alpha * 0.84f, 0xbb5d25, 0xffdb98);
+            }
             return true;
         }
         if (cue.skill().equals("five_thunder_sky_pillar")) {
@@ -541,8 +539,18 @@ public final class ApexGrandFx {
                     0xf2ebd9, 0x575142, 0xfffff8, t * 5f, alpha * 0.88f);
             return true;
         }
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(0, 2.3, 0), new Vec3(0, 1, 0),
-                2.2, Math.max(3.8, cue.size() * 0.48), 0.35, 24, t * 3f, 0xf2ebd9, 0xffffff, true, alpha * 0.85f);
+        if (cue.cue() == Payloads.Cue.FIELD && cue.skill().equals("aiwass_manifest")) return true;
+        if (cue.cue() == Payloads.Cue.FIELD || cue.cue() == Payloads.Cue.RELEASE) {
+            if (cue.cue() == Payloads.Cue.RELEASE && cue.size() <= 1.05f) return true;
+            double radius = Math.max(3.8, cue.size() * 0.48);
+            Vec3 center = to.add(0, 2.3, 0);
+            Vec3 tilt = new Vec3(0.18, 1, -0.12);
+            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, tilt,
+                    Math.max(2.9, radius - 0.44), radius, 0.20, 24, t * 3f, 0x97968c, 0xe1dbbf, true, alpha * 0.82f);
+        } else if (cue.cue() == Payloads.Cue.IMPACT) {
+            ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to,
+                    ContactFx.direction(from, to), 6, 0.64, cue.started(), t, alpha, 0x7f7b67, 0xfff3cd);
+        }
         return true;
     }
 
@@ -624,25 +632,33 @@ public final class ApexGrandFx {
      */
     private static boolean drawCoronzonFlamingSword(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                                     Vec3 from, Vec3 to, float t, float alpha) {
+        if (cue.cue() == Payloads.Cue.CANCEL) {
+            if (cue.subject() != null) {
+                GrandMeshKit.voronoiConceptShatter(buffers, pose, from.add(0, .54, 0), 1.50,
+                        9, 0xb94f69, t, alpha * .74f);
+            }
+            return true;
+        }
+        if (cue.skill().equals("adikalika") || cue.skill().equals("coronzon_manifest")) {
+            if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.TERRAIN) {
+                ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to,
+                        new Vec3(0, 1, 0), 8, 0.82, cue.time(), t, alpha * 0.64f, 0x6c2948, 0xf6a467);
+            }
+            return true;
+        }
         if (cue.skill().equals("abyss_hair_lance") && from.distanceToSqr(to) > 0.5) {
             GrandMeshKit.prismaticBeamTube(buffers, pose, from, to, 0.12, 0.36, 6,
                     0xb5179e, 0x240046, 0xffd166, t * 7f, alpha * 0.90f);
             return true;
         }
 
-        if (cue.skill().equals("adikalika") || cue.skill().equals("qliphoth_shell_rupture") || cue.skill().equals("coronzon_manifest")) {
-            double ringR = Math.max(7.5, Math.min(14.5, cue.size() * 0.72));
-            Vec3 crown = to.add(0, 19.5, 0);
-            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, crown, new Vec3(0, 1, 0),
-                    ringR * 0.48, ringR * 0.92, 1.1, 20, -t * 2.4f, 0x480ca8, 0xf72585, false, alpha * 0.84f);
-            float burst = cue.skill().equals("coronzon_manifest") ? 0f : Mth.clamp((t - 0.18f) * 1.35f, 0f, 1f);
-            for (int i = 0; i < 4; i++) {
-                double ang = i * (Math.PI * 0.5) + 0.42;
-                Vec3 pylon = to.add(Math.cos(ang) * ringR, 0.0, Math.sin(ang) * ringR);
-                Vec3 hook = crown.add(Math.cos(ang) * ringR * 0.55, -0.5, Math.sin(ang) * ringR * 0.55);
-                GrandMeshKit.sculptedAbyssPylonAndChain(buffers, pose, pylon, hook, true, t * 25f, burst, alpha * 0.92f);
+        if (cue.skill().equals("qliphoth_shell_rupture")) {
+            if (cue.cue() == Payloads.Cue.FIELD) {
+                double radius = Math.max(1.5, cue.size() * (1.0 - 0.74 * t));
+                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                        radius * .91, radius, .12, 16, -t * 2.0f, 0x39103b, 0xe35773, false, alpha * .69f);
             }
-            if (cue.skill().equals("coronzon_manifest")) return true;
+            return true;
         }
 
         Vec3 skyTop = to.add(0, 30.0, 0);
@@ -657,15 +673,23 @@ public final class ApexGrandFx {
     /** Alice Anotherbible (T6): Deep 3D Architectural Doors cutting through space! */
     private static boolean drawAliceCue(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                         Vec3 from, Vec3 to, float t, float alpha) {
-        if (cue.cue() == Payloads.Cue.MOVE || cue.cue() == Payloads.Cue.REFLECT
-                || cue.skill().equals("wonderland_link") || cue.skill().equals("wonderland_corridor")) {
-            Vec3 dir = to.subtract(from).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : to.subtract(from);
-            GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, from, dir, t * 20f, 0xe8ba54, 0x7209b7, alpha);
-            if (from.distanceToSqr(to) > 2.25) {
-                GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, to, dir.scale(-1.0), t * 20f + 7f, 0x61b8ff, 0xff4d6d, alpha);
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose,
-                        List.of(from.add(0, 2.8, 0), from.lerp(to, 0.5).add(0, 4.4, 0), to.add(0, 2.8, 0)),
-                        0.34 * (1 - 0.4 * t), 0.11, 0xf5cf6b, 0x3b2861, 0xfff9db, alpha * 0.82f);
+        if (cue.skill().equals("alice_door_bridge")) {
+            if (cue.cue() == Payloads.Cue.MOVE) {
+                Vec3 axis = ContactFx.direction(from, to);
+                var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+                ContactFx.spray(ink, pose, from, axis, 5, .63, cue.time(), t, alpha, 0x93633e, 0xffdca6);
+                ContactFx.spray(ink, pose, to, axis, 5, .84, cue.time(), t, alpha, 0x4f6db6, 0xc8edff);
+            }
+            return true;
+        }
+        if (cue.skill().equals("wonderland_link") || cue.skill().equals("wonderland_corridor")) {
+            if (cue.cue() == Payloads.Cue.TERRAIN) {
+                ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to.add(0, .29, 0),
+                        new Vec3(0, 1, 0), 3, .38, cue.time(), t, alpha, 0x613b85, 0xe8cbff);
+            } else if (cue.cue() == Payloads.Cue.FIELD) {
+                double radius = Math.max(1.0, cue.size());
+                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(0, 0.08, 0), new Vec3(0, 1, 0),
+                        radius - .13, radius, .08, 20, t, 0x7760a5, 0xb4a8e2, false, alpha * .62f);
             }
             return true;
         }

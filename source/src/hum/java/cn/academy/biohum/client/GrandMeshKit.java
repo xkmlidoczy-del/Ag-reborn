@@ -1,5 +1,6 @@
 package cn.academy.biohum.client;
 
+import cn.academy.biohum.ApexArtsManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
@@ -110,12 +111,13 @@ public final class GrandMeshKit {
             Vec3 lift = n.scale(thickness * 0.5);
 
             if (goldRelief) {
-                BioCosmicShaders.quadCelestialGold(buffers, pose,
+                float panelAlpha = alpha * nearCameraFade(in0.lerp(out1, 0.5));
+                BioCosmicShaders.quadCelestialGoldVeil(buffers, pose,
                         in0.add(lift), in1.add(lift), out1.add(lift), out0.add(lift), n,
-                        (float) (u0 * 6.0), 0f, (float) (u1 * 6.0), 1f, primaryRgb, accentRgb);
-                BioCosmicShaders.quadCelestialGold(buffers, pose,
+                        (float) (u0 * 6.0), 0f, (float) (u1 * 6.0), 1f, primaryRgb, accentRgb, panelAlpha);
+                BioCosmicShaders.quadCelestialGoldVeil(buffers, pose,
                         out0.subtract(lift), out1.subtract(lift), out1.add(lift), out0.add(lift), r0,
-                        (float) (u0 * 6.0), 0f, (float) (u1 * 6.0), 1f, primaryRgb, accentRgb);
+                        (float) (u0 * 6.0), 0f, (float) (u1 * 6.0), 1f, primaryRgb, accentRgb, panelAlpha);
             } else {
                 BioCosmicShaders.quadCosmicPortal(buffers, pose,
                         in0, in1, out1, out0, (float) u0, 0.1f, (float) u1, 0.9f, primaryRgb, accentRgb, effAlpha);
@@ -323,24 +325,45 @@ public final class GrandMeshKit {
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
         Vec3 up = new Vec3(0, 1, 0);
 
-        double bellyR = Math.max(2.6, radius * 0.78);
-        double lidHeight = Math.min(8.2, 4.4 + radius * 0.28);
+        double bellyR = Math.max(2.2, radius * 0.67);
+        double lidHeight = Math.min(ApexArtsManager.FURNACE_HEIGHT - .8, 4.4 + radius * 0.24);
 
-        // 1. Heated Eight-Trigram Crucible Floor Rim (low, crisp, non-blinding)
-        cosmicPlanetaryRing(buffers, pose, groundCenterCamRel.add(0, 0.08, 0), up,
-                bellyR * 0.72, bellyR * 1.04, 0.16, 16, age * 0.015f, 0x9e5a24, 0xffd166, true, effAlpha);
+        // A thin ember line marks the exact outer radius of the repulsion band.
+        double inner = Math.max(0, radius - ApexArtsManager.FURNACE_WALL_THICKNESS);
+        for (int i = 0; i < 48; i++) {
+            double a0 = i * (Math.PI / 24.0), a1 = (i + 1) * (Math.PI / 24.0);
+            Vec3 d0 = new Vec3(Math.cos(a0), 0, Math.sin(a0));
+            Vec3 d1 = new Vec3(Math.cos(a1), 0, Math.sin(a1));
+            Vec3 outer0 = groundCenterCamRel.add(d0.scale(radius)).add(0, .12, 0);
+            Vec3 outer1 = groundCenterCamRel.add(d1.scale(radius)).add(0, .12, 0);
+            Vec3 inner0 = groundCenterCamRel.add(d0.scale(inner)).add(0, .075, 0);
+            Vec3 inner1 = groundCenterCamRel.add(d1.scale(inner)).add(0, .075, 0);
+            float edgeFade = alpha * nearCameraFade(outer0.lerp(outer1, 0.5));
+            float heat = 0.39f + 0.17f * Mth.sin(age * .24f + i * .73f);
+            int outer = BioGrandMaterial.argb(0xe07832, edgeFade * heat, outer0);
+            int clear = BioGrandMaterial.argb(0x572039, edgeFade * .075f, inner0);
+            quadGrad(sheath, pose, inner0, inner1, outer1, outer0, clear, outer);
+        }
 
         // 2. Three Heavy Sculpted Bronze Cauldron Tripod Legs (`三足鼎立`)
         for (int leg = 0; leg < 3; leg++) {
             double ang = leg * (2.0 * Math.PI / 3.0) + 0.52;
             Vec3 radial = new Vec3(Math.cos(ang), 0, Math.sin(ang));
             Vec3 tang = new Vec3(-radial.z, 0, radial.x);
-            int bronze = BioGrandMaterial.shadeAnalytical(radial.x, 0.45, radial.z, groundCenterCamRel, 0x8f5b28, 0xffe099, 2.2, 1.0f);
-            int darkBronze = BioGrandMaterial.shadeAnalytical(-radial.x, 0.2, -radial.z, groundCenterCamRel, 0x3b2416, 0x8f5b28, 1.8, 1.0f);
-            Vec3 foot = groundCenterCamRel.add(radial.scale(bellyR * 1.05)).add(0, 0.55, 0);
-            Vec3 knee = groundCenterCamRel.add(radial.scale(bellyR * 1.12)).add(0, 1.35, 0);
-            drawOrientedSlab(solid, pose, foot, radial, tang, up, 0.34, 0.55, 0.28, bronze, darkBronze, darkBronze);
-            drawOrientedSlab(solid, pose, knee, radial, tang, up, 0.42, 0.36, 0.34, bronze, bronze, darkBronze);
+            int bronze = BioGrandMaterial.shadeAnalytical(radial.x, .55, radial.z, groundCenterCamRel, 0xaf7749, 0xd1a36a, 1.45, 1.0f);
+            int darkBronze = BioGrandMaterial.shadeAnalytical(-radial.x, .22, -radial.z, groundCenterCamRel, 0x412b27, 0x765340, 1.22, 1.0f);
+            Vec3 foot = groundCenterCamRel.add(radial.scale(bellyR * 1.13)).add(0, 0.28, 0);
+            Vec3 knee = groundCenterCamRel.add(radial.scale(bellyR * 1.09)).add(0, 0.98, 0);
+            Vec3 root = groundCenterCamRel.add(radial.scale(bellyR * .94)).add(0, 1.67, 0);
+            Vec3 shin = knee.subtract(foot).normalize();
+            Vec3 thigh = root.subtract(knee).normalize();
+            double scale = Mth.clamp(bellyR * .105, .40, 1.23);
+            drawOrientedSlab(solid, pose, foot.add(0, -.08, 0), radial, tang, up,
+                    scale * .79, .20, scale * .90, bronze, darkBronze, darkBronze);
+            drawOrientedSlab(solid, pose, foot.lerp(knee, .5), shin, tang, shin.cross(tang),
+                    scale * .55, scale * .47, foot.distanceTo(knee) * .5 + .12, bronze, darkBronze, darkBronze);
+            drawOrientedSlab(solid, pose, knee.lerp(root, .5), thigh, tang, thigh.cross(tang),
+                    scale * .71, scale * .59, knee.distanceTo(root) * .5 + .12, bronze, bronze, darkBronze);
         }
 
         // 3. Lower Octagonal Cauldron Belly Apron (y = 0.45..1.35m) + 8 Recessed Glowing Bagua Tuyere Fire-Vents!
@@ -354,37 +377,53 @@ public final class GrandMeshKit {
 
             Vec3 b0 = groundCenterCamRel.add(r0.scale(bellyR * 0.94)).add(0, 0.42, 0);
             Vec3 b1 = groundCenterCamRel.add(r1.scale(bellyR * 0.94)).add(0, 0.42, 0);
-            Vec3 m0 = groundCenterCamRel.add(r0.scale(bellyR * 1.04)).add(0, 1.12, 0);
-            Vec3 m1 = groundCenterCamRel.add(r1.scale(bellyR * 1.04)).add(0, 1.12, 0);
-
-            int wallCol = BioGrandMaterial.shadeAnalytical(rMid.x, 0.35, rMid.z, m0, 0x4a2545, 0xd49b38, 2.0, 1.0f);
+            Vec3 m0 = groundCenterCamRel.add(r0.scale(bellyR * 1.01)).add(0, 1.29, 0);
+            Vec3 m1 = groundCenterCamRel.add(r1.scale(bellyR * 1.01)).add(0, 1.29, 0);
+            Vec3 t0 = groundCenterCamRel.add(r0.scale(bellyR * .98)).add(0, 1.73, 0);
+            Vec3 t1 = groundCenterCamRel.add(r1.scale(bellyR * .98)).add(0, 1.73, 0);
+            int wallCol = BioGrandMaterial.shadeAnalytical(rMid.x, 0.35, rMid.z, m0, 0x51312b, 0xb27758, 1.42, 1.0f);
+            int trim = BioGrandMaterial.shadeAnalytical(rMid.x, 0.64, rMid.z, m0, 0xa16138, 0xc69e69, 1.45, 1.0f);
             quad(solid, pose, b0, b1, m1, m0, wallCol);
+            quad(solid, pose, m0, m1, t1, t0, trim);
 
             // Bagua Vent Tuyere Window (`风火眼`) in the middle of each octagonal belly facet
-            Vec3 vL = b0.lerp(b1, 0.34).add(0, 0.22, 0).add(rMid.scale(0.05));
-            Vec3 vR = b0.lerp(b1, 0.66).add(0, 0.22, 0).add(rMid.scale(0.05));
+            Vec3 vL = b0.lerp(b1, 0.38).lerp(m0.lerp(m1, .38), .56).add(rMid.scale(0.08));
+            Vec3 vR = b0.lerp(b1, 0.62).lerp(m0.lerp(m1, .62), .56).add(rMid.scale(0.08));
             BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
-                    vL, vR, vR.add(0, 0.34, 0), vL.add(0, 0.34, 0),
-                    0f, 0f, 1f, 1f, 0xffd166, 0x9d4edd, effAlpha * 0.85f);
+                    vL, vR, vR.add(0, 0.28, 0).add(rMid.scale(.10)), vL.add(0, 0.28, 0).add(rMid.scale(.10)),
+                    0f, 0f, 1f, 1f, 0xffb66e, 0xc26831, effAlpha * 0.79f);
         }
 
         // 4. Two Sculpted Cauldron Ear Handles (`双耳`) + 4 Slender Corner Pillars (keeps y = 1.2..4.2m wide open!)
         for (int h = 0; h < 4; h++) {
             double ang = h * (Math.PI * 0.5) + 0.39;
             Vec3 rDir = new Vec3(Math.cos(ang), 0, Math.sin(ang));
-            Vec3 pBot = groundCenterCamRel.add(rDir.scale(bellyR * 1.02)).add(0, 1.12, 0);
+            Vec3 pBot = groundCenterCamRel.add(rDir.scale(bellyR * 1.02)).add(0, 1.73, 0);
             Vec3 pTop = groundCenterCamRel.add(rDir.scale(bellyR * 0.86)).add(0, lidHeight - 0.4, 0);
             SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(pBot, pBot.lerp(pTop, 0.5).add(rDir.scale(0.28)), pTop),
-                    0.16, 0.14, 0xc99432, 0x3c1642, 0xffe8a3, effAlpha * 0.92f);
+                    0.13, 0.13, 0x916240, 0x352231, 0xbda176, effAlpha * 0.80f);
         }
 
         // 5. Tiered Crown Furnace Neck & Floating Eight-Trigram Lid (`炉口与悬空炉盖`)
         Vec3 neck = groundCenterCamRel.add(0, lidHeight - 0.35, 0);
         Vec3 crownLid = groundCenterCamRel.add(0, lidHeight + 0.55 + 0.16 * Math.sin(age * 0.12), 0);
-        cosmicPlanetaryRing(buffers, pose, neck, up, bellyR * 0.64, bellyR * 0.88, 0.34,
-                8, 0f, 0xb5832c, 0xffe699, true, effAlpha);
-        cosmicPlanetaryRing(buffers, pose, crownLid, up, bellyR * 0.18, bellyR * 0.62, 0.42,
-                8, -age * 0.025f, 0x7b2cbf, 0xffd166, true, effAlpha);
+        for (int i = 0; i < 8; i++) {
+            double a0 = i * Math.PI * .25, a1 = (i + 1) * Math.PI * .25;
+            Vec3 d0 = new Vec3(Math.cos(a0), 0, Math.sin(a0));
+            Vec3 d1 = new Vec3(Math.cos(a1), 0, Math.sin(a1));
+            Vec3 rim0 = neck.add(d0.scale(bellyR * .93));
+            Vec3 rim1 = neck.add(d1.scale(bellyR * .93));
+            Vec3 shoulder0 = crownLid.add(d0.scale(bellyR * .71));
+            Vec3 shoulder1 = crownLid.add(d1.scale(bellyR * .71));
+            Vec3 cap = crownLid.add(0, 0.47, 0);
+            Vec3 side = d0.add(d1).normalize();
+            int rim = BioGrandMaterial.shadeAnalytical(side.x, .55, side.z, neck, 0x88543b, 0xbd8760, 1.43, 1.0f);
+            int lid = BioGrandMaterial.shadeAnalytical(side.x, .70, side.z, crownLid, 0x553e5a, 0xb29385, 1.56, 1.0f);
+            quad(solid, pose, rim0, rim1, shoulder1, shoulder0, rim);
+            quad(solid, pose, shoulder0, shoulder1, cap, cap, lid);
+        }
+        cosmicPlanetaryRing(buffers, pose, neck, up, bellyR * .89, bellyR * .93, .075,
+                8, 0f, 0xb77049, 0xfcbd87, true, effAlpha * .59f);
 
         // Subtle rising violet-gold alchemical heat shimmer column inside upper lid throat only
         int heatBot = BioGrandMaterial.argb(0x7b2cbf, effAlpha * 0.26f, neck);
@@ -399,10 +438,10 @@ public final class GrandMeshKit {
 
     /**
      * Alice Anotherbible (T6): Deep-Recessed 3D Architectural Doorframe (`0.54m` jamb & lintel depth,
-     * molded entablature crown, stepped threshold sill, 38-deg ajar paneled door leaf, and spatial occlusion backplate).
+     * molded entablature crown, stepped threshold sill, hinged door leaf, and spatial portal).
      */
     public static void sculptedArchitecturalDoor(MultiBufferSource buffers, PoseStack.Pose pose,
-                                                 Vec3 baseCamRel, Vec3 towardOther, float age,
+                                                 Vec3 baseCamRel, Vec3 towardOther, float opening,
                                                  int frameRgb, int portalRgb, float alpha) {
         float effAlpha = alpha * nearCameraFade(baseCamRel);
         if (effAlpha <= 0.02f) return;
@@ -445,16 +484,18 @@ public final class GrandMeshKit {
         // 4. Recessed Cosmic Abyss Portal Plane + Dark Occlusion Backplate inside the deep frame reveal
         Vec3 p0 = baseCamRel.subtract(right.scale(innerHalfW)).add(up.scale(0.12)).subtract(fwd.scale(0.06));
         Vec3 p1 = baseCamRel.add(right.scale(innerHalfW)).add(up.scale(0.12)).subtract(fwd.scale(0.06));
-        BioCosmicShaders.quadCosmicPortal(buffers, pose,
-                p0, p1, p1.add(0, doorH - 0.08, 0), p0.add(0, doorH - 0.08, 0),
-                0f, 0f, 1f, 1f, portalRgb, frameRgb, effAlpha * 0.94f);
+        if (opening > .05f) {
+            BioCosmicShaders.quadCosmicPortal(buffers, pose,
+                    p0, p1, p1.add(0, doorH - 0.08, 0), p0.add(0, doorH - 0.08, 0),
+                    0f, 0f, 1f, 1f, portalRgb, frameRgb, effAlpha * 0.73f * opening);
+        }
 
-        // 5. 3D Paneled Door Leaf swung ajar on left hinge by ~38 degrees (gives unmistakable door silhouette!)
-        double ajar = 0.66 + 0.06 * Math.sin(age * 0.08);
+        // Retain a clear doorway at the server's trigger width when the leaf reaches its open pose.
+        double ajar = Mth.clamp(opening, 0f, 1f) * (Math.PI * .53);
         Vec3 hinge = baseCamRel.subtract(right.scale(innerHalfW)).add(fwd.scale(jambDepth * 0.65)).add(up.scale(0.12));
         Vec3 leafRight = right.scale(Math.cos(ajar)).add(fwd.scale(Math.sin(ajar)));
         Vec3 leafNormal = fwd.scale(Math.cos(ajar)).subtract(right.scale(Math.sin(ajar)));
-        double leafHalfW = innerHalfW * 0.72;
+        double leafHalfW = innerHalfW * 0.974;
         Vec3 leafCenter = hinge.add(leafRight.scale(leafHalfW)).add(up.scale((doorH - 0.12) * 0.5));
         int leafCol = BioGrandMaterial.shadeAnalytical(leafNormal.x, 0.35, leafNormal.z, leafCenter, frameRgb, 0xfff5d6, 2.0, 1.0f);
         drawOrientedSlab(solid, pose, leafCenter, leafNormal, leafRight, up,
@@ -470,7 +511,7 @@ public final class GrandMeshKit {
      */
     public static void sculptedAbyssPylonAndChain(MultiBufferSource buffers, PoseStack.Pose pose,
                                                   Vec3 pylonGroundCamRel, Vec3 crownAnchorCamRel,
-                                                  boolean intact, float age, float burstFrac, float alpha) {
+                                                  float age, float alpha) {
         float effAlpha = alpha * nearCameraFade(pylonGroundCamRel);
         if (effAlpha <= 0.02f) return;
 
@@ -479,20 +520,16 @@ public final class GrandMeshKit {
         Vec3 fwd = new Vec3(1, 0, 0);
         Vec3 right = new Vec3(0, 0, 1);
 
-        int obCol = intact
-                ? BioGrandMaterial.shadeAnalytical(0.4, 0.7, 0.3, pylonGroundCamRel, 0x2b123a, 0xf72585, 2.2, 1.0f)
-                : BioGrandMaterial.shadeAnalytical(0.4, 0.7, 0.3, pylonGroundCamRel, 0x2d2b30, 0x6c6670, 1.5, 1.0f);
+        int obCol = BioGrandMaterial.shadeAnalytical(0.4, 0.7, 0.3, pylonGroundCamRel, 0x2b123a, 0xd05674, 1.65, 1.0f);
         int crimsonEdge = BioGrandMaterial.shadeAnalytical(0.6, 0.5, 0.2, pylonGroundCamRel,
-                intact ? 0xb82442 : 0x4f484b, 0xffd166, 2.2, 1.0f);
+                0x8c2d44, 0xc68e68, 1.62, 1.0f);
 
         // 1. 3D Tapered Obsidian-Crimson Abyss Anchor Obelisk at perimeter node
         drawOrientedSlab(solid, pose, pylonGroundCamRel.add(0, 0.35, 0), fwd, right, up, 0.52, 0.35, 0.52, obCol, obCol, obCol);
-        double shaftH = intact ? 1.45 : 0.65;
+        double shaftH = 1.45;
         drawOrientedSlab(solid, pose, pylonGroundCamRel.add(0, 0.70 + shaftH, 0), fwd, right, up, 0.28, shaftH, 0.28, obCol, crimsonEdge, obCol);
-        if (intact) {
-            cosmicPlanetaryRing(buffers, pose, pylonGroundCamRel.add(0, 0.12, 0), up,
-                    0.95, 1.45, 0.14, 12, age * 0.04f, 0x9e1b3b, 0xffd166, true, effAlpha);
-        }
+        cosmicPlanetaryRing(buffers, pose, pylonGroundCamRel.add(0, 0.12, 0), up,
+                1.06, 1.34, 0.10, 12, age * 0.04f, 0x771b3b, 0xcc8a63, true, effAlpha * .74f);
 
         // 2. Segmented 3D Chain Links from Obelisk Tip to High-Altitude Qliphoth Seal Ring
         Vec3 start = pylonGroundCamRel.add(0, 0.70 + shaftH * 2.0, 0);
@@ -504,28 +541,25 @@ public final class GrandMeshKit {
         Vec3 w = dir.cross(u).normalize();
 
         int links = Math.max(6, Math.min(18, (int) (len / 1.35)));
-        int linkMetal = BioGrandMaterial.shadeAnalytical(u.x, 0.6, u.z, start,
-                intact ? 0xc93b5b : 0x6e5d63, 0xffe3a3, 2.3, 1.0f);
-        int linkDark = BioGrandMaterial.shadeAnalytical(-u.x, 0.2, -u.z, start, 0x260c1a, 0x8f243e, 1.8, 1.0f);
+        var transparent = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
 
         for (int k = 0; k < links; k++) {
             double q0 = (double) k / links;
             double q1 = (double) (k + 0.82) / links;
             Vec3 mid = start.lerp(crownAnchorCamRel, 0.5 * (q0 + q1));
             Vec3 crossAxis = (k % 2 == 0) ? u : w;
-
-            if (!intact || burstFrac > 0.05f) {
-                // Broken / unsealing chain segments scatter outward & tumble without blocking center view!
-                double scatter = (!intact ? 1.0 : burstFrac) * (1.2 + (k % 4) * 0.65);
-                mid = mid.add(u.scale(Math.sin(k * 2.7 + age * 0.15) * scatter))
-                        .add(w.scale(Math.cos(k * 1.9 - age * 0.12) * scatter));
-                if (!intact && k > links / 2) continue;
+            float opacity = nearCameraFade(mid);
+            VertexConsumer link = opacity > .99f ? solid : transparent;
+            int linkMetal = BioGrandMaterial.shadeAnalytical(u.x, 0.6, u.z, mid, 0x984156, 0xc2876e, 1.52, opacity);
+            int linkDark = BioGrandMaterial.shadeAnalytical(-u.x, 0.2, -u.z, mid, 0x260c1a, 0x713448, 1.32, opacity);
+            Vec3 thickAxis = dir.cross(crossAxis).normalize();
+            double length = Math.min(.54, len / links * .37);
+            for (int side : new int[]{-1, 1}) {
+                drawOrientedSlab(link, pose, mid.add(crossAxis.scale(side * 0.10)), dir, crossAxis, thickAxis,
+                        0.030, 0.034, length, linkMetal, linkDark, linkDark);
+                drawOrientedSlab(link, pose, mid.add(dir.scale(side * length)), crossAxis, dir, thickAxis,
+                        0.029, 0.034, 0.10, linkMetal, linkDark, linkDark);
             }
-
-            drawOrientedSlab(solid, pose, mid.add(crossAxis.scale(0.11)), dir, crossAxis, dir.cross(crossAxis).normalize(),
-                    0.045, 0.045, 0.42, linkMetal, linkDark, linkDark);
-            drawOrientedSlab(solid, pose, mid.subtract(crossAxis.scale(0.11)), dir, crossAxis, dir.cross(crossAxis).normalize(),
-                    0.045, 0.045, 0.42, linkMetal, linkDark, linkDark);
         }
     }
 

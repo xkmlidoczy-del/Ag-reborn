@@ -54,6 +54,7 @@ public final class EncounterDomainManager extends SavedData {
     public static final int OTHINUS_RADIUS = 24;
     public static final int OTHINUS_DURATION = 300; // 15s
     public static final int OTHINUS_WINDUP = 26;    // 1.3s
+    public static final int OTHINUS_SWEEP_TICKS = 56;
     public static final int OTHINUS_TAKEOVER_END = 66;  // +2.0s
     public static final int OTHINUS_REWRITE_END = 146;  // +4.0s
     public static final int OTHINUS_CLIMAX_END = 226;   // +4.0s
@@ -538,8 +539,7 @@ public final class EncounterDomainManager extends SavedData {
             setDirty();
         }
 
-        double sweepT = Mth.clamp((age - OTHINUS_WINDUP) / 56.0, 0.0, 1.0);
-        double wavefrontDist = Mth.lerp(sweepT, -d.radius - 1.0, d.radius + 4.0);
+        double wavefrontDist = othinusPreviewDistance(d.radius, age);
 
         int applied = 0;
         Set<Integer> touchedCols = new HashSet<>();
@@ -563,10 +563,11 @@ public final class EncounterDomainManager extends SavedData {
             applied++;
         }
 
-        float nextWave = d.pending.isEmpty()
-                ? 1.0f
-                : Mth.clamp((float) sweepT * 0.65f + 0.35f * (d.appliedEdits / (float) d.totalPlannedEdits), 0f, 1f);
-        if (Math.abs(nextWave - d.waveProgress) > 0.012f) {
+        // This fraction describes finished edit work. Only the leased columns describe what
+        // actually changed; a claim can veto an edit, and an unloaded chunk can delay one.
+        float nextWave = d.pending.isEmpty() ? 1.0f
+                : Math.min(.999f, d.appliedEdits / (float) d.totalPlannedEdits);
+        if (Math.abs(nextWave - d.waveProgress) > 0.012f || nextWave == 1.0f && d.waveProgress < 1.0f) {
             d.waveProgress = nextWave;
             dirtyColumns = true;
         }
@@ -595,6 +596,12 @@ public final class EncounterDomainManager extends SavedData {
             }
         }
         return budget;
+    }
+
+    /** Time-driven sweep request. The client uses it only for the prewarning. */
+    public static double othinusPreviewDistance(int radius, double age) {
+        double sweep = Mth.clamp((age - OTHINUS_WINDUP) / OTHINUS_SWEEP_TICKS, 0.0, 1.0);
+        return Mth.lerp(sweep, -radius - 1.0, radius + 4.0);
     }
 
     /**
@@ -738,7 +745,7 @@ public final class EncounterDomainManager extends SavedData {
                     boolean absInnerArch = Math.abs(l) <= 2.45;
                     if (absInnerArch && s >= 11.2 && s <= 20.2) {
                         // Continuous paved walkway floor through the building interior
-                        d.pending.add(new PendingEdit(new BlockPos(wx, oy - 1, wz), portalFloor, waveKey + 0.18, baseWallBits | CELL_FLAG_APERTURE));
+                        d.pending.add(new PendingEdit(new BlockPos(wx, oy - 1, wz), portalFloor, waveKey + 0.18, baseWallBits));
                     }
                     if (buildingShellHere) {
                         for (int y = oy; y <= oy + 7; y++) {
@@ -751,7 +758,7 @@ public final class EncounterDomainManager extends SavedData {
                             if (dy <= 6 && Math.abs(l) <= archHalfW) {
                                 d.pending.add(new PendingEdit(p, Blocks.AIR.defaultBlockState(), waveKey + 0.22, baseWallBits | CELL_FLAG_APERTURE));
                             } else if (Math.abs(l) <= archHalfW + 1.05 && dy <= 7) {
-                                d.pending.add(new PendingEdit(p, dy == 7 ? portalFrame : highCurb, waveKey + 0.20, baseWallBits | CELL_FLAG_APERTURE));
+                                d.pending.add(new PendingEdit(p, dy == 7 ? portalFrame : highCurb, waveKey + 0.20, baseWallBits));
                             }
                         }
                     }
@@ -968,12 +975,14 @@ public final class EncounterDomainManager extends SavedData {
             }
         } else {
             boolean anyOwned = false;
+            boolean hasClearedDoorway = false;
             int surfaceHalfOffset = 0;
             for (int dy = -4; dy <= 8; dy++) {
                 BlockPos p = new BlockPos(wx, oy + dy, wz);
                 Lease lease = chunkMap.get(p);
                 if (lease == null || !lease.owner.equals(d.id)) continue;
                 anyOwned = true;
+                if (dy >= 0 && dy <= 2 && lease.applied.isAir() && !lease.original.isAir()) hasClearedDoorway = true;
                 BlockState st = lease.applied;
                 if (!st.isAir() && dy <= 4) {
                     int hs = (st.getBlock() instanceof SlabBlock && st.getValue(SlabBlock.TYPE) == SlabType.BOTTOM)
@@ -985,6 +994,7 @@ public final class EncounterDomainManager extends SavedData {
                 d.columnCells.remove(ck);
             } else {
                 int flags = d.columnFlags.getOrDefault(ck, 0);
+                if (!hasClearedDoorway) flags &= ~CELL_FLAG_APERTURE;
                 d.columnCells.put(ck, Payloads.DomainState.packCell(dx, dz, Mth.clamp(surfaceHalfOffset, -12, 24), flags));
             }
         }

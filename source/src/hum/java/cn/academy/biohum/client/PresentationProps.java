@@ -50,7 +50,7 @@ final class PresentationProps {
 
     private static Skills.Skill activeSkill(HumNpc npc,float partial){
         var skill=Skills.get(npc.technique());
-        float age=npc.signatureAge()+partial;
+        float age=npc.motionTick(npc.signatureAge()+partial);
         return skill!=null&&age>=2&&age<=skill.windup()+Math.min(8,skill.recovery())
                 &&npc.abortAge()<4?skill:null;
     }

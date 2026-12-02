@@ -38,33 +38,6 @@ final class ContactFx {
             }
             return true;
         }
-        if ((skill.actor().equals("kuroko") || skill.actor().equals("musujime"))
-                && cue.cue()==Payloads.Cue.MOVE) {
-            var layer = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-            Vec3 axis=direction(from,to), side=GrandMeshKit.orthoA(axis);
-            for (int end=0;end<2;end++) {
-                Vec3 pos=(end==0?from:to).add(0,.72,0);
-                double extent=end==0?.38*(1-t):.38*(.45+.55*t);
-                for (int i=-1;i<=1;i+=2) {
-                    Vec3 edge=pos.add(side.scale(i*extent));
-                    shard(layer,pose,edge.add(0,-.52,0),edge.add(0,.52,0),.034,
-                            end==0?style.tint():style.accent(),style.core(),alpha);
-                    shard(layer,pose,edge.add(0,.42,0),pos.add(side.scale(i*extent*.40)).add(0,.54,0),
-                            .023,style.accent(),style.core(),alpha);
-                }
-            }
-            return true;
-        }
-        if (skill.actor().equals("mugino") && cue.cue()==Payloads.Cue.BEAM) {
-            Vec3 axis=direction(from,to), side=GrandMeshKit.orthoA(axis);
-            var layer=buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-            double width=Math.min(.19,.04+from.distanceTo(to)*.012)*(1-.4*t);
-            Vec3 ribbon=side.scale(width);
-            GrandMeshKit.quadGrad(layer,pose,from.subtract(ribbon),from.add(ribbon),to.add(ribbon),to.subtract(ribbon),
-                    BioGrandMaterial.argb(0x25896c,alpha,from),BioGrandMaterial.argb(0xbdffe0,alpha,to));
-            shard(layer,pose,from,to,width*.21,0x64f1a6,0xf2ffec,alpha);
-            return true;
-        }
         return false;
     }
 

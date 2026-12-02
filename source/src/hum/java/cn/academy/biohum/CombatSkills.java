@@ -368,7 +368,9 @@ public final class CombatSkills {
             }
             case REWRITE, RITUAL -> {
                 if (skill.action() == Skills.Action.RITUAL) consume(npc, BioHum.RELIC.get());
-                WorldEffects.sky(world, skill.id().contains("dark") ? 18000 : 13000, true, duration);
+                if (!skill.id().equals("adikalika")) {
+                    WorldEffects.sky(world, skill.id().contains("dark") ? 18000 : 13000, true, duration);
+                }
                 WorldEffects.region(world, at, radius, WorldEffects.RegionKind.WONDERLAND, npc.getUUID(), duration);
                 if(skill.id().equals("bethlehem_star")){
                     Vec3 center=ground(world,at).add(0,10,0);
@@ -738,17 +740,34 @@ public final class CombatSkills {
         var level = (ServerLevel) npc.level();
         Vec3 floor = ground(level, at);
         if (!Abilities.safeDestination(npc, floor)) return false;
-        if (!npc.getNavigation().moveTo(floor.x, floor.y, floor.z, 1.05)) return false;
+        var path = npc.getNavigation().createPath(BlockPos.containing(floor), 0);
+        if (path == null || !path.canReach() || !npc.getNavigation().moveTo(path, 1.05)) return false;
         npc.getPersistentData().putLong("BioHumRoute", BlockPos.containing(floor).asLong());
         if (skill.id().equals("saten_route")) {
             for (var ally : level.getEntitiesOfClass(LivingEntity.class, npc.getBoundingBox().inflate(skill.radius()),
                     a -> a.isAlive() && (a == npc || npc.ally(a)))) {
                 ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Math.max(120, skill.duration()), 1), npc);
             }
+            // Limit the preview to adjacent navigation nodes so that it never shortcuts a corner.
+            Vec3 from = npc.position();
+            int segments = Math.min(16, path.getNodeCount());
+            if (segments > 0) {
+                Vec3 first = path.getEntityPosAtNode(npc, 0);
+                if (segments > 1 && from.distanceToSqr(first) < 0.1) first = path.getEntityPosAtNode(npc, 1);
+                Payloads.cue(npc, skill.id(), MOVE, from, first, 1.0f, 0, null);
+            }
+            for (int i = 0; i < segments; i++) {
+                Vec3 to = path.getEntityPosAtNode(npc, i);
+                if (to.distanceToSqr(from) >= 0.03) {
+                    Payloads.cue(npc, skill.id(), MOVE, from, to, 1.0f, i + 1, null);
+                    from = to;
+                }
+            }
+        } else {
+            cue(npc, skill, MOVE, npc.position(), floor, (float) Math.max(.65, skill.radius()));
         }
         var p = audience(npc, issuer);
         if (p != null) npc.tell(p, skill.label() + " · 路点 " + BlockPos.containing(floor).toShortString());
-        cue(npc, skill, MOVE, npc.position(), floor, (float) Math.max(.65, skill.radius()));
         return true;
     }
 
@@ -869,8 +888,17 @@ public final class CombatSkills {
             field(npc, skill, patient.position(), Math.max(4.0, skill.radius()));
         } else if (skill.id().equals("komoe_first_aid")) {
             double r = Math.max(8.0, skill.radius());
-            for (var ally : level.getEntitiesOfClass(LivingEntity.class, patient.getBoundingBox().inflate(r),
-                    a -> a.isAlive() && (a == patient || a == npc || a == p || npc.ally(a)))) {
+            var patients = level.getEntitiesOfClass(LivingEntity.class, patient.getBoundingBox().inflate(r),
+                    a -> a.isAlive() && (a == patient || a == npc || a == p || npc.ally(a))
+                            && a.distanceToSqr(patient) <= r * r && npc.hasLineOfSight(a));
+            var shieldTargets = patients.stream().filter(HumNpc.class::isInstance).map(HumNpc.class::cast)
+                    .filter(ally -> ally.shield() < ally.maxShield()).toList();
+            float shieldShare = npc.maxShield() * 0.35f / Math.max(1, shieldTargets.size());
+            for (var ally : patients) {
+                boolean needsAid = ally.getHealth() < ally.getMaxHealth() || ally.isOnFire()
+                        || ally.hasEffect(MobEffects.POISON) || ally.hasEffect(MobEffects.WITHER)
+                        || ally.hasEffect(MobEffects.WEAKNESS) || ally.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)
+                        || ally.hasEffect(MobEffects.BLINDNESS);
                 ally.heal(healAmt);
                 ally.clearFire();
                 ally.removeEffect(MobEffects.POISON);
@@ -879,8 +907,13 @@ public final class CombatSkills {
                 ally.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
                 ally.removeEffect(MobEffects.BLINDNESS);
                 ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Math.max(160, skill.duration()), 1), npc);
-                if (ally instanceof HumNpc allyNpc) {
-                    allyNpc.addShield(allyNpc.maxShield() * 0.35f, 1.15f);
+                if (ally instanceof HumNpc allyNpc && shieldShare > 0 && allyNpc.shield() < allyNpc.maxShield()) {
+                    allyNpc.addShield(Math.min(shieldShare, allyNpc.maxShield() - allyNpc.shield()), 1.0f);
+                    needsAid = true;
+                }
+                if (needsAid) {
+                    Vec3 center = ally.getBoundingBox().getCenter();
+                    Payloads.cue(npc, skill.id(), IMPACT, center, center, .8f, -1, ally.getUUID());
                 }
             }
             field(npc, skill, patient.position(), r);

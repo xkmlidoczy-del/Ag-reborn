@@ -34,6 +34,8 @@ final class CharacterArts {
     static boolean threatenedBy(HumNpc npc, LivingEntity target) {
         if(target==null||!npc.validTarget(target))return false;
         return target instanceof Mob mob && mob.getTarget()==npc
+                || target instanceof net.minecraft.server.level.ServerPlayer player
+                    && (CombatTactics.visibleMeleeThreat(npc, player) || CombatTactics.visibleRangedThreat(npc, player))
                 || npc.getLastHurtByMob()==target && npc.tickCount-npc.getLastHurtByMobTimestamp()<90;
     }
 
@@ -837,7 +839,6 @@ final class CharacterArts {
                         foe.addEffect(new MobEffectInstance(MobEffects.LEVITATION,35,1),npc);
                     }
                 }
-                Payloads.cue(npc,skill.id(),MOVE,doorA,doorB,1.8f);
                 yield true;
             }
             case "theosophy_earth_cradle" -> {

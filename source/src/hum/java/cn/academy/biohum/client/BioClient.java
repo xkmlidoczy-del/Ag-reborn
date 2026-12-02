@@ -89,6 +89,7 @@ public final class BioClient {
   event.registerRenderBuffer(BioCosmicShaders.GRAVITATIONAL_REFRACTION);
   event.registerRenderBuffer(BioCosmicShaders.VOLUMETRIC_PLASMA_FLOW);
   event.registerRenderBuffer(BioCosmicShaders.CELESTIAL_GOLD_RELIEF);
+  event.registerRenderBuffer(BioCosmicShaders.CELESTIAL_GOLD_VEIL);
  }
  @SubscribeEvent public static void phaseClient(FMLClientSetupEvent event){
   event.enqueueWork(()->{

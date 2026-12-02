@@ -23,6 +23,16 @@ public final class CastMotion {
     private record Clip(List<Key> keys, Style style) {}
     private static final Gson GSON = new Gson();
     private static final Map<String, Clip> CLIPS = new java.util.concurrent.ConcurrentHashMap<>();
+    public static final float NODACHI_GRIP_ALONG = 9.4f;
+    public static final float NODACHI_GRIP_DEPTH = -.35f;
+    public static final float NODACHI_PITCH = 80f * Mth.DEG_TO_RAD;
+    public static final float NODACHI_LENGTH = 22.95f;
+
+    static float clipTick(float elapsed, int actualWindup, int authoredWindup) {
+        if (actualWindup <= 0 || authoredWindup <= 0 || actualWindup == authoredWindup) return elapsed;
+        if (elapsed < actualWindup) return elapsed * authoredWindup / actualWindup;
+        return authoredWindup + elapsed - actualWindup;
+    }
 
     public static Style style(Skills.Skill skill) {
         return clip(skill.id()).style;
@@ -100,6 +110,7 @@ public final class CastMotion {
 
     public static float[] aimed(HumNpc npc, Skills.Skill skill, float ticks) {
         float[] angles=sample(skill,ticks);
+        shapeCharacterPose(npc,skill,ticks,angles);
         float pitch=npc.castPitch()*Mth.DEG_TO_RAD;
         // Minecraft pitch is negative upward. Arm +Y (at rest) rotates towards -Z
         // when its X angle decreases. The head and the holding arm must agree.
@@ -113,6 +124,46 @@ public final class CastMotion {
         angles[8]=Mth.clamp(angles[8],-.024f,.024f);
         angles[9]=Mth.clamp(angles[9]+pitch*.73f,-1.22f,1.22f);
         return angles;
+    }
+
+    private static void shapeCharacterPose(HumNpc npc, Skills.Skill skill, float ticks, float[] angles) {
+        float phase=Mth.clamp(ticks/Math.max(1,skill.windup()),0f,1f);
+        float anticipation=Mth.sin(phase*Mth.PI);
+        float follow=Mth.sin(Mth.clamp((ticks-skill.windup()+1f)/5,0f,1f)*Mth.PI);
+        switch(skill.id()){
+            case "close_touma_strike" -> {
+                angles[7]-=.20f*anticipation;
+                angles[7]+=.13f*follow;
+                angles[12]-=.25f*anticipation+.13f*follow;
+                angles[15]+=.15f*anticipation;
+            }
+            case "close_sogiita_strike" -> {
+                angles[0]+=.53f*anticipation;
+                angles[3]-=.28f*anticipation;
+                angles[6]+=.22f*anticipation+.14f*follow;
+                angles[8]+=.08f*follow;
+                angles[12]+=.27f*anticipation;
+                angles[15]-=.39f*anticipation+.22f*follow;
+            }
+            case "railgun" -> {
+                if(npc.visualTier(skill.id())>=4){
+                    float coil=anticipation*anticipation;
+                    angles[0]+=.40f*coil;
+                    angles[3]-=.46f*coil;
+                    angles[4]+=.22f*coil;
+                    angles[15]+=.12f*coil;
+                }
+            }
+            default -> {
+                if(skill.id().endsWith("_flinch")){
+                    float push=Mth.sin(Mth.clamp(ticks/Math.max(1,skill.length()),0f,1f)*Mth.PI);
+                    angles[8]+=.23f*npc.hitSide()*push;
+                    angles[11]-=.17f*npc.hitSide()*push;
+                    angles[14]+=.16f*npc.hitSide()*push;
+                    angles[17]+=.16f*npc.hitSide()*push;
+                }
+            }
+        }
     }
 
     public static Vec3 anchor(Anchor anchor, float[] angles, boolean slim) {
@@ -145,6 +196,11 @@ public final class CastMotion {
         var tip = new Vector3f(0,along/16f,depth/16f);
         new Quaternionf().rotationZYX(angles[i+2],angles[i+1],angles[i]).transform(tip);
         return shoulder(angles,slim,right).add(tip.x,tip.y,tip.z);
+    }
+
+    static Vec3 nodachiTip(float[] angles, boolean slim){
+        return armPoint(angles,slim,true,NODACHI_GRIP_ALONG+Mth.sin(NODACHI_PITCH)*NODACHI_LENGTH,
+                NODACHI_GRIP_DEPTH-Mth.cos(NODACHI_PITCH)*NODACHI_LENGTH);
     }
 
     public static Vec3 shoulder(float[] angles, boolean slim, boolean right) {
@@ -183,7 +239,8 @@ public final class CastMotion {
     public static Vec3 weaponTipWorld(HumNpc npc, Skills.Skill skill, float ticks, boolean right, float reachPixels, float yaw) {
         if (npc.suspended()) return WindowlessBuilding.console(npc, yaw);
         float[] angles = skill != null ? aimed(npc, skill, ticks) : new float[18];
-        Vec3 tipLocal = armPoint(angles, npc.profile().slim(), right, 9.4f + reachPixels * 0.35f, -0.35f - reachPixels * 0.92f);
+        Vec3 tipLocal = right&&npc.characterId.equals("kanzaki") ? nodachiTip(angles,npc.profile().slim())
+                : armPoint(angles, npc.profile().slim(), right, 9.4f + reachPixels * 0.35f, -0.35f - reachPixels * 0.92f);
         return modelToWorld(npc, tipLocal, yaw);
     }
 

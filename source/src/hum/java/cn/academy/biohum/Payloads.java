@@ -161,7 +161,7 @@ public final class Payloads {
           actor.level().getGameTime(),cue,at,at,1,-1,player.getUUID(),actor.visualTier(skill)));
  }
  public static void register(RegisterPayloadHandlersEvent e){
-  var r=e.registrar("10");
+  var r=e.registrar("11");
   r.playToClient(Open.TYPE,Open.CODEC,(p,c)->c.enqueueWork(()->openClient.accept(p.entity)));
   r.playToClient(SkillCue.TYPE,SkillCue.CODEC,(p,c)->c.enqueueWork(()->cueClient.accept(p)));
   r.playToClient(PhaseState.TYPE,PhaseState.CODEC,(p,c)->c.enqueueWork(()->phaseClient.accept(p)));

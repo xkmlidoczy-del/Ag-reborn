@@ -192,7 +192,9 @@ public final class CombatAudio {
                 };
                 if(tone!=null&&CHARGES.size()<6&&!CHARGES.containsKey(key)
                         &&mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(cue.from())<22*22){
-                    var loop=new Charge(tone,cue.from(),world.getGameTime()+skill.windup()+3);
+                    long until=cue.started()+(cue.step()>0?cue.step():skill.windup())+3;
+                    if(until<world.getGameTime())return;
+                    var loop=new Charge(tone,cue.from(),until);
                     CHARGES.put(key,loop);
                     manager.play(loop);
                 }

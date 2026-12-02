@@ -30,6 +30,9 @@ public class HumNpc extends PathfinderMob {
  private static final EntityDataAccessor<Integer> CHAMBER=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.INT);
  private static final EntityDataAccessor<Long> CHAMBER_SIGNAL=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.LONG);
  private static final EntityDataAccessor<Long> CAST_ABORT=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.LONG);
+ private static final EntityDataAccessor<Integer> CAST_WINDUP=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.INT);
+ private static final EntityDataAccessor<Integer> CAST_TIER=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.INT);
+ private static final EntityDataAccessor<Float> HIT_SIDE=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
  private static final EntityDataAccessor<Float> SHIELD=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
  private static final EntityDataAccessor<Float> MAX_SHIELD=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
  public final String characterId;
@@ -42,7 +45,6 @@ public class HumNpc extends PathfinderMob {
  private Vec3 pendingPoint;
  private UUID pendingIssuer;
  private float pendingHealth;
- private int techniqueTier = -1;
  private String pending="";private UUID pendingTarget;private long pendingAt;private int wirePulses;
  long wireStarted;
  int wireTier;
@@ -173,27 +175,43 @@ public class HumNpc extends PathfinderMob {
   b.define(SIGNATURE,"");b.define(SIGNATURE_START,0L);b.define(PHASE,"");b.define(WINGS,"");
   b.define(CAST_YAW,0f);b.define(CAST_PITCH,0f);b.define(CAST_ABORT,-1L);b.define(WING_FOLD,0L);
   b.define(CHAMBER,0);b.define(CHAMBER_SIGNAL,0L);b.define(SHIELD,0f);b.define(MAX_SHIELD,0f);
+  b.define(CAST_WINDUP,0);b.define(CAST_TIER,-1);b.define(HIT_SIDE,0f);
  }
  public int mode(){return entityData.get(MODE);}public int expression(){return entityData.get(EXPRESSION);}public String casting(){return entityData.get(CAST);}
  public NpcMove signature(){return NpcMove.find(technique());}
  public String technique(){return entityData.get(SIGNATURE);}
  public long techniqueStarted(){return entityData.get(SIGNATURE_START);}
  public long signatureAge(){return level().getGameTime()-techniqueStarted();}
+ public int castWindup(){return entityData.get(CAST_WINDUP);}
+ public float motionTick(float elapsed){
+  var skill=Skills.get(technique());
+  return skill==null?elapsed:CastMotion.clipTick(elapsed,castWindup(),skill.windup());
+ }
+ public float hitSide(){return entityData.get(HIT_SIDE);}
+ void hitSide(Vec3 incoming){
+  var right=Vec3.directionFromRotation(0,castYaw()+90f);
+  entityData.set(HIT_SIDE,(float)Math.clamp(incoming.dot(right),-1,1));
+ }
  void beginSignature(NpcMove move){beginTechnique(move.id());}
  int visualTier(String skill){
-  return techniqueTier>=0 && !skill.isEmpty() && skill.equals(technique())?techniqueTier:balanceStats().tier().rank;
+  int tier=entityData.get(CAST_TIER);
+  return tier>=0 && !skill.isEmpty() && skill.equals(technique())?tier:balanceStats().tier().rank;
  }
  void beginTechnique(String id){
-  techniqueTier=balanceStats().tier().rank;
+  entityData.set(CAST_TIER,balanceStats().tier().rank);
   entityData.set(CAST_YAW,yBodyRot);
   entityData.set(CAST_PITCH,0f);
   entityData.set(CAST_ABORT,-1L);
-  entityData.set(SIGNATURE_START,level().getGameTime());
-  entityData.set(SIGNATURE,id);
+  long started=level().getGameTime();
+  entityData.set(SIGNATURE_START,started);
+  entityData.set(HIT_SIDE,0f);
   var skill=Skills.get(id);
-  if(skill!=null&&skill.windup()>0){
+  int windup=id.equals(pending)?(int)Math.max(0,pendingAt-started):skill==null?0:skill.windup();
+  entityData.set(CAST_WINDUP,windup);
+  entityData.set(SIGNATURE,id);
+  if(windup>0){
    var at=position().add(0,getBbHeight()*.72,0);
-   Payloads.cue(this,id,Payloads.Cue.WINDUP,at,at,1);
+   Payloads.cue(this,id,Payloads.Cue.WINDUP,at,at,1,windup,null);
   }
  }
  void faceCast(Vec3 point){
@@ -245,6 +263,7 @@ public class HumNpc extends PathfinderMob {
   if(e==this||e.getUUID().equals(follower))return true;
   if(e instanceof HumNpc a){if(follower!=null&&follower.equals(a.follower))return true;if(characterId.equals("hamazura")&&a.characterId.equals("takitsubo"))return true;if(characterId.equals("takitsubo")&&a.characterId.equals("hamazura"))return true;}
   if(e instanceof FlameFamiliar f&&getUUID().equals(f.creator))return true;
+  if(e instanceof RuneAnchor anchor&&getUUID().equals(anchor.creator))return true;
   return super.isAlliedTo(e);
  }
  @Override public boolean isAlliedTo(Entity e){return ally(e);}
@@ -346,7 +365,7 @@ public class HumNpc extends PathfinderMob {
   if(move!=null&&move.action()==Skills.Action.PHASE_WORLD)
    OthinusRewrite.trace(this,move,pendingIssuer,pendingTarget,"interrupt",
        StackWalker.getInstance().walk(frames->frames.skip(1).findFirst().map(StackWalker.StackFrame::toString).orElse("unknown")));
-  Vec3 source=move==null?rightHand():CastMotion.world(this,move,CastMotion.aimed(this,move,signatureAge()),castYaw());
+  Vec3 source=move==null?rightHand():CastMotion.world(this,move,CastMotion.aimed(this,move,motionTick(signatureAge())),castYaw());
   Payloads.cue(this,technique(),Payloads.Cue.CANCEL,source,source,1);
   closeSwing=null;wirePulses=0;wireTarget=null;
   cancelTechnique();clearPending();return true;
@@ -360,7 +379,7 @@ public class HumNpc extends PathfinderMob {
  public Vec3 rightHand(){
   var move=Skills.get(technique());
   if(move!=null&&!suspended()&&CastMotion.style(move).anchor()==CastMotion.Anchor.RIGHT)
-   return CastMotion.world(this,move,CastMotion.aimed(this,move,signatureAge()),castYaw());
+   return CastMotion.world(this,move,CastMotion.aimed(this,move,motionTick(signatureAge())),castYaw());
   var f=Vec3.directionFromRotation(0,getYRot());var r=new Vec3(-f.z,0,f.x);
   return position().add(0,getBbHeight()*.60,0).add(f.scale(.42*phaseScale())).add(r.scale(.25*phaseScale()));
  }
@@ -373,6 +392,7 @@ public class HumNpc extends PathfinderMob {
    }
   }
   super.tick();if(!(level() instanceof ServerLevel level))return;long now=level.getGameTime();
+  CombatTactics.replenish(this,now);
   if(getPersistentData().getLong(Rc9CosmicArts.NBT_COFFIN_UNTIL)>now){
    setDeltaMovement(Vec3.ZERO);getNavigation().stop();return;
   }
@@ -405,7 +425,7 @@ public class HumNpc extends PathfinderMob {
   }
   var move=Skills.get(technique());
   if(move!=null){
-   if((abortAge()>=8||abortAge()<0&&signatureAge()>=move.length())&&pending.isEmpty())clearSignature();
+   if((abortAge()>=8||abortAge()<0&&signatureAge()>=castWindup()+move.recovery())&&pending.isEmpty())clearSignature();
    else if(pendingTarget!=null&&level.getEntity(pendingTarget) instanceof LivingEntity target&&target.isAlive()){
     getLookControl().setLookAt(target,45,45);
     faceCast(target.getBoundingBox().getCenter());

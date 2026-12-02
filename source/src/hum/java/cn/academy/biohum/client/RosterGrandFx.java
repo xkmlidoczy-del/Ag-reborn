@@ -155,9 +155,6 @@ public final class RosterGrandFx {
 
     private static boolean drawSpatial(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                        Vec3 from, Vec3 to, float t, float alpha) {
-        if (cue.cue() != Payloads.Cue.MOVE && cue.cue() != Payloads.Cue.CANCEL && cue.cue() != Payloads.Cue.RELEASE) {
-            return false;
-        }
         boolean coordSelf = cue.skill().equals("coordinate_self") || cue.step() == 2;
         boolean coord = cue.skill().startsWith("coordinate");
         int solid = coordSelf ? 0xe84868 : (coord ? 0xe86cb8 : 0xf294d4);
@@ -166,39 +163,42 @@ public final class RosterGrandFx {
 
         boolean distinctEndpoints = from.distanceToSqr(to) > 0.25;
         Vec3 travelDir = distinctEndpoints ? to.subtract(from).normalize() : new Vec3(0, 1, 0);
-
-        // 1) Departure node (`from`): inward-collapsing spatial pinch funnel!
-        if (distinctEndpoints) {
-            GrandMeshKit.machShockCone(buffers, pose, from.add(0, 0.85, 0), travelDir.scale(-1.0),
-                    0.85 * (1.0 - t * 0.55), 0.04, 0.72 * (1.0 - t * 0.55), 12,
-                    solid, sheath, core, alpha * 0.78f);
+        if (cue.cue() != Payloads.Cue.MOVE) {
+            if (cue.cue() == Payloads.Cue.CANCEL || cue.cue() == Payloads.Cue.RELEASE) {
+                double radius = (cue.cue() == Payloads.Cue.CANCEL ? 0.32 : 0.18) * (1.0 - 0.78 * t);
+                GrandMeshKit.machShockCone(buffers, pose, from, travelDir.scale(-1.0),
+                        radius, 0.035, radius * 0.65, 8, solid, sheath, core, alpha * 0.64f);
+            }
+            return true;
         }
+        if (!distinctEndpoints) return true;
 
-        // 2) Arrival node (`to`): outward-unfolding 11D spatial lens & slender dimensional needles!
+        // MOVE endpoints already describe torso positions from the server.
+        GrandMeshKit.machShockCone(buffers, pose, from, travelDir.scale(-1.0),
+                0.65 * (1.0 - t * 0.55), 0.04, 0.58 * (1.0 - t * 0.55), 12,
+                solid, sheath, core, alpha * 0.74f);
         double jitterX = coordSelf ? Math.sin(t * 47.0 + to.x * 5.0) * 0.19 : 0.0;
         double jitterZ = coordSelf ? Math.cos(t * 53.0 + to.z * 5.0) * 0.19 : 0.0;
         Vec3 arr = to.add(jitterX, 0, jitterZ);
-        GrandMeshKit.machShockCone(buffers, pose, arr.add(0, 0.85, 0), travelDir,
+        GrandMeshKit.machShockCone(buffers, pose, arr, travelDir,
                 0.75 + t * 0.55, 0.68 * (0.45 + 0.55 * t), 0.06, 12,
                 solid, sheath, core, alpha * 0.80f);
 
-        var solidBuf = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
-        int col = BioGrandMaterial.shadeAnalytical(0, 1, 0, arr, solid, core, 2.2, 1.0f);
+        var wire = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
         double span = 0.78 + t * 0.42;
         for (int i = 0; i < 4; i++) {
             double ang = 0.785398 + i * Math.PI * 0.5 + (coordSelf ? (i % 2 == 0 ? 0.22 : -0.18) : t * 0.6);
-            Vec3 p = arr.add(Math.cos(ang) * span, 0.75 + (coordSelf && i == 1 ? 0.24 : 0.0), Math.sin(ang) * span);
-            TectonicRidgeRenderer.drawShadedBox(solidBuf, pose, p.x, p.y, p.z, 0.032, 0.52 * (1.0 - t * 0.35), 0.032, col, col, col);
+            Vec3 p = arr.add(Math.cos(ang) * span, coordSelf && i == 1 ? 0.18 : 0.0, Math.sin(ang) * span);
+            double h = 0.52 * (1.0 - t * 0.35);
+            ContactFx.shard(wire, pose, p.add(0, -h, 0), p.add(0, h, 0), 0.028, solid, core, alpha);
         }
         if (!coord) {
-            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, arr.add(0, 0.12, 0), new Vec3(0, 1, 0),
+            GrandMeshKit.cosmicPlanetaryRing(buffers, pose, arr.add(0, -0.62, 0), new Vec3(0, 1, 0),
                     0.58, 0.92 + t * 0.35, 0.09, 16, t * 3.0f, solid, core, false, alpha * 0.76f);
         }
-        if (distinctEndpoints) {
-            Vec3 mid = from.lerp(to, 0.5).add(0, coordSelf ? -0.12 : 0.18, 0);
-            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from.add(0, 0.85, 0), mid.add(0, 0.85, 0), arr.add(0, 0.85, 0)),
-                    coordSelf ? 0.08 : 0.11, 0.05, solid, sheath, core, alpha * 0.78f);
-        }
+        Vec3 mid = from.lerp(to, 0.5).add(0, coordSelf ? -0.12 : 0.18, 0);
+        SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, mid, arr),
+                coordSelf ? 0.08 : 0.11, 0.05, solid, sheath, core, alpha * 0.62f);
         return true;
     }
 

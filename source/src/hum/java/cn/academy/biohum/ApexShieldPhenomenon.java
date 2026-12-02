@@ -1,7 +1,10 @@
 package cn.academy.biohum;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -35,6 +38,35 @@ public final class ApexShieldPhenomenon {
 
     public static boolean isShieldZeroedByKnightLeader(HumNpc defender, long now) {
         return defender.getPersistentData().getLong(NBT_PATTERN_ZERO_UNTIL) > now;
+    }
+
+    static int sourceRank(DamageSource source) {
+        Entity attacker = source.getEntity();
+        if (attacker instanceof HumNpc npc) return npc.balanceStats().tier().rank;
+        if (source.getDirectEntity() instanceof HumNpc direct) return direct.balanceStats().tier().rank;
+        if (attacker instanceof ServerPlayer player && AcademyCombatBridge.exactSource(source)) {
+            if (RosterBalance.mode() == RosterBalance.ScaleMode.HIGHPOWER_LEDGER) {
+                double power = AcademyCombatBridge.ledgerDamage(player);
+                // Midpoints in log space between RosterBalance's eight published ledger anchors.
+                if (Double.isFinite(power) && power > 0) {
+                    if (power >= Math.sqrt(420_000.0 * 1_000_000)) return 7;
+                    if (power >= Math.sqrt(140_000.0 * 420_000)) return 6;
+                    if (power >= Math.sqrt(36_000.0 * 140_000)) return 5;
+                    if (power >= Math.sqrt(6_500.0 * 36_000)) return 4;
+                    if (power >= Math.sqrt(950.0 * 6_500)) return 3;
+                    if (power >= Math.sqrt(180.0 * 950)) return 2;
+                    if (power >= Math.sqrt(12.0 * 180)) return 1;
+                    return 0;
+                }
+            }
+            int level = AcademyCombatBridge.abilityLevel(player);
+            return level >= 5 ? 3 : level >= 3 ? 2 : level > 0 ? 1 : 0;
+        }
+        if (attacker instanceof LivingEntity living && !(attacker instanceof ServerPlayer)) {
+            int level = AcademyCombatBridge.combatLevel(living);
+            if (level > 0) return level >= 5 ? 3 : level >= 3 ? 2 : 1;
+        }
+        return 2;
     }
 
     /** Triggers a full-tier conceptual barrier shatter (Imagine Breaker / World Rejecter / 10x Blasting Rod). */
@@ -81,7 +113,7 @@ public final class ApexShieldPhenomenon {
 
         Entity direct = e.getSource().getDirectEntity();
         Entity attacker = e.getSource().getEntity();
-        int attackerRank = attacker instanceof HumNpc atkNpc ? atkNpc.balanceStats().tier().rank : 2;
+        int attackerRank = sourceRank(e.getSource());
         int defRank = defender.balanceStats().tier().rank;
 
         // 0a. Breakable Golden Royal Coffin Seal (Nephthys royal_coffin_seal): attacks chip coffin HP to free victim early!
@@ -106,14 +138,22 @@ public final class ApexShieldPhenomenon {
 
         // 1. Understander 15cm Othinus pre-warned automatic sidestep dodge frame
         if (defender.getPersistentData().getLong(NBT_DODGE_CHARGE) > now) {
-            defender.getPersistentData().remove(NBT_DODGE_CHARGE);
-            Vec3 side = defender.getLookAngle().cross(new Vec3(0, 1, 0)).normalize().scale(1.45);
-            Vec3 dest = CombatSkills.ground(level, defender.position().add(side));
-            if (Abilities.safeDestination(defender, dest)) Abilities.teleport(defender, dest, false);
-            Payloads.cue(defender, "understander_dodge_cue", Payloads.Cue.MOVE,
-                    defender.position().add(0, 0.9, 0), dest.add(0, 0.9, 0), 1.4f);
-            e.setCanceled(true);
-            return true;
+            Vec3 from = defender.position();
+            Vec3 forward = attacker == null ? defender.getLookAngle() : attacker.position().subtract(from);
+            Vec3 side = forward.multiply(1, 0, 1).cross(new Vec3(0, 1, 0)).normalize().scale(1.45);
+            if (side.lengthSqr() < 1.0e-5) side = new Vec3(1.45, 0, 0);
+            for (int direction : new int[]{1, -1}) {
+                Vec3 dest = CombatSkills.ground(level, from.add(side.scale(direction)));
+                if (Math.abs(dest.y - from.y) > 1.05 || dest.distanceToSqr(from) < 0.8) continue;
+                Vec3 halfway = from.lerp(dest, .5);
+                if (!level.noCollision(defender, defender.getBoundingBox().move(halfway.subtract(from)))) continue;
+                if (!Abilities.teleport(defender, dest, false)) continue;
+                defender.getPersistentData().remove(NBT_DODGE_CHARGE);
+                Payloads.cue(defender, "understander_dodge_cue", Payloads.Cue.MOVE,
+                        from.add(0, 0.9, 0), defender.position().add(0, 0.9, 0), 1.4f);
+                e.setCanceled(true);
+                return true;
+            }
         }
 
         // 2. Touya Souvenir Charm 1-time fatal-blow lock protection
@@ -127,19 +167,16 @@ public final class ApexShieldPhenomenon {
             return true;
         }
 
-        // 3. Concept-Breaker Direct Hit Check (Touma IB, Kamizato World Rejecter, Aiwass direct)
-        boolean isToumaDirect = direct instanceof HumNpc atk && atk.characterId.equals("touma");
-        boolean isKamizatoDirect = direct instanceof HumNpc atk && atk.characterId.equals("kamizato");
-        boolean isAiwassDirect = direct instanceof HumNpc atk && atk.characterId.equals("aiwass");
-        if (isToumaDirect || isKamizatoDirect || isAiwassDirect) {
+        // Touma's physical right-hand touch remains special. Banish and refraction use their own skill paths.
+        boolean isToumaDirect = direct == attacker && direct instanceof HumNpc atk
+                && atk.characterId.equals("touma") && atk.getMainHandItem().isEmpty()
+                && e.getSource().is(DamageTypes.MOB_ATTACK);
+        if (isToumaDirect) {
             HumNpc breaker = (HumNpc) direct;
-            if (defender.shield() > 0f || defRank >= 5) {
-                float rejecterBonus = (isKamizatoDirect && defRank >= 5)
-                        ? defender.getMaxHealth() * 0.18f : 0f;
-                String cueId = isKamizatoDirect ? "world_rejecter" : "imagine_breaker";
-                shatterConceptualDefenses(level, breaker, defender, cueId, rejecterBonus);
+            if (!isConceptBroken(defender, now) && (defender.shield() > 0f || defRank >= 5)) {
+                shatterConceptualDefenses(level, breaker, defender, "imagine_breaker", 0f);
             }
-            return false; // Let raw 1:1 physical hit land directly on unshielded HP!
+            return false;
         }
 
         // Kihara FEINT bypasses automatic vector/spectacle deflection and hits 1:1 shield/HP

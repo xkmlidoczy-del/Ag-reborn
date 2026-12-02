@@ -27,19 +27,22 @@ float rockGrain(vec3 position) {
 
 void main() {
     vec3 p = rockPosition;
-    float fold = .42 * sin(TAU * dot(p.xz, vec2(2,1)) / 32.0)
-               + .12 * sin(TAU * dot(p.xz, vec2(1,-2)) / 8.0);
-    float bed = p.y + .25 * p.x - .125 * p.z + fold + .08 * rockGrain(p * 1.5);
+    float fold = .77 * sin(TAU * dot(p.xz, vec2(2,1)) / 32.0)
+               + .18 * sin(TAU * dot(p.xz, vec2(1,-2)) / 8.0);
+    float bed = p.y * .78 + .25 * p.x - .125 * p.z + fold + .08 * rockGrain(p * 1.5);
     float edge = abs(fract(bed) - .5);
     float aa = clamp(fwidth(bed), .008, .16);
     float seam = 1.0 - smoothstep(.012, .035 + aa, edge);
     float lamina = .5 + .5 * sin(TAU * bed * .25);
-    float grain = rockGrain(p * 6.0);
+    float grain = rockGrain(p * 3.7);
+    float fissure = fract(dot(p, vec3(.32, .09, -.17)) + .08 * rockGrain(p * .63));
+    float pocket = (1.0 - smoothstep(.0, .10, abs(fissure - .5)))
+            * smoothstep(.36, .63, rockGrain(p * .72));
     float vein = 1.0 - smoothstep(.02, .045 + aa, abs(fract(bed * .5 + .17) - .5));
     vec3 normal = normalize(cross(dFdx(p), dFdy(p)));
     float light = .63 + .28 * abs(dot(normal, normalize(vec3(-.45,.86,-.42)))) + .09 * abs(normal.y);
-    vec3 slate = mix(vec3(.29,.32,.37), vec3(.49,.44,.38), lamina * lamina);
-    vec3 color = mix(slate, rockColor, .30) * light * (.90 + .16 * grain) * (1.0 - .44 * seam);
-    color += vec3(.17,.15,.11) * vein * smoothstep(.34,.72,rockGrain(p * .5));
+    vec3 slate = mix(vec3(.24,.285,.325), vec3(.50,.43,.335), lamina * lamina);
+    vec3 color = mix(slate, rockColor, .27) * light * (.92 + .13 * grain) * (1.0 - .37 * seam - .23 * pocket);
+    color += vec3(.18,.14,.09) * vein * smoothstep(.36,.70,rockGrain(p * .5));
     fragColor = vec4(color, 1.0);
 }

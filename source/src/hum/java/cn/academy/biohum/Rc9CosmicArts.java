@@ -204,11 +204,13 @@ public final class Rc9CosmicArts {
             }
             case "inverted_styx_deluge" -> {
                 Vec3 center = CombatSkills.ground(level, target != null ? target.position() : npc.position());
-                ApexArtsManager.startNephthysInvertedStyx(level, npc, center, time);
+                ApexArtsManager.startNephthysInvertedStyx(level, npc, center, r, time);
                 npc.heal(npc.getMaxHealth() * 0.12f);
                 npc.addShield(npc.maxShield() * 0.40f, 1.35f);
-                for (var foe : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(r),
-                        e -> e != npc && npc.validTarget(e))) {
+                double height = ApexArtsManager.STYX_HEIGHT;
+                AABB zone = new AABB(center.x - r, center.y - .25, center.z - r, center.x + r, center.y + height, center.z + r);
+                for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone,
+                        e -> e != npc && npc.validTarget(e) && ApexArtsManager.insideCylinder(center, e.position(), r, height))) {
                     foe.hurt(npc.damageSources().indirectMagic(npc, npc), scaledPower);
                     foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 90, 2), npc);
                 }
@@ -253,8 +255,10 @@ public final class Rc9CosmicArts {
             case "qiankun_furnace_dome" -> {
                 Vec3 center = CombatSkills.ground(level, target != null ? target.position() : at);
                 ApexArtsManager.startNiangQiankunFurnace(level, npc, center, r, time);
-                for (var foe : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(r),
-                        e -> e != npc && npc.validTarget(e))) {
+                double height = ApexArtsManager.FURNACE_HEIGHT;
+                AABB zone = new AABB(center.x - r, center.y - .25, center.z - r, center.x + r, center.y + height, center.z + r);
+                for (var foe : level.getEntitiesOfClass(LivingEntity.class, zone,
+                        e -> e != npc && npc.validTarget(e) && ApexArtsManager.insideCylinder(center, e.position(), r, height))) {
                     foe.hurt(npc.damageSources().indirectMagic(npc, npc), scaledPower);
                     foe.igniteForSeconds(4);
                 }

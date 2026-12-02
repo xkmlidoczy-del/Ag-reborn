@@ -84,11 +84,15 @@ public final class SkillFx {
         if(level==null||skill==null)return;
         switchWorld(level);
         if(event.cue()==Payloads.Cue.ILLUSION){illusion=new Illusion(event,level.getGameTime());return;}
-        if(event.cue()==Payloads.Cue.WINDUP||event.cue()==Payloads.Cue.RECOVER||(event.cue()==Payloads.Cue.WHIFF&&!event.skill().startsWith("close_")))return;
+        if((event.cue()==Payloads.Cue.WINDUP&&!event.skill().equals("railgun"))
+                ||event.cue()==Payloads.Cue.RECOVER
+                ||(event.cue()==Payloads.Cue.WHIFF&&!event.skill().startsWith("close_")))return;
         if(!ACTIVE_EVENTS.add(event))return;
-        if(event.cue()==Payloads.Cue.CANCEL) {
+        if(event.cue()==Payloads.Cue.CANCEL||event.cue()==Payloads.Cue.RELEASE) {
             ACTIVE.removeIf(f->{
-                if(!f.event.cast().equals(event.cast())||f.event.cue()!=Payloads.Cue.RELEASE)return false;
+                if(!f.event.cast().equals(event.cast())
+                        || (f.event.cue()!=Payloads.Cue.WINDUP
+                            && !(event.cue()==Payloads.Cue.CANCEL&&f.event.cue()==Payloads.Cue.RELEASE)))return false;
                 ACTIVE_EVENTS.remove(f.event);
                 return true;
             });
@@ -361,7 +365,8 @@ public final class SkillFx {
             case RELEASE -> style.quiet()?8:14;
             case TERRAIN -> 18;
             case WHIFF -> 5;
-            case WINDUP,RECOVER,ILLUSION -> 1;
+            case WINDUP -> cue.skill().equals("railgun") ? Skills.get(cue.skill()).windup() * 3 + 6 : 1;
+            case RECOVER,ILLUSION -> 1;
         };
     }
 

@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 public final class TectonicRidgeField {
     public static final double LENGTH_MIN = -4.0;
     public static final double LENGTH_MAX = 18.0;
-    public static final double HALF_SPAN_X = 14.0;
+    public static final double HALF_SPAN_X = 16.0;
     public static final double MAX_HEIGHT = 9.0;
 
     public record Sample(
@@ -123,28 +123,11 @@ public final class TectonicRidgeField {
         }
         hMain = Math.max(0.0, hMain + faultStep);
 
-        // 2. Side Spur A: Branches at Bend 1 (s = 4.2) toward +L/+S (+42 deg)
-        double spurAS = (s - 4.2) * 0.743 + (l - (2.05 * Math.sin(0.24 * 4.2) + 0.72 * Math.cos(0.11 * 4.2))) * 0.669;
-        double spurAL = -(s - 4.2) * 0.669 + (l - (2.05 * Math.sin(0.24 * 4.2) + 0.72 * Math.cos(0.11 * 4.2))) * 0.743;
-        double hSpurA = 0.0;
-        if (spurAS > -1.5 && spurAS < 10.5 && Math.abs(spurAL) < 5.0) {
-            double envA = smoothstep(-1.0, 1.0, spurAS) * (1.0 - smoothstep(6.8, 9.8, spurAS));
-            double halfWA = Mth.lerp(Mth.clamp(spurAS / 9.5, 0.0, 1.0), 2.8, 1.45);
-            double peakHA = (5.4 * Math.exp(-Math.pow((spurAS - 3.6) / 3.2, 2)) + 1.6) * envA;
-            hSpurA = asymmetricProfile(spurAL, halfWA, 0.44) * peakHA;
-        }
-
-        // 3. Side Spur B: Branches at Bend 2 (s = 11.2) toward -L/+S (-48 deg)
-        double bend2L = 2.05 * Math.sin(0.24 * 11.2) + 0.72 * Math.cos(0.11 * 11.2);
-        double spurBS = (s - 11.2) * 0.669 - (l - bend2L) * 0.743;
-        double spurBL = (s - 11.2) * 0.743 + (l - bend2L) * 0.669;
-        double hSpurB = 0.0;
-        if (spurBS > -1.5 && spurBS < 9.8 && Math.abs(spurBL) < 4.8) {
-            double envB = smoothstep(-1.0, 1.0, spurBS) * (1.0 - smoothstep(6.2, 9.0, spurBS));
-            double halfWB = Mth.lerp(Mth.clamp(spurBS / 8.8, 0.0, 1.0), 2.6, 1.35);
-            double peakHB = (4.9 * Math.exp(-Math.pow((spurBS - 3.3) / 2.9, 2)) + 1.4) * envB;
-            hSpurB = asymmetricProfile(spurBL, halfWB, -0.45) * peakHB;
-        }
+        // The first spur sweeps across the road at nearly a right angle; the
+        // second projects backward from the opposite peak. The unequal taper
+        // leaves a saddle and keeps the front, walkable apron clear.
+        double hSpurA = spur(s, l, 5.0, .34, .94, 13.4, 5.8, .72);
+        double hSpurB = spur(s, l, 13.7, -.30, -.954, 11.6, 4.5, -.62);
 
         // Smooth-max union so branching ridges interlock with realistic geological crease valleys
         double combined = smoothMax(hMain, smoothMax(hSpurA, hSpurB, 0.65), 0.75);
@@ -163,6 +146,19 @@ public final class TectonicRidgeField {
             finalH = Math.max(finalH, baseCrack);
         }
         return Math.min(MAX_HEIGHT, finalH);
+    }
+
+    private static double spur(double s, double l, double branchAt, double alongS, double alongL,
+                               double length, double height, double skew) {
+        double ds = s - branchAt;
+        double dl = l - (2.05 * Math.sin(.24 * branchAt) + .72 * Math.cos(.11 * branchAt));
+        double along = ds * alongS + dl * alongL;
+        if (along <= -1.2 || along >= length) return 0.0;
+        double u = Math.max(0, along / length);
+        double across = -ds * alongL + dl * alongS - Math.sin(u * Math.PI) * 1.15;
+        double envelope = smoothstep(-1.2, 1.3, along) * (1.0 - smoothstep(.68, 1.0, u));
+        double profile = .30 + .70 * Math.exp(-Math.pow((u - .37) / .31, 2.0));
+        return asymmetricProfile(across, Mth.lerp(u, 3.65, 1.8), skew) * height * envelope * profile;
     }
 
     /**

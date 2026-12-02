@@ -7,7 +7,10 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -26,16 +29,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  * Client renderer for Othinus's 5-beat local encounter phase domain and coordinator
  * for High Priest's TectonicRidgeRenderer.
  *
- * Key rc9 visual upgrades:
- * 1. `registerBuffers(RegisterRenderBuffersEvent)` registers ALL domain-dedicated opaque & translucent
- *    RenderTypes (both Othinus and High Priest), rendered strictly opaque-first then translucent-second.
- * 2. Beat 2 wavefront replaces the legacy flat 48m x 20m sky curtain with a thin (0.24m) contour-following
- *    architectural cross-section seam hugging actual road curbs, terraces, and real building wall corners,
- *    driven by server-synced `waveProgress`.
- * 3. Beat 3 & 4 skyline replaces flat 2D purple rectangles with grounded 3D volumetric buildings
- *    (front facades, side return walls, roofs, setbacks, cornices, window mullions) across near/mid/far tiers.
- * 4. Beat 4 Black Moon is a true layered 3D sphere (terminator shading, crater depth, tight double corona)
- *    positioned behind the street building corner & walkable facade archway for genuine parallax occlusion.
+ * The dashed survey line previews the scheduled sweep. The cut surface tracks
+ * acknowledged leased columns. Restoration cues follow removed leases.
  */
 public final class EncounterPhaseRenderer {
     static final RenderType SOLID_PHASE = RenderType.create(
@@ -79,17 +74,38 @@ public final class EncounterPhaseRenderer {
 
     private static ClientLevel seenLevel;
     private static final Map<UUID, Payloads.DomainState> ACTIVE = new LinkedHashMap<>();
+    private static final Map<UUID, PhaseSurface> SURFACES = new HashMap<>();
+
+    private record AppliedColumn(int x, int z, double height, int flags) {}
+    private record FrontEdge(AppliedColumn column, int dx, int dz) {}
+    private record ReturnedColumn(AppliedColumn column, long time) {}
+    private record PhaseSurface(Map<Integer, AppliedColumn> columns, List<FrontEdge> front,
+                                Map<Integer, ReturnedColumn> returned, long lastCut) {}
 
     public static void receive(Payloads.DomainState state) {
         var mc = Minecraft.getInstance();
         if (mc.level != seenLevel) {
             seenLevel = mc.level;
             ACTIVE.clear();
+            SURFACES.clear();
+            TectonicRidgeRenderer.evictStale(ACTIVE.values());
         }
         if (state.kind() == null || state.kind().isEmpty()) {
             ACTIVE.remove(state.id());
+            SURFACES.remove(state.id());
+            TectonicRidgeRenderer.evictStale(ACTIVE.values());
         } else {
             BioGrandMaterial.setGlowEnabled(state.glowEnabled());
+            var old = ACTIVE.get(state.id());
+            if (mc.level != null && EncounterDomainManager.KIND_OTHINUS.equals(state.kind())
+                    && (old == null || old.terrainRevision() != state.terrainRevision())) {
+                var surface = SURFACES.get(state.id());
+                SURFACES.put(state.id(), updateSurface(state, surface, mc.level.getGameTime()));
+            }
+            if (mc.level != null && EncounterDomainManager.KIND_PRIEST.equals(state.kind())
+                    && (old == null || old.terrainRevision() != state.terrainRevision())) {
+                TectonicRidgeRenderer.receiveGrowth(old, state, mc.level.getGameTime());
+            }
             ACTIVE.put(state.id(), state);
         }
     }
@@ -103,6 +119,8 @@ public final class EncounterPhaseRenderer {
         if (mc.level != seenLevel) {
             seenLevel = mc.level;
             ACTIVE.clear();
+            SURFACES.clear();
+            TectonicRidgeRenderer.evictStale(ACTIVE.values());
             return;
         }
         if (ACTIVE.isEmpty()) return;
@@ -127,15 +145,16 @@ public final class EncounterPhaseRenderer {
             double fx = d.dirX(), fz = d.dirZ();
             double rx = -fz, rz = fx;
             var solid = buffers.getBuffer(SOLID_PHASE);
+            var terrain = SURFACES.get(d.id());
 
             if (!d.restoring()) {
-                if (age >= EncounterDomainManager.OTHINUS_WINDUP && d.waveProgress() < 0.995f && age <= 108f) {
-                    double waveDist = Mth.lerp(d.waveProgress(), -d.radius() - 0.5, d.radius() + 3.0);
-                    renderContourCrossSectionOpaque(mc.level, solid, pose, d.origin(), camera, fx, fz, rx, rz, d.radius(), waveDist);
+                if (terrain != null && !terrain.front().isEmpty()
+                        && (d.waveProgress() < 1f || now - terrain.lastCut() < 8)) {
+                    renderAppliedFront(mc.level, solid, pose, d, terrain, camera);
                     drewSolidPhase = true;
                 }
-                if (age >= 44f) {
-                    float skyIn = Mth.clamp((age - 44f) / 30f, 0f, 1f);
+                if (age >= 44f && d.waveProgress() > 0f && terrain != null && !terrain.columns().isEmpty()) {
+                    float skyIn = Math.min(Mth.clamp((age - 44f) / 30f, 0f, 1f), d.waveProgress() * 1.5f);
                     renderVolumetricPhaseCity(solid, pose, origin, camera, fx, fz, rx, rz, skyIn, d.glowEnabled());
                     drewSolidPhase = true;
                 }
@@ -174,19 +193,27 @@ public final class EncounterPhaseRenderer {
             double rx = -fz, rz = fx;
             boolean glow = d.glowEnabled();
             var trans = buffers.getBuffer(PHASE_TRANSLUCENT);
+            var terrain = SURFACES.get(d.id());
 
             if (d.restoring()) {
-                renderRestoreWave(mc.level, trans, pose, d.anchor(), anchor, camera, d.radius(), d.waveProgress(), glow);
-                drewTransPhase = true;
+                if (terrain != null && !terrain.returned().isEmpty()) {
+                    renderReturnedColumns(mc.level, trans, pose, d, terrain, camera, now + (double) partial);
+                    drewTransPhase = true;
+                }
             } else {
                 if (age < EncounterDomainManager.OTHINUS_WINDUP + 8f) {
                     float wT = Mth.clamp(age / (float) EncounterDomainManager.OTHINUS_WINDUP, 0f, 1f);
                     renderWindupCues(mc.level, trans, pose, d.origin(), origin, anchor, crosswalk, camera, fx, fz, rx, rz, wT);
                     drewTransPhase = true;
                 }
-                if (glow && age >= EncounterDomainManager.OTHINUS_WINDUP && d.waveProgress() < 0.995f && age <= 108f) {
-                    double waveDist = Mth.lerp(d.waveProgress(), -d.radius() - 0.5, d.radius() + 3.0);
-                    renderContourCrossSectionSeam(mc.level, trans, pose, d.origin(), camera, fx, fz, rx, rz, d.radius(), waveDist);
+                if (age >= EncounterDomainManager.OTHINUS_WINDUP - 6
+                        && age < EncounterDomainManager.OTHINUS_WINDUP + EncounterDomainManager.OTHINUS_SWEEP_TICKS
+                        && d.waveProgress() < 1f) {
+                    renderPreview(mc.level, trans, pose, d, terrain, camera, age, glow);
+                    drewTransPhase = true;
+                }
+                if (terrain != null && !terrain.columns().isEmpty()) {
+                    renderRouteAccents(mc.level, trans, pose, d, terrain, camera, glow);
                     drewTransPhase = true;
                 }
                 if (age >= EncounterDomainManager.OTHINUS_REWRITE_END - 10) {
@@ -264,122 +291,147 @@ public final class EncounterPhaseRenderer {
         }
     }
 
-    /**
-     * Beat 2 (Takeover — Opaque Cut Core): Thin (0.24m) architectural cross-section ribbon
-     * that hugs ONLY real ground, curbs, terraces, and solid building wall corners—ZERO sky curtain!
-     */
-    private static void renderContourCrossSectionOpaque(ClientLevel level, VertexConsumer solid, PoseStack.Pose pose,
-                                                        BlockPos originPos, Vec3 camera,
-                                                        double fx, double fz, double rx, double rz,
-                                                        int radius, double waveDist) {
-        double nx = fx * 0.88 + rx * 0.48;
-        double nz = fz * 0.88 + rz * 0.48;
-        double tx = -fx * 0.48 + rx * 0.88;
-        double tz = -fz * 0.48 + rz * 0.88;
+    private static final int[][] EDGES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
-        double halfBand = 0.13;
-        double step = 0.85;
-        int steps = (int) Math.ceil((radius * 1.88) / step);
-        int oy = originPos.getY();
-        int cutDark = 0xFF171426;
-        int cutBevel = 0xFF2E2845;
+    private static int columnKey(int x, int z) {
+        return ((x + 128) << 8) | (z + 128);
+    }
 
-        double prevX = 0, prevZ = 0, prevY = Double.NaN;
-        for (int i = -steps; i <= steps; i++) {
-            double tau = i * step;
-            if (waveDist * waveDist + tau * tau > (radius + 1.5) * (radius + 1.5)) {
-                prevY = Double.NaN;
-                continue;
+    private static PhaseSurface updateSurface(Payloads.DomainState d, PhaseSurface previous, long now) {
+        Map<Integer, AppliedColumn> cells = new LinkedHashMap<>();
+        Map<Integer, ReturnedColumn> returned = new LinkedHashMap<>();
+        for (int packed : d.columnCells()) {
+            int x = Payloads.DomainState.cellDx(packed);
+            int z = Payloads.DomainState.cellDz(packed);
+            int flags = Payloads.DomainState.cellFlags(packed);
+            double height = Payloads.DomainState.cellHalfSteps(packed) * .5;
+            if ((flags & EncounterDomainManager.CELL_FLAG_APERTURE) != 0) height = 0;
+            cells.put(columnKey(x, z), new AppliedColumn(x, z, height, flags));
+        }
+        if (d.restoring() && previous != null) {
+            previous.returned().forEach((key, value) -> {
+                if (now - value.time() < 18) returned.put(key, value);
+            });
+            previous.columns().forEach((key, value) -> {
+                if (!cells.containsKey(key)) returned.put(key, new ReturnedColumn(value, now));
+            });
+        }
+
+        double nx = .88 * d.dirX() - .48 * d.dirZ();
+        double nz = .88 * d.dirZ() + .48 * d.dirX();
+        Map<Integer, Double> leading = new HashMap<>();
+        for (var cell : cells.values()) {
+            int lane = sweepLane(cell, nx, nz);
+            leading.merge(lane, cell.x() * nx + cell.z() * nz, Math::max);
+        }
+        var front = new ArrayList<FrontEdge>();
+        for (var cell : cells.values()) {
+            double depth = cell.x() * nx + cell.z() * nz;
+            if (depth + .9 < leading.get(sweepLane(cell, nx, nz))) continue;
+            for (var edge : EDGES) {
+                if (edge[0] * nx + edge[1] * nz > .12
+                        && !cells.containsKey(columnKey(cell.x() + edge[0], cell.z() + edge[1]))) {
+                    front.add(new FrontEdge(cell, edge[0], edge[1]));
+                }
             }
-            double wx = originPos.getX() + 0.5 + nx * waveDist + tx * tau;
-            double wz = originPos.getZ() + 0.5 + nz * waveDist + tz * tau;
-            BlockPos colBase = BlockPos.containing(wx, oy, wz);
-            double surfY = sampleSurfaceTopY(level, colBase);
+        }
+        long lastCut = previous == null ? Long.MIN_VALUE / 2
+                : cells.equals(previous.columns()) ? previous.lastCut() : now;
+        return new PhaseSurface(cells, front, returned, lastCut);
+    }
 
-            double rxCam = wx - camera.x;
-            double rzCam = wz - camera.z;
-            double ryCam = surfY - camera.y;
+    private static int sweepLane(AppliedColumn cell, double nx, double nz) {
+        return (int) Math.floor((-cell.x() * nz + cell.z() * nx) / 1.45);
+    }
 
-            if (!Double.isNaN(prevY) && Math.abs(ryCam - prevY) <= 4.5) {
-                // Thin horizontal/stepped ground-hugging cut strip (0.26m wide, 0.22m lip)
-                TectonicRidgeRenderer.quad(solid, pose,
-                        prevX - nx * halfBand, prevY + 0.03, prevZ - nz * halfBand,
-                        rxCam - nx * halfBand, ryCam + 0.03, rzCam - nz * halfBand,
-                        rxCam + nx * halfBand, ryCam + 0.03, rzCam + nz * halfBand,
-                        prevX + nx * halfBand, prevY + 0.03, prevZ + nz * halfBand, cutBevel);
-                TectonicRidgeRenderer.quad(solid, pose,
-                        prevX, prevY - 0.16, prevZ,
-                        rxCam, ryCam - 0.16, rzCam,
-                        rxCam, ryCam + 0.22, rzCam,
-                        prevX, prevY + 0.22, prevZ, cutDark);
-            }
-
-            // Climb vertical building wall ONLY where actual solid wall blocks exist in ClientLevel!
-            double wallTop = sampleWallTopY(level, colBase, surfY);
-            if (wallTop > surfY + 0.8) {
-                double wy0 = surfY - camera.y;
-                double wy1 = wallTop + 0.04 - camera.y;
-                TectonicRidgeRenderer.drawShadedBox(solid, pose,
-                        rxCam, 0.5 * (wy0 + wy1), rzCam,
-                        0.15, 0.5 * (wy1 - wy0), 0.15, cutBevel, cutDark, cutDark);
-            }
-
-            prevX = rxCam;
-            prevZ = rzCam;
-            prevY = ryCam;
+    private static void renderAppliedFront(ClientLevel level, VertexConsumer solid, PoseStack.Pose pose,
+                                           Payloads.DomainState d, PhaseSurface surface, Vec3 camera) {
+        for (var edge : surface.front()) {
+            var cell = edge.column();
+            BlockPos pos = d.origin().offset(cell.x(), 0, cell.z());
+            if (!level.hasChunkAt(pos)) continue;
+            double dx = edge.dx(), dz = edge.dz();
+            double x = pos.getX() + .5 + dx * .49 - camera.x;
+            double z = pos.getZ() + .5 + dz * .49 - camera.z;
+            double y = d.origin().getY() + cell.height() + .045 - camera.y;
+            int bevel = d.glowEnabled() ? 0xFFE6BD7C : 0xFF778FA0;
+            TectonicRidgeRenderer.quad(solid, pose,
+                    x - dz * .5, y, z + dx * .5,
+                    x + dz * .5, y, z - dx * .5,
+                    x + dz * .5 - dx * .14, y, z - dx * .5 - dz * .14,
+                    x - dz * .5 - dx * .14, y, z + dx * .5 - dz * .14, bevel);
+            TectonicRidgeRenderer.quad(solid, pose,
+                    x - dz * .5, y - .16, z + dx * .5,
+                    x + dz * .5, y - .16, z - dx * .5,
+                    x + dz * .5, y, z - dx * .5,
+                    x - dz * .5, y, z + dx * .5, 0xFF272138);
         }
     }
 
-    /** Beat 2 (Takeover — Thin Translucent Seam Accent, max 0.10m hairline along actual contour). */
-    private static void renderContourCrossSectionSeam(ClientLevel level, VertexConsumer trans, PoseStack.Pose pose,
-                                                      BlockPos originPos, Vec3 camera,
-                                                      double fx, double fz, double rx, double rz,
-                                                      int radius, double waveDist) {
-        double nx = fx * 0.88 + rx * 0.48;
-        double nz = fz * 0.88 + rz * 0.48;
-        double tx = -fx * 0.48 + rx * 0.88;
-        double tz = -fz * 0.48 + rz * 0.88;
-
-        double step = 0.85;
-        int steps = (int) Math.ceil((radius * 1.88) / step);
-        int oy = originPos.getY();
-        int seamCol = 0xB8E0B46A;
-
-        double prevX = 0, prevZ = 0, prevY = Double.NaN;
-        for (int i = -steps; i <= steps; i++) {
-            double tau = i * step;
-            if (waveDist * waveDist + tau * tau > (radius + 1.5) * (radius + 1.5)) {
-                prevY = Double.NaN;
+    private static void renderPreview(ClientLevel level, VertexConsumer trans, PoseStack.Pose pose,
+                                      Payloads.DomainState d, PhaseSurface surface, Vec3 camera,
+                                      float age, boolean glow) {
+        double nx = .88 * d.dirX() - .48 * d.dirZ();
+        double nz = .88 * d.dirZ() + .48 * d.dirX();
+        double distance = EncounterDomainManager.othinusPreviewDistance(d.radius(), age + 8f);
+        int color = glow ? 0xB1A0DFFD : 0x826990AF;
+        for (int i = -d.radius(); i <= d.radius(); i++) {
+            double tangent = i * 1.3;
+            if (distance * distance + tangent * tangent > d.radius() * d.radius()) continue;
+            double x = d.origin().getX() + .5 + nx * distance - nz * tangent;
+            double z = d.origin().getZ() + .5 + nz * distance + nx * tangent;
+            BlockPos pos = BlockPos.containing(x, d.origin().getY(), z);
+            if (!level.hasChunkAt(pos)
+                    || surface != null && surface.columns().containsKey(columnKey(pos.getX() - d.origin().getX(), pos.getZ() - d.origin().getZ()))) {
                 continue;
             }
-            double wx = originPos.getX() + 0.5 + nx * waveDist + tx * tau;
-            double wz = originPos.getZ() + 0.5 + nz * waveDist + tz * tau;
-            BlockPos colBase = BlockPos.containing(wx, oy, wz);
-            double surfY = sampleSurfaceTopY(level, colBase);
-
-            double rxCam = wx - camera.x;
-            double rzCam = wz - camera.z;
-            double ryCam = surfY - camera.y;
-
-            if (!Double.isNaN(prevY) && Math.abs(ryCam - prevY) <= 4.5) {
-                TectonicRidgeRenderer.quad(trans, pose,
-                        prevX - nx * 0.05, prevY + 0.24, prevZ - nz * 0.05,
-                        rxCam - nx * 0.05, ryCam + 0.24, rzCam - nz * 0.05,
-                        rxCam + nx * 0.05, ryCam + 0.24, rzCam + nz * 0.05,
-                        prevX + nx * 0.05, prevY + 0.24, prevZ + nz * 0.05, seamCol);
-            }
-            double wallTop = sampleWallTopY(level, colBase, surfY);
-            if (wallTop > surfY + 0.8) {
-                TectonicRidgeRenderer.quad(trans, pose,
-                        rxCam - tx * 0.08, surfY - camera.y, rzCam - tz * 0.08,
-                        rxCam + tx * 0.08, surfY - camera.y, rzCam + tz * 0.08,
-                        rxCam + tx * 0.08, wallTop + 0.06 - camera.y, rzCam + tz * 0.08,
-                        rxCam - tx * 0.08, wallTop + 0.06 - camera.y, rzCam - tz * 0.08, seamCol);
-            }
-            prevX = rxCam;
-            prevZ = rzCam;
-            prevY = ryCam;
+            double y = sampleSurfaceTopY(level, pos) + .04;
+            ribbon(trans, pose, x - camera.x, y - camera.y, z - camera.z, -nz, nx, .29, .045, color);
         }
+    }
+
+    private static void renderRouteAccents(ClientLevel level, VertexConsumer trans, PoseStack.Pose pose,
+                                           Payloads.DomainState d, PhaseSurface surface, Vec3 camera, boolean glow) {
+        for (var cell : surface.columns().values()) {
+            if ((cell.flags() & (EncounterDomainManager.CELL_FLAG_APERTURE | EncounterDomainManager.CELL_FLAG_CROSSWALK)) == 0) continue;
+            BlockPos pos = d.origin().offset(cell.x(), (int) Math.floor(cell.height()), cell.z());
+            if (camera.distanceToSqr(Vec3.atCenterOf(pos)) > 46.0 * 46.0 || !level.hasChunkAt(pos)) continue;
+            double x = pos.getX() + .5 - camera.x;
+            double z = pos.getZ() + .5 - camera.z;
+            double y = d.origin().getY() + cell.height() + .045 - camera.y;
+            if ((cell.flags() & EncounterDomainManager.CELL_FLAG_CROSSWALK) != 0) {
+                ribbon(trans, pose, x, y, z, d.dirZ(), -d.dirX(), .38, .031, glow ? 0x8BF4BB75 : 0x687F9CAC);
+            }
+            if ((cell.flags() & EncounterDomainManager.CELL_FLAG_APERTURE) == 0
+                    || solidAt(level, pos) || solidAt(level, pos.above())) continue;
+            for (var edge : EDGES) {
+                int dx = edge[0], dz = edge[1];
+                if (Math.abs(dx * d.dirX() + dz * d.dirZ()) > .76) continue;
+                if (!solidAt(level, pos.offset(dx, 1, dz))) continue;
+                double edgeX = x + dx * .48;
+                double edgeZ = z + dz * .48;
+                double height = 1;
+                while (height < 5 && solidAt(level, pos.offset(dx, (int) height + 1, dz))) height++;
+                double edgeTop = y + height + .5;
+                int accent = glow ? 0xB4FFCB8D : 0x937E9BAF;
+                TectonicRidgeRenderer.quad(trans, pose,
+                        edgeX - dz * .05, y, edgeZ + dx * .05, edgeX + dz * .05, y, edgeZ - dx * .05,
+                        edgeX + dz * .05, edgeTop, edgeZ - dx * .05, edgeX - dz * .05, edgeTop, edgeZ + dx * .05, accent);
+            }
+        }
+    }
+
+    private static boolean solidAt(ClientLevel level, BlockPos pos) {
+        return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    private static void ribbon(VertexConsumer v, PoseStack.Pose pose, double x, double y, double z,
+                               double tx, double tz, double length, double width, int color) {
+        TectonicRidgeRenderer.quad(v, pose,
+                x - tx * length - tz * width, y, z - tz * length + tx * width,
+                x + tx * length - tz * width, y, z + tz * length + tx * width,
+                x + tx * length + tz * width, y, z + tz * length - tx * width,
+                x - tx * length + tz * width, y, z - tz * length - tx * width, color);
     }
 
     private static double sampleSurfaceTopY(ClientLevel level, BlockPos base) {
@@ -392,18 +444,6 @@ public final class EncounterPhaseRenderer {
             }
         }
         return base.getY();
-    }
-
-    private static double sampleWallTopY(ClientLevel level, BlockPos base, double groundTop) {
-        double top = groundTop;
-        for (int dy = 1; dy <= 14; dy++) {
-            BlockPos p = base.offset(0, dy, 0);
-            BlockState st = level.getBlockState(p);
-            if (!st.isAir() && !st.getCollisionShape(level, p).isEmpty()) {
-                top = p.getY() + 1.0;
-            }
-        }
-        return top;
     }
 
     /**
@@ -748,30 +788,20 @@ public final class EncounterPhaseRenderer {
         }
     }
 
-    /**
-     * Beat 5 (Restore): Driven directly by server-synced `d.waveProgress()` (actual block-restoration progress!),
-     * sweeping a low 0.35m contour-hugging reconnection seam outward from the streetlamp anchor.
-     */
-    private static void renderRestoreWave(ClientLevel level, VertexConsumer trans, PoseStack.Pose pose,
-                                          BlockPos anchorPos, Vec3 anchor, Vec3 camera,
-                                          int radius, float serverRestoreProgress, boolean glow) {
-        float t = Mth.clamp(serverRestoreProgress, 0.02f, 1.0f);
-        double r = Mth.lerp(t, 1.2, radius + 1.5);
-        int segs = 32;
-        float alpha = (1.0f - t * 0.85f) * (glow ? 0.42f : 0.24f);
-        int col = ((int) (alpha * 255) << 24) | (glow ? 0xDFD5BE : 0x8A8D96);
-
-        for (int i = 0; i < segs; i++) {
-            double a0 = i * Math.PI * 2.0 / segs;
-            double a1 = (i + 1) * Math.PI * 2.0 / segs;
-            double wx0 = anchor.x + Math.cos(a0) * r, wz0 = anchor.z + Math.sin(a0) * r;
-            double wx1 = anchor.x + Math.cos(a1) * r, wz1 = anchor.z + Math.sin(a1) * r;
-            double y0 = sampleSurfaceTopY(level, BlockPos.containing(wx0, anchorPos.getY(), wz0)) + 0.03 - camera.y;
-            double y1 = sampleSurfaceTopY(level, BlockPos.containing(wx1, anchorPos.getY(), wz1)) + 0.03 - camera.y;
-            if (Math.abs(y1 - y0) > 3.5) continue;
-            double x0 = wx0 - camera.x, z0 = wz0 - camera.z;
-            double x1 = wx1 - camera.x, z1 = wz1 - camera.z;
-            TectonicRidgeRenderer.quad(trans, pose, x0, y0, z0, x1, y1, z1, x1, y1 + 0.34, z1, x0, y0 + 0.34, z0, col);
+    private static void renderReturnedColumns(ClientLevel level, VertexConsumer trans, PoseStack.Pose pose,
+                                              Payloads.DomainState d, PhaseSurface surface, Vec3 camera, double now) {
+        for (var returned : surface.returned().values()) {
+            double t = (now - returned.time()) / 18.0;
+            if (t < 0 || t >= 1) continue;
+            var cell = returned.column();
+            BlockPos pos = d.origin().offset(cell.x(), 0, cell.z());
+            if (!level.hasChunkAt(pos)) continue;
+            double y = sampleSurfaceTopY(level, pos) + .055 - camera.y;
+            double x = pos.getX() + .5 - camera.x;
+            double z = pos.getZ() + .5 - camera.z;
+            int alpha = (int) ((1.0 - t) * 150.0);
+            int color = (alpha << 24) | (d.glowEnabled() ? 0xF1D8AF : 0x8FA6AA);
+            ribbon(trans, pose, x, y, z, d.dirX(), d.dirZ(), .42 * (1.0 - t * .6), .055, color);
         }
     }
 

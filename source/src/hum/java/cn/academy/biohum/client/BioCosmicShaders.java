@@ -104,6 +104,23 @@ public final class BioCosmicShaders {
                     .createCompositeState(false)
     );
 
+    public static final RenderType CELESTIAL_GOLD_VEIL = RenderType.create(
+            "biohum_celestial_gold_veil",
+            DefaultVertexFormat.POSITION_TEX_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            65536,
+            false,
+            true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new RenderStateShard.ShaderStateShard(() -> celestialGoldShader))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .setOutputState(RenderStateShard.PARTICLES_TARGET)
+                    .createCompositeState(false)
+    );
+
     public static void registerShaders(RegisterShadersEvent event) {
         register(event, "cosmic_abyss_portal", shader -> cosmicAbyssShader = shader);
         register(event, "gravitational_refraction", shader -> gravitationalRefractionShader = shader);
@@ -167,6 +184,7 @@ public final class BioCosmicShaders {
     public static void endCosmicBatches(MultiBufferSource.BufferSource buffers) {
         buffers.endBatch(CELESTIAL_GOLD_RELIEF);
         buffers.endBatch(COSMIC_ABYSS_PORTAL);
+        buffers.endBatch(CELESTIAL_GOLD_VEIL);
         buffers.endBatch(GRAVITATIONAL_REFRACTION);
         buffers.endBatch(VOLUMETRIC_PLASMA_FLOW);
     }
@@ -237,6 +255,20 @@ public final class BioCosmicShaders {
         } else {
             var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
             putQuadColorOnly(solid, pose, a, b, c, d, lit, lit);
+        }
+    }
+
+    static void quadCelestialGoldVeil(MultiBufferSource buffers, PoseStack.Pose pose,
+                                     Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 normal,
+                                     float u0, float v0, float u1, float v1,
+                                     int metalRgb, int highlightRgb, float alpha) {
+        int lit = BioGrandMaterial.shadeAnalytical(normal.x, normal.y, normal.z, a, metalRgb, highlightRgb, 1.55, alpha);
+        if (celestialGoldShader != null && !isIrisShaderPackActive()) {
+            var veil = buffers.getBuffer(CELESTIAL_GOLD_VEIL);
+            putQuadUV(veil, pose, a, b, c, d, u0, v0, u1, v1, lit, lit);
+        } else {
+            var veil = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+            putQuadColorOnly(veil, pose, a, b, c, d, lit, lit);
         }
     }
 

@@ -12,10 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -76,23 +74,9 @@ public final class PrototypeGrandFx {
         Skills.Skill skill = Skills.get(cue.skill());
         Vec3 cam = cameraWorld(cue, fallbackFromCamRel);
         float yaw = skill != null && skill.id().equals(npc.technique()) ? npc.castYaw() : npc.yBodyRot;
-        float ticks = skill != null && skill.id().equals(npc.technique()) ? npc.signatureAge() : (skill != null ? skill.windup() : 6f);
+        float ticks = skill != null && skill.id().equals(npc.technique())
+                ? npc.motionTick(npc.signatureAge()) : (skill != null ? skill.windup() : 6f);
         return CastMotion.handWorld(npc, skill, ticks, rightHand, yaw).subtract(cam);
-    }
-
-    private static Vec3 sampleGroundCamRel(ClientLevel level, Vec3 worldPt, Vec3 camera) {
-        if (level == null) return worldPt.subtract(camera);
-        BlockPos base = BlockPos.containing(worldPt);
-        for (int dy = 2; dy >= -3; dy--) {
-            BlockPos p = base.offset(0, dy, 0);
-            BlockState st = level.getBlockState(p);
-            if (!st.isAir() && !st.getCollisionShape(level, p).isEmpty()) {
-                double maxY = st.getCollisionShape(level, p).max(Direction.Axis.Y);
-                double topY = p.getY() + (Double.isFinite(maxY) && maxY > 0 ? maxY : 1.0);
-                return new Vec3(worldPt.x - camera.x, topY - camera.y, worldPt.z - camera.z);
-            }
-        }
-        return worldPt.subtract(camera);
     }
 
     private static Vec3 sampleSurfaceNormal(ClientLevel level, Vec3 worldFrom, Vec3 worldHit) {
@@ -115,44 +99,37 @@ public final class PrototypeGrandFx {
 
     private static boolean drawKomoe(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                      Vec3 from, Vec3 to, float t, float alpha) {
+        if (cue.skill().equals("komoe_first_aid")) {
+            if (cue.cue() == Payloads.Cue.FIELD) {
+                HumNpc caster = findNpc(cue.actor());
+                if (caster == null) return true;
+                Vec3 facing = Vec3.directionFromRotation(0, caster.castYaw());
+                Vec3 kit = liveHandCamRel(cue, from, false).add(facing.scale(0.13)).add(0, -0.14, 0);
+                float interval = Mth.clamp(t * 2.8f, 0f, 1f);
+                float open = interval * interval * (3f - 2f * interval) * Math.min(1f, (1f - t) * 3.5f);
+                GrandMeshKit.firstAidKit3D(buffers, pose, kit, facing, open);
+            } else if (cue.cue() == Payloads.Cue.IMPACT && cue.subject() != null) {
+                Entity beneficiary = findEntity(cue.subject());
+                Vec3 foot = beneficiary == null ? from : beneficiary.position().subtract(cameraWorld(cue, from));
+                Vec3 badge = beneficiary == null ? to : foot.add(0, beneficiary.getBbHeight() + 0.13, 0);
+                GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, foot, 0.45 + 0.41 * t, false, null,
+                        t * 18f, 0x2ebf7e, 0x165b3f, 0xb5ffdd, alpha * 0.58f);
+                GrandMeshKit.medicalCrossBadge3D(buffers, pose, badge.add(0, t * 0.23, 0),
+                        0.15, 0.044, 0x2ed48f, 0xe8fff5);
+            }
+            return true;
+        }
         if (cue.cue() != Payloads.Cue.FIELD && cue.cue() != Payloads.Cue.IMPACT && cue.cue() != Payloads.Cue.RELEASE) {
             return false;
         }
         float age = BioGrandMaterial.stepFrame(t * 28.0f, 15.0f);
         Vec3 cam = cameraWorld(cue, from);
         HumNpc caster = findNpc(cue.actor());
-        Entity beneficiary = findEntity(cue.subject());
-
         Vec3 handPos = liveHandCamRel(cue, from, true);
         Vec3 casterFwd = caster != null
                 ? Vec3.directionFromRotation(0, caster.yBodyRot)
                 : (to.distanceToSqr(from) > 0.04 ? to.subtract(from).multiply(1, 0, 1).normalize() : new Vec3(0, 0, 1));
         Vec3 casterRight = new Vec3(-casterFwd.z, 0, casterFwd.x).normalize();
-
-        if (cue.skill().equals("komoe_first_aid")) {
-            // 1) 3D White-and-Red Hinged First-Aid Kit opening right beside Komoe's hand!
-            float openFrac = Mth.clamp(t * 2.8f, 0.15f, 1.0f);
-            Vec3 kitPos = handPos.add(casterFwd.scale(0.32)).add(casterRight.scale(0.18)).add(0, -0.08, 0);
-            GrandMeshKit.firstAidKit3D(buffers, pose, kitPos, casterFwd, openFrac);
-
-            // 2) Resolve beneficiary torso/foot position (either targeted ally or Komoe herself)
-            Vec3 targetFoot = beneficiary != null ? beneficiary.position().subtract(cam) : to;
-            Vec3 targetCarePt = targetFoot.add(0, beneficiary != null ? beneficiary.getBbHeight() * 0.58 : 0.85, 0);
-
-            // 3) Gentle reaching medical care bandage/treatment arc from First-Aid Kit to beneficiary!
-            if (kitPos.distanceToSqr(targetCarePt) > 0.12) {
-                Vec3 mid = kitPos.lerp(targetCarePt, 0.5).add(0, 0.36 + 0.10 * Math.sin(age * 0.25), 0);
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(kitPos.add(0, 0.12, 0), mid, targetCarePt),
-                        0.11 * (1.0 - t * 0.3), 0.045, 0xf2faf6, 0x1a6648, 0xb8ffe0, alpha * 0.88f);
-            }
-
-            // 4) Clear, non-obscuring beneficiary status recovery ring at feet + crisp 3D medical cross beside shoulder
-            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, targetFoot, 1.35 + 0.35 * t,
-                    false, null, age, 0x2ebf7e, 0x165b3f, 0xb5ffdd, alpha * 0.82f);
-            Vec3 badgePos = targetCarePt.add(casterRight.scale(0.62)).add(0, 0.38 + 0.12 * Math.sin(age * 0.22), 0);
-            GrandMeshKit.medicalCrossBadge3D(buffers, pose, badgePos, 0.19, 0.058, 0x2ed48f, 0xe8fff5);
-            return true;
-        }
 
         if (cue.skill().equals("komoe_lesson")) {
             // Classroom 3D Chalkboard Easel beside Komoe + low golden heuristic classroom ring
@@ -181,37 +158,21 @@ public final class PrototypeGrandFx {
     private static boolean drawSaten(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                      Vec3 from, Vec3 to, float t, float alpha) {
         float age = BioGrandMaterial.stepFrame(t * 24.0f, 15.0f);
-        var mc = Minecraft.getInstance();
-        ClientLevel level = mc != null ? mc.level : null;
         Vec3 cam = cameraWorld(cue, from);
 
         if (cue.skill().equals("saten_route")) {
-            if (cue.cue() != Payloads.Cue.MOVE && cue.cue() != Payloads.Cue.FIELD && cue.cue() != Payloads.Cue.RELEASE) {
-                return false;
+            if (cue.cue() != Payloads.Cue.MOVE) return true;
+            if (cue.step() != 0) {
+                GrandMeshKit.drawGroundRouteChevrons(buffers, pose, List.of(from, to), age,
+                        0x3ec8e8, 0xc9f8ff, alpha);
+                return true;
             }
-            // 1) Pointing gesture cue right at Saten's extended hand aimed along the route!
             Vec3 hand = liveHandCamRel(cue, from, true);
             Vec3 routeVec = to.subtract(from);
-            Vec3 routeDir = routeVec.lengthSqr() > 1e-4 ? routeVec.multiply(1, 0, 1).normalize() : new Vec3(0, 0, 1);
+            Vec3 routeDir = routeVec.multiply(1, 0, 1).normalize();
             SplineRibbonMesh.drawVolumetricRibbon(buffers, pose,
                     List.of(hand, hand.add(routeDir.scale(0.85)).add(0, -0.06, 0)),
                     0.09, 0.05, 0x62d8f5, 0x174d63, 0xeaffff, alpha * 0.90f);
-
-            // 2) Multi-segment ground-contour-following walkable chevron path from `cue.from()` to `cue.to()`!
-            double totalDist = cue.from().distanceTo(cue.to());
-            int samples = Math.max(2, Math.min(9, (int) Math.ceil(totalDist / 1.8)));
-            var waypoints = new ArrayList<Vec3>(samples + 1);
-            for (int i = 0; i <= samples; i++) {
-                double q = (double) i / samples;
-                Vec3 wPt = cue.from().lerp(cue.to(), q);
-                waypoints.add(sampleGroundCamRel(level, wPt, cam));
-            }
-            GrandMeshKit.drawGroundRouteChevrons(buffers, pose, waypoints, age, 0x3ec8e8, 0xc9f8ff, alpha);
-
-            // 3) Compact low-profile destination waypoint beacon at the end of the walkable route
-            Vec3 destGround = waypoints.getLast();
-            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, destGround, 1.35, false, null,
-                    age, 0x3ec8e8, 0x174d63, 0xc9f8ff, alpha * 0.78f);
             return true;
         }
 
@@ -277,36 +238,46 @@ public final class PrototypeGrandFx {
         float stepT = BioGrandMaterial.stepFrame(t * 20.0f, 15.0f) / 20.0f;
         var mc = Minecraft.getInstance();
         ClientLevel level = mc != null ? mc.level : null;
-        Vec3 handOrigin = liveHandCamRel(cue, from, true);
 
         if (cue.skill().equals("railgun")) {
             boolean highOutput = cue.tier() >= 4;
             double envelope = highOutput ? 1.0 : .62;
             switch (cue.cue()) {
+                case WINDUP -> {
+                    HumNpc npc = findNpc(cue.actor());
+                    Skills.Skill skill = Skills.get(cue.skill());
+                    if (npc == null || !cue.skill().equals(npc.casting()) || npc.techniqueStarted() != cue.started()) {
+                        return true;
+                    }
+                    float charge = Mth.clamp(npc.motionTick(npc.signatureAge()) / skill.windup(), 0f, 1f);
+                    Vec3 hand = CastMotion.handWorld(npc, skill, npc.motionTick(npc.signatureAge()), true,
+                            npc.castYaw()).subtract(cameraWorld(cue, from));
+                    Vec3 forward = Vec3.directionFromRotation(0, npc.castYaw());
+                    Vec3 arm = hand.subtract(forward.scale(0.30 + charge * 0.25)).add(0, -0.06, 0);
+                    GrandMeshKit.fractalLightningTree(buffers, pose, arm, hand.add(forward.scale(0.20)),
+                            0.078 + charge * 0.09, 73, 0x7ec8ff, 0x18437a, 0xf2fbff, charge * 15f, 0.58f);
+                    if (highOutput && charge > 0.47f) {
+                        Vec3 side = GrandMeshKit.orthoA(forward).scale(0.18);
+                        GrandMeshKit.fractalLightningTree(buffers, pose, arm.add(side), hand,
+                                0.12, 97, 0x9ebeff, 0x2355a1, 0xe5f3ff, charge * 20f, 0.58f * charge);
+                    }
+                    return true;
+                }
                 case BEAM -> {
-                    double dist = handOrigin.distanceTo(to);
+                    double dist = from.distanceTo(to);
                     if (dist < 0.15) return true;
-                    Vec3 dir = to.subtract(handOrigin).scale(1.0 / dist);
-                    float expand = Math.min(1.0f, t * 7.5f);
-                    Vec3 tip = handOrigin.lerp(to, expand);
+                    Vec3 dir = to.subtract(from).scale(1.0 / dist);
 
-                    // 1) Compact hand-converging blue-white Lorentz charge arcs around Mikoto's forearm & thumb
-                    Vec3 armBack = handOrigin.subtract(dir.scale(0.48)).add(0, -0.10, 0);
-                    GrandMeshKit.fractalLightningTree(buffers, pose, armBack, handOrigin.add(dir.scale(0.65)),
-                            0.16, 73, 0x7ec8ff, 0x18437a, 0xf2fbff, stepT * 16.0f, alpha * 0.82f);
-
-                    // 2) Sleek directional orange-gold Railgun core starting at Mikoto's actual hand/coin
                     double coreR = 0.095 * (1.0 - 0.42 * t) * envelope;
                     double jacketR = 0.31 * (1.0 - 0.36 * t) * envelope;
-                    GrandMeshKit.prismaticBeamTube(buffers, pose, handOrigin.add(dir.scale(0.25)), tip,
+                    GrandMeshKit.prismaticBeamTube(buffers, pose, from, to,
                             coreR, jacketR, 10, 0xffb347, 0x8f3908, 0xfff8dc, stepT, alpha * 0.92f);
 
-                    // 3) Spaced supersonic Mach shockwave cones starting >= 2.2m ahead so Mikoto stays 100% clear!
                     int coneCount = highOutput ? Math.min(7, Math.max(2, (int)(dist / 10.5))) : 1;
                     for (int i = 0; i < coneCount; i++) {
-                        double station = 2.2 + i * (Math.min(dist * expand, 66.0) / coneCount) + t * 3.2;
-                        if (station >= dist * expand) break;
-                        Vec3 apex = handOrigin.add(dir.scale(station));
+                        double station = 2.2 + i * (Math.min(dist, 66.0) / coneCount) + t * 3.2;
+                        if (station >= dist) break;
+                        Vec3 apex = from.add(dir.scale(station));
                         GrandMeshKit.machShockCone(buffers, pose, apex, dir.scale(-1.0),
                                 (1.85 + i * 0.22) * envelope, (0.22 + i * 0.03) * envelope, (1.12 + i * 0.15 + t * 0.72) * envelope, 16,
                                 0xffc875, 0x265c9e, 0xfff4cc, alpha * (0.76f - i * 0.06f));
@@ -335,8 +306,8 @@ public final class PrototypeGrandFx {
                     return true;
                 }
                 case RELEASE -> {
-                    Vec3 dir = to.subtract(handOrigin).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : to.subtract(handOrigin).normalize();
-                    GrandMeshKit.machShockCone(buffers, pose, handOrigin.add(dir.scale(0.45)), dir.scale(-1.0),
+                    Vec3 dir = ContactFx.direction(from, to);
+                    GrandMeshKit.machShockCone(buffers, pose, from.add(dir.scale(0.45)), dir.scale(-1.0),
                             0.95, 0.12, 0.72 + t * 0.45, 14, 0x8cd3ff, 0x1c4875, 0xffffff, alpha * 0.75f);
                     return true;
                 }
@@ -344,6 +315,7 @@ public final class PrototypeGrandFx {
             }
         }
 
+        Vec3 handOrigin = liveHandCamRel(cue, from, true);
         if (cue.skill().equals("electric_shock")) {
             if (cue.cue() == Payloads.Cue.BEAM) {
                 GrandMeshKit.fractalLightningTree(buffers, pose, handOrigin, to, 0.36, cue.step() + 11,
@@ -400,11 +372,6 @@ public final class PrototypeGrandFx {
 
     private static boolean drawKanzaki(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                        Vec3 from, Vec3 to, float t, float alpha) {
-        Vec3 cam = cameraWorld(cue, from);
-        HumNpc kanzaki = findNpc(cue.actor());
-        Skills.Skill skill = Skills.get(cue.skill());
-        Vec3 liveHand = liveHandCamRel(cue, from, true);
-
         if (cue.skill().equals("seven_flash")) {
             if (cue.cue() == Payloads.Cue.BEAM) {
                 // Taut silver wire anchored at Kanzaki's live hand/blade slicing along 7 distinct outer tangents
@@ -413,9 +380,9 @@ public final class PrototypeGrandFx {
                 double ang = idx * (2.0 * Math.PI / 7.0) + 0.35;
                 Vec3 tangentOffset = new Vec3(Math.cos(ang) * 0.78, ((idx % 3) - 1) * 0.42, Math.sin(ang) * 0.78);
                 Vec3 passThrough = to.add(tangentOffset);
-                Vec3 chordEnd = to.add(tangentOffset.scale(1.65)).subtract(liveHand.subtract(to).normalize().scale(1.2));
+                Vec3 chordEnd = to.add(tangentOffset.scale(1.65)).subtract(from.subtract(to).normalize().scale(1.2));
 
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(liveHand, passThrough, chordEnd),
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, passThrough, chordEnd),
                         0.042, 0.036, 0xd8e4f0, 0x3b4d63, 0xffffff, alpha * 0.95f);
                 // Crisp directional blade-cut spark tangent at the wire pass-through point
                 Vec3 cutDir = chordEnd.subtract(passThrough).normalize();
@@ -447,58 +414,31 @@ public final class PrototypeGrandFx {
         }
 
         if (cue.skill().equals("yuisen")) {
-            Vec3 delta = to.subtract(liveHand);
-            Vec3 fwd = delta.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : delta.multiply(1, 0, 1).normalize();
-            if (fwd.lengthSqr() < 1e-4) fwd = new Vec3(0, 0, 1);
-            Vec3 side = new Vec3(-fwd.z, 0, fwd.x).normalize();
-            Vec3 up = new Vec3(0, 1, 0);
-
-            // Sample Kanzaki's live left-hip scabbard & Seven-Sky-Seven-Slashes Nodachi draw arc!
-            if (kanzaki != null && skill != null) {
-                float yaw = skill.id().equals(kanzaki.technique()) ? kanzaki.castYaw() : kanzaki.yBodyRot;
-                float tickNow = skill.id().equals(kanzaki.technique())
-                        ? kanzaki.signatureAge()
-                        : Mth.lerp(t, Math.max(0f, skill.windup() - 2f), skill.windup() + 4f);
-                Vec3 sheathPos = CastMotion.hipSheathWorld(kanzaki, skill, tickNow, true, yaw).subtract(cam);
-                Vec3 gripPos = CastMotion.handWorld(kanzaki, skill, tickNow, true, yaw).subtract(cam);
-                Vec3 bladeTip = CastMotion.weaponTipWorld(kanzaki, skill, tickNow, true, 22.0f, yaw).subtract(cam);
-
-                // Physical 3D Nodachi blade gleaming from grip to tip + scabbard mouth flash
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(gripPos, gripPos.lerp(bladeTip, 0.5), bladeTip),
-                        0.075, 0.035, 0xe8eff7, 0x2b4570, 0xffffff, Math.min(1.0f, alpha * 1.1f));
-                if (cue.cue() == Payloads.Cue.RELEASE || t < 0.45f) {
-                    var iaidoDraw = new ArrayList<Vec3>(7);
-                    iaidoDraw.add(sheathPos);
-                    for (int k = 1; k <= 6; k++) {
-                        float st = Math.max(0f, tickNow - 3.0f + k * 0.55f);
-                        iaidoDraw.add(CastMotion.weaponTipWorld(kanzaki, skill, st, true, 22.0f, yaw).subtract(cam));
-                    }
-                    SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, iaidoDraw,
-                            0.38 * (1.0 - t * 0.45), 0.11, 0xe3ecf7, 0x27436e, 0xffffff, alpha * 0.90f);
-                }
-            } else if (cue.cue() == Payloads.Cue.RELEASE) {
-                var iaidoArc = SplineRibbonMesh.buildSwingArc(liveHand, fwd, side, up, 2.9, -1.45, 1.35, 9);
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, iaidoArc, 0.40 * (1.0 - t * 0.45), 0.12,
-                        0xe3ecf7, 0x27436e, 0xffffff, alpha * 0.90f);
-            }
-
-            if (cue.cue() == Payloads.Cue.BEAM || cue.cue() == Payloads.Cue.FIELD) {
-                Vec3 groundStart = (kanzaki != null ? kanzaki.position().subtract(cam) : from.add(0, -0.5, 0));
-                Vec3 end = groundStart.distanceToSqr(to) > 9.0 ? to : groundStart.add(fwd.scale(30.0));
-                GrandMeshKit.canyonSlashTrench(buffers, pose, groundStart, end.add(0, -0.25, 0),
-                        0.68, 1.65 * (1.0 - t * 0.35), 0x5c5b57, 0x2b4570, 0xfff8e6, t, alpha * 0.86f);
-                // Razor-thin Saint cross-bar slash wave (keeps target silhouette visible!)
-                Vec3 crossMid = groundStart.lerp(end, Math.min(0.88, 0.25 + t * 0.65)).add(0, 0.95, 0);
-                var crossPts = List.of(
-                        crossMid.subtract(side.scale(3.4)).add(0, -0.28, 0),
-                        crossMid,
-                        crossMid.add(side.scale(3.4)).add(0, 0.28, 0)
-                );
-                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, crossPts, 0.28 * (1.0 - t * 0.4), 0.10,
-                        0xe6edf7, 0x2c4a78, 0xfffdf2, alpha * 0.88f);
+            if (cue.cue() == Payloads.Cue.RELEASE) {
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, from.lerp(to, 0.55), to),
+                        0.066, 0.030, 0xe8eff7, 0x2b4570, 0xffffff, alpha * 0.93f);
                 return true;
             }
-            return cue.cue() == Payloads.Cue.RELEASE;
+            if (cue.cue() == Payloads.Cue.BEAM) {
+                if (from.distanceToSqr(to) < 0.25) return true;
+                Vec3 wave = from.lerp(to, Math.min(1f, (t + 0.21f) * 2.7f));
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, from.lerp(wave, 0.56), wave),
+                        0.084, 0.032, 0xe6edf7, 0x31476d, 0xfffdf2, alpha * 0.85f);
+                Vec3 forward = ContactFx.direction(from, to);
+                Vec3 side = new Vec3(-forward.z, 0, forward.x).normalize();
+                double width = 0.45 + 0.86 * t;
+                SplineRibbonMesh.drawVolumetricRibbon(buffers, pose,
+                        List.of(wave.add(side.scale(-width)).add(0, -0.23, 0),
+                                wave.add(0, 0.12, 0), wave.add(side.scale(width)).add(0, 0.40, 0)),
+                        0.14 * (1.0 - t * 0.5), 0.048, 0xe6edf7, 0x2c4a78, 0xfffdf2, alpha * 0.8f);
+                return true;
+            }
+            if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.WALL) {
+                Vec3 axis = ContactFx.direction(from, to);
+                ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to, axis,
+                        6, 0.54, cue.started(), t, alpha, 0x65748a, 0xf5fbff);
+            }
+            return true;
         }
 
         if (cue.skill().equals("saint_intercept") && cue.cue() == Payloads.Cue.MOVE) {

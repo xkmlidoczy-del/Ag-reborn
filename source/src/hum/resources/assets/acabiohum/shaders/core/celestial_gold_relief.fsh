@@ -21,7 +21,7 @@ void main() {
     // GGX microfacet metallic gold/jade specular lobe
     float ndoth = max(dot(N, H), 0.0);
     float ndotl = max(dot(N, L), 0.0);
-    float roughness = 0.28;
+    float roughness = 0.34;
     float a2 = roughness * roughness * roughness * roughness;
     float denom = (ndoth * ndoth * (a2 - 1.0) + 1.0);
     float ggx = a2 / max(0.001, 3.14159 * denom * denom);
@@ -32,10 +32,11 @@ void main() {
     float groove = smoothstep(0.58, 0.84, abs(glyphBand));
     float pulse = 0.65 + 0.35 * sin(t * 0.25 + vUv.x * 9.0);
 
-    vec3 baseMetal = vColor.rgb * (0.58 + 0.52 * ndotl);
-    vec3 specTint = mix(vColor.rgb, vec3(1.0, 0.96, 0.82), 0.65);
-    vec3 grooveGlow = mix(vColor.rgb * 0.35, vec3(1.0, 0.88, 0.48), pulse) * groove * 0.65;
+    vec3 baseMetal = vColor.rgb * (0.38 + 0.48 * ndotl) * (1.0 - groove * 0.18);
+    vec3 specTint = mix(vColor.rgb, vec3(0.96, 0.90, 0.74), 0.31);
+    float specWeight = 0.23 * ggx / (1.0 + ggx) + 0.13 * fresnel;
+    vec3 relief = mix(vColor.rgb, vec3(0.91, 0.72, 0.47), 0.12) * groove * pulse * 0.16;
 
-    vec3 col = baseMetal + specTint * min(1.35, ggx * 0.22 + fresnel * 0.55) + grooveGlow;
-    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0) * ColorModulator;
+    vec3 shade = baseMetal + specTint * specWeight + relief;
+    fragColor = vec4(shade / (1.0 + shade * 0.24), vColor.a) * ColorModulator;
 }
