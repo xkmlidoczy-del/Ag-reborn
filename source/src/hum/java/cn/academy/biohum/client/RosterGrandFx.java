@@ -22,6 +22,11 @@ public final class RosterGrandFx {
 
     public static boolean draw(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                Vec3 from, Vec3 to, float t, float alpha) {
+        // The family layer handles neutral cues. A release, interrupted cast or miss must not draw a finished field.
+        switch (cue.cue()) {
+            case WINDUP, RELEASE, CANCEL, WHIFF, RECOVER, ILLUSION -> { return false; }
+            default -> {}
+        }
         return switch (cue.skill()) {
             // 1. Mugino Meltdowner family (T3)
             case "meltdowner", "meltdowner_sweep", "meltdowner_scatter", "meltdowner_aim_relay", "wounded_beam" ->
@@ -113,14 +118,14 @@ public final class RosterGrandFx {
                         List.of(from.add(off), from.lerp(tip, 0.5).subtract(off.scale(0.45)), tip),
                         0.032, 0.024, solid, sheath, core, alpha * 0.78f);
             }
-            drawOrbitDiamonds(buffers, pose, from.add(dir.scale(0.35)), 0.38 + t * 0.22, 4, stepT * 9.0f, solid, core);
+            drawOrbitDiamonds(buffers, pose, from.add(dir.scale(0.35)), 0.38 + t * 0.22, 4, stepT * 9.0f, solid, core, alpha);
             return true;
         }
         if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.WALL || cue.cue() == Payloads.Cue.TERRAIN) {
             Vec3 axis = from.distanceToSqr(to) > 1e-4 ? to.subtract(from).normalize() : new Vec3(0, 1, 0);
             GrandMeshKit.machShockCone(buffers, pose, to, axis.scale(-1.0),
                     1.25 + t * 1.75, 0.14, 1.05 + t * 0.95, 14, solid, sheath, core, alpha * 0.84f);
-            drawOrbitDiamonds(buffers, pose, to, 0.48 + t * 0.85, 4, stepT * 7.0f, solid, core);
+            drawOrbitDiamonds(buffers, pose, to, 0.48 + t * 0.85, 4, stepT * 7.0f, solid, core, alpha);
             return true;
         }
         return false;
@@ -128,6 +133,8 @@ public final class RosterGrandFx {
 
     private static boolean drawMental(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                       Vec3 from, Vec3 to, float t, float alpha) {
+        if (cue.cue() != Payloads.Cue.FIELD && cue.cue() != Payloads.Cue.IMPACT
+                && cue.cue() != Payloads.Cue.BEAM && cue.cue() != Payloads.Cue.REFLECT) return false;
         float age = BioGrandMaterial.stepFrame(t * 24.0f, 15.0f);
         boolean mitsuari = cue.skill().equals("mental_stinger") || cue.skill().equals("whistle_redirect");
         boolean heart = cue.skill().startsWith("heart_");
@@ -135,21 +142,25 @@ public final class RosterGrandFx {
         int sheath = mitsuari ? 0x162d73 : (heart ? 0x6e2442 : 0x6b4f12);
         int core = mitsuari ? 0xebf2ff : (heart ? 0xfff2f6 : 0xffffe6);
 
-        Vec3 center = to;
-        double rad = cue.cue() == Payloads.Cue.FIELD ? Math.max(3.5, cue.size() * (0.45 + 0.55 * t)) : (1.1 + t * 0.9);
-        GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, center.add(0, -0.2, 0), rad,
-                false, null, age, solid, sheath, core, alpha * 0.88f);
-        // 3D four-pointed starlight reticle / water-molecule star above target
-        var solidBuf = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
-        Vec3 starPos = center.add(0, 0.55 + 0.12 * Math.sin(age * 0.3), 0);
-        int cTop = BioGrandMaterial.shadeAnalytical(0, 1, 0, starPos, solid, core, 2.2, 1.0f);
-        int cSide = BioGrandMaterial.shadeAnalytical(1, 0.3, 0, starPos, solid, core, 2.2, 1.0f);
-        TectonicRidgeRenderer.drawShadedBox(solidBuf, pose, starPos.x, starPos.y, starPos.z, 0.42, 0.06, 0.06, cTop, cSide, cSide);
-        TectonicRidgeRenderer.drawShadedBox(solidBuf, pose, starPos.x, starPos.y, starPos.z, 0.06, 0.42, 0.06, cTop, cSide, cSide);
-        TectonicRidgeRenderer.drawShadedBox(solidBuf, pose, starPos.x, starPos.y, starPos.z, 0.06, 0.06, 0.42, cTop, cSide, cSide);
-        if (cue.skill().equals("whistle_redirect") && from.distanceToSqr(to) > 0.25) {
-            GrandMeshKit.fractalLightningTree(buffers, pose, from, to, 0.18, 29, solid, sheath, core, age, alpha * 0.8f);
+        if (cue.cue() == Payloads.Cue.BEAM || cue.cue() == Payloads.Cue.REFLECT) {
+            if (!mitsuari || from.distanceToSqr(to) <= .25) return false;
+            // A thin acoustic wave rather than a lightning attack. Rims mark pressure fronts along the server line.
+            Vec3 dir = to.subtract(from).normalize();
+            for (int i = 0; i < 5; i++) {
+                double u = (i + .36 + t * .78) / 6;
+                double radius = .17 + .34 * u;
+                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, from.lerp(to, u), dir, radius * .80, radius, .035,
+                        10, age * .05f, solid, core, false, alpha * .70f);
+            }
+            return true;
         }
+        if (cue.cue() == Payloads.Cue.FIELD) return false;
+        double radius = (.25 + .38 * t) * (heart ? 1.2 : .86);
+        Vec3 center = to.add(0, .22, 0);
+        Vec3 normal = from.distanceToSqr(to) > .012 ? from.subtract(to).normalize() : new Vec3(0, 1, 0);
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, normal, radius * .77, radius, .06,
+                heart ? 8 : 10, age * .028f, solid, core, false, alpha * .78f);
+        drawOrbitDiamonds(buffers, pose, center, radius * .67, heart ? 2 : 4, age * .25, solid, core, alpha * .80f);
         return true;
     }
 
@@ -163,14 +174,7 @@ public final class RosterGrandFx {
 
         boolean distinctEndpoints = from.distanceToSqr(to) > 0.25;
         Vec3 travelDir = distinctEndpoints ? to.subtract(from).normalize() : new Vec3(0, 1, 0);
-        if (cue.cue() != Payloads.Cue.MOVE) {
-            if (cue.cue() == Payloads.Cue.CANCEL || cue.cue() == Payloads.Cue.RELEASE) {
-                double radius = (cue.cue() == Payloads.Cue.CANCEL ? 0.32 : 0.18) * (1.0 - 0.78 * t);
-                GrandMeshKit.machShockCone(buffers, pose, from, travelDir.scale(-1.0),
-                        radius, 0.035, radius * 0.65, 8, solid, sheath, core, alpha * 0.64f);
-            }
-            return true;
-        }
+        if (cue.cue() != Payloads.Cue.MOVE) return false;
         if (!distinctEndpoints) return true;
 
         // MOVE endpoints already describe torso positions from the server.
@@ -196,9 +200,12 @@ public final class RosterGrandFx {
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, arr.add(0, -0.62, 0), new Vec3(0, 1, 0),
                     0.58, 0.92 + t * 0.35, 0.09, 16, t * 3.0f, solid, core, false, alpha * 0.76f);
         }
-        Vec3 mid = from.lerp(to, 0.5).add(0, coordSelf ? -0.12 : 0.18, 0);
-        SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, mid, arr),
-                coordSelf ? 0.08 : 0.11, 0.05, solid, sheath, core, alpha * 0.62f);
+        // Teleportation has two local gates. A continuous ribbon would falsely advertise a hittable corridor.
+        Vec3 pull = travelDir.scale(.66 * (1 - t));
+        SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from.subtract(pull), from, from.add(0, .3, 0)),
+                .075, .05, solid, sheath, core, alpha * .54f);
+        SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(arr.subtract(pull), arr, arr.add(0, .3, 0)),
+                .075, .05, solid, sheath, core, alpha * .54f);
         return true;
     }
 
@@ -211,18 +218,19 @@ public final class RosterGrandFx {
         int sheath = worst ? 0x341566 : (aim ? 0x145954 : 0x16466e);
         int core = 0xf2fcff;
 
-        if (cue.skill().equals("network_shield_link") || cue.cue() == Payloads.Cue.FIELD) {
+        if (cue.skill().equals("network_shield_link") && cue.cue() == Payloads.Cue.FIELD) {
             double r = Math.max(4.0, cue.size() * (0.45 + 0.55 * Math.sqrt(Math.min(1.0, t * 2.2))));
             GrandMeshKit.wireCageDome(buffers, pose, to, r, 5, age * 0.12f, solid, core, alpha * 0.85f);
             GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, false, null, age, solid, sheath, core, alpha);
             return true;
         }
-        if (from.distanceToSqr(to) > 0.09) {
+        if ((cue.cue() == Payloads.Cue.BEAM || cue.cue() == Payloads.Cue.REFLECT) && worst && from.distanceToSqr(to) > 0.09) {
             GrandMeshKit.fractalLightningTree(buffers, pose, from, to, worst ? 0.42 : 0.26,
                     cue.step() + 17, solid, sheath, core, age, alpha);
+            drawOrbitDiamonds(buffers, pose, to, 0.55 + t * 0.35, 3, age * 0.3f, solid, core, alpha);
+            return true;
         }
-        drawOrbitDiamonds(buffers, pose, to, 0.55 + t * 0.35, 3, age * 0.3f, solid, core);
-        return true;
+        return false;
     }
 
     private static boolean drawScienceCombat(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
@@ -259,7 +267,7 @@ public final class RosterGrandFx {
         if (id.equals("ransuu_burst") || id.equals("hallucination_clone_step")) {
             double r = Math.max(3.2, cue.size() * (0.5 + 0.5 * t));
             GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, false, null, age, 0xc978ff, 0x2e6b5e, 0xf9ebff, alpha);
-            drawOrbitDiamonds(buffers, pose, to.add(0, 0.8, 0), r * 0.55, 6, age * 0.22f, 0x6bffd2, 0xffb3f5);
+            drawOrbitDiamonds(buffers, pose, to.add(0, 0.8, 0), r * 0.55, 6, age * 0.22f, 0x6bffd2, 0xffb3f5, alpha);
             return true;
         }
 
@@ -292,7 +300,7 @@ public final class RosterGrandFx {
                         0xffd966, 0x6e4b12, 0xfffff0, age * 0.08f, alpha);
             }
             double r = Math.max(2.8, cue.size() * 0.85);
-            drawOrbitDiamonds(buffers, pose, to.add(0, 0.9, 0), r * 0.55, 8, age * 0.18f, 0xffe07d, 0xffffff);
+            drawOrbitDiamonds(buffers, pose, to.add(0, 0.9, 0), r * 0.55, 8, age * 0.18f, 0xffe07d, 0xffffff, alpha);
             GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, false, null, age, 0xffd966, 0x634814, 0xfffff2, alpha * 0.88f);
             return true;
         }
@@ -384,14 +392,21 @@ public final class RosterGrandFx {
         float age = BioGrandMaterial.stepFrame(t * 22.0f, 15.0f);
         String id = cue.skill();
 
-        // 1. Heaven Canceller & Yoshikawa: Medical emerald sanctuary + ECG pulse & defibrillator arc
+        // A patient highlight is local. Only the actual defibrillator field has a team perimeter.
         if (id.equals("frog_doctor_care") || id.equals("defibrillator_shock") || id.startsWith("network_triage")) {
-            double r = Math.max(3.6, cue.size() * (0.48 + 0.52 * Math.sqrt(Math.min(1.0, t * 2.2))));
-            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, true, null, age,
-                    0x2ed48f, 0x125438, 0xe8fff5, alpha);
-            if (id.equals("defibrillator_shock")) {
-                GrandMeshKit.machShockCone(buffers, pose, to.add(0, 0.4, 0), new Vec3(0, 1, 0),
-                        1.4 + t * 1.2, 0.4, r * 0.65, 16, 0x52f2ae, 0x14593c, 0xffffff, alpha * 0.8f);
+            if (cue.cue() != Payloads.Cue.IMPACT && cue.cue() != Payloads.Cue.FIELD) return false;
+            Vec3 across = GrandMeshKit.orthoA(from.distanceToSqr(to) > .013 ? to.subtract(from).normalize() : new Vec3(0, 0, 1));
+            if (Math.abs(across.y) > .1) across = new Vec3(1, 0, 0);
+            Vec3 readout = to.add(0, cue.cue() == Payloads.Cue.FIELD ? .32 : .14, 0);
+            List<Vec3> pulse = List.of(readout.subtract(across.scale(.51)), readout.subtract(across.scale(.26)),
+                    readout.subtract(across.scale(.13)).add(0, .16, 0), readout.add(0, -.12, 0),
+                    readout.add(across.scale(.15)).add(0, .28, 0), readout.add(across.scale(.26)),
+                    readout.add(across.scale(.51)));
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, pulse, .034, .025,
+                    0x55d6a5, 0x194d3c, 0xd9fae9, alpha * .83f);
+            if (id.equals("defibrillator_shock") && cue.cue() == Payloads.Cue.FIELD) {
+                GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, cue.size(), false, null, age,
+                        0x2ed48f, 0x125438, 0xd7f7e8, alpha * .60f);
             }
             return true;
         }
@@ -402,19 +417,20 @@ public final class RosterGrandFx {
             int solid = id.equals("gunshot") ? 0xffbd59 : 0x4da3ff;
             int sheath = id.equals("gunshot") ? 0x6b3d0e : 0x163b6e;
             int core = 0xf5faff;
-            if (id.equals("gunshot") && from.distanceToSqr(to) > 0.25) {
+            if (id.equals("gunshot") && cue.cue() == Payloads.Cue.BEAM && from.distanceToSqr(to) > 0.25) {
                 Vec3 dir = to.subtract(from).normalize();
                 GrandMeshKit.machShockCone(buffers, pose, from, dir, 1.4, 0.08, 0.48 + t * 0.35, 10, solid, sheath, core, alpha);
                 SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, from.lerp(to, Math.min(1.0, t * 6.0))),
                         0.065, 0.045, solid, sheath, core, alpha);
                 return true;
             }
-            if (id.equals("antiskill_flashbang")) {
+            if (id.equals("antiskill_flashbang") && cue.cue() == Payloads.Cue.IMPACT) {
                 GrandMeshKit.machShockCone(buffers, pose, to.add(0, 0.2, 0), new Vec3(0, 1, 0),
                         2.2 + t * 2.0, 0.35, Math.max(3.5, cue.size() * 0.75), 16, 0x8cc4ff, 0x1d477a, 0xffffff, alpha);
                 return true;
             }
-            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, Math.max(3.0, cue.size()), false,
+            if (cue.cue() != Payloads.Cue.FIELD || id.equals("gunshot")) return false;
+            GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, cue.size(), false,
                     from.distanceToSqr(to) > 1.5 ? to : null, age, solid, sheath, core, alpha);
             return true;
         }
@@ -422,6 +438,7 @@ public final class RosterGrandFx {
         // 3. Uiharu Judgment holographic survey & Fukiyose Daihasei command line
         if (id.startsWith("judgment_") || id.equals("temperature_preserve")
                 || id.equals("daihasei_organize") || id.equals("festival_route") || id.equals("iron_forehead_guard")) {
+            if (cue.cue() != Payloads.Cue.FIELD && cue.cue() != Payloads.Cue.MOVE) return false;
             boolean uiharu = id.startsWith("judgment_") || id.equals("temperature_preserve");
             int solid = uiharu ? 0x5ce085 : 0xf27d66;
             int sheath = uiharu ? 0x17572c : 0x63261b;
@@ -433,7 +450,7 @@ public final class RosterGrandFx {
         }
 
         // 4. Maika spinning robotic vacuum cleaner disc + warm bento supply aura
-        if (id.equals("dorm_care") || id.equals("cleaner_spin_trip")) {
+        if (id.equals("cleaner_spin_trip") && cue.cue() == Payloads.Cue.FIELD) {
             var solidBuf = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
             double orbitR = 1.65 + t * 1.4;
             for (int k = 0; k < 2; k++) {
@@ -449,8 +466,9 @@ public final class RosterGrandFx {
         }
 
         // 5. Misuzu camera flash frustum & Aogami neon smoke decoy
-        if (id.equals("camera_flash_blind") || id.startsWith("misuzu_") || id.equals("delusion_decoy_toss") || id.equals("aogami_tip")) {
-            boolean flash = id.equals("camera_flash_blind") || id.startsWith("misuzu_");
+        if (id.equals("camera_flash_blind") && cue.cue() == Payloads.Cue.BEAM
+                || id.equals("delusion_decoy_toss") && cue.cue() == Payloads.Cue.FIELD) {
+            boolean flash = id.equals("camera_flash_blind");
             int solid = flash ? 0xffd97d : 0x58d4ff;
             int sheath = flash ? 0x6b5214 : 0x4d1d66;
             int core = 0xffffff;
@@ -460,30 +478,27 @@ public final class RosterGrandFx {
             return true;
         }
 
-        // 6. Touya, Shiina, Orsola, Himegami, Fremea, Seria, Tabigake, Othinus(15cm) & Maria tactical/family support
-        boolean miko = id.equals("deep_blood_seal") || id.equals("cross_charm") || id.equals("miko_purify_barrier");
-        boolean whiteBeacon = id.startsWith("fremea_");
-        int solid = miko ? 0xe85a6b : (whiteBeacon ? 0x99e6ff : 0xf2c864);
-        int sheath = miko ? 0x5e1822 : (whiteBeacon ? 0x1f526b : 0x5e4716);
-        int core = 0xfffff5;
-        double r = Math.max(3.2, cue.size() * (0.45 + 0.55 * Math.sqrt(Math.min(1.0, t * 2.2))));
-        GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, miko || id.contains("sanctuary"),
-                from.distanceToSqr(to) > 2.25 ? to : null, age, solid, sheath, core, alpha);
-        if (id.equals("occult_souvenir_charm") || id.equals("understander_dodge_cue") || id.equals("flaw_expose_shot")) {
-            drawOrbitDiamonds(buffers, pose, to.add(0, 0.85, 0), Math.min(3.2, r * 0.45), 5, age * 0.2f, solid, core);
-        }
-        return true;
+        return false;
     }
 
     private static void drawOrbitDiamonds(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 center,
-                                          double radius, int count, float phase, int baseRgb, int coreRgb) {
-        VertexConsumer solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
+                                          double radius, int count, double phase, int baseRgb, int coreRgb, float alpha) {
+        VertexConsumer solid = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
         for (int i = 0; i < count; i++) {
             double ang = (i * 2.0 * Math.PI) / count + phase;
             Vec3 p = center.add(Math.cos(ang) * radius, 0.16 * Math.sin(phase * 1.7 + i), Math.sin(ang) * radius);
-            int cTop = BioGrandMaterial.shadeAnalytical(0, 1, 0, p, baseRgb, coreRgb, 2.1, 1.0f);
-            int cSide = BioGrandMaterial.shadeAnalytical(Math.cos(ang), 0.3, Math.sin(ang), p, baseRgb, coreRgb, 2.1, 1.0f);
-            TectonicRidgeRenderer.drawShadedBox(solid, pose, p.x, p.y, p.z, 0.14, 0.22, 0.14, cTop, cSide, cSide);
+            Vec3 a = new Vec3(Math.cos(ang), 0, Math.sin(ang)).scale(.105);
+            Vec3 b = new Vec3(-a.z, 0, a.x).scale(.70);
+            Vec3 top = p.add(0, .19, 0), bottom = p.add(0, -.19, 0);
+            Vec3[] edges = {p.add(a), p.add(b), p.subtract(a), p.subtract(b)};
+            for (int face = 0; face < 4; face++) {
+                Vec3 left = edges[face], right = edges[(face + 1) % 4];
+                Vec3 normal = right.subtract(top).cross(left.subtract(top)).normalize();
+                int upper = BioGrandMaterial.shadeAnalytical(normal.x, normal.y, normal.z, p, baseRgb, coreRgb, 2.1, alpha);
+                int lower = BioGrandMaterial.shadeAnalytical(normal.x, -normal.y, normal.z, p, baseRgb, coreRgb, 2.1, alpha * .78f);
+                GrandMeshKit.quad(solid, pose, top, left, right, right, upper);
+                GrandMeshKit.quad(solid, pose, bottom, right, left, left, lower);
+            }
         }
     }
 

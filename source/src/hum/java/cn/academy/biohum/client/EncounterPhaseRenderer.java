@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent;
@@ -75,6 +76,7 @@ public final class EncounterPhaseRenderer {
     private static ClientLevel seenLevel;
     private static final Map<UUID, Payloads.DomainState> ACTIVE = new LinkedHashMap<>();
     private static final Map<UUID, PhaseSurface> SURFACES = new HashMap<>();
+    private static final Map<UUID, List<Vec3>> REFERENCE_STRIPES = new HashMap<>();
 
     private record AppliedColumn(int x, int z, double height, int flags) {}
     private record FrontEdge(AppliedColumn column, int dx, int dz) {}
@@ -88,11 +90,13 @@ public final class EncounterPhaseRenderer {
             seenLevel = mc.level;
             ACTIVE.clear();
             SURFACES.clear();
+            REFERENCE_STRIPES.clear();
             TectonicRidgeRenderer.evictStale(ACTIVE.values());
         }
         if (state.kind() == null || state.kind().isEmpty()) {
             ACTIVE.remove(state.id());
             SURFACES.remove(state.id());
+            REFERENCE_STRIPES.remove(state.id());
             TectonicRidgeRenderer.evictStale(ACTIVE.values());
         } else {
             BioGrandMaterial.setGlowEnabled(state.glowEnabled());
@@ -100,7 +104,11 @@ public final class EncounterPhaseRenderer {
             if (mc.level != null && EncounterDomainManager.KIND_OTHINUS.equals(state.kind())
                     && (old == null || old.terrainRevision() != state.terrainRevision())) {
                 var surface = SURFACES.get(state.id());
-                SURFACES.put(state.id(), updateSurface(state, surface, mc.level.getGameTime()));
+                long now = mc.level.getGameTime();
+                if (old == null && now - state.started() < EncounterDomainManager.OTHINUS_WINDUP) {
+                    REFERENCE_STRIPES.put(state.id(), captureReferenceStripes(mc.level, state));
+                }
+                SURFACES.put(state.id(), updateSurface(state, surface, now));
             }
             if (mc.level != null && EncounterDomainManager.KIND_PRIEST.equals(state.kind())
                     && (old == null || old.terrainRevision() != state.terrainRevision())) {
@@ -120,6 +128,7 @@ public final class EncounterPhaseRenderer {
             seenLevel = mc.level;
             ACTIVE.clear();
             SURFACES.clear();
+            REFERENCE_STRIPES.clear();
             TectonicRidgeRenderer.evictStale(ACTIVE.values());
             return;
         }
@@ -214,6 +223,8 @@ public final class EncounterPhaseRenderer {
                 }
                 if (terrain != null && !terrain.columns().isEmpty()) {
                     renderRouteAccents(mc.level, trans, pose, d, terrain, camera, glow);
+                    renderRewriteFold(mc.level, trans, pose, d, terrain, camera, now + (double) partial);
+                    renderReferenceStripes(trans, pose, d, terrain, camera, age);
                     drewTransPhase = true;
                 }
                 if (age >= EncounterDomainManager.OTHINUS_REWRITE_END - 10) {
@@ -365,6 +376,83 @@ public final class EncounterPhaseRenderer {
                     x + dz * .5, y - .16, z - dx * .5,
                     x + dz * .5, y, z - dx * .5,
                     x - dz * .5, y, z + dx * .5, 0xFF272138);
+        }
+    }
+
+    private static void renderRewriteFold(ClientLevel level, VertexConsumer ink, PoseStack.Pose pose,
+                                          Payloads.DomainState state, PhaseSurface terrain, Vec3 camera, double now) {
+        double idle = now - terrain.lastCut();
+        if (idle > 14 || terrain.front().isEmpty()) return;
+        float strength = (float) Mth.clamp(1 - idle / 14, 0, 1);
+        for (var edge : terrain.front()) {
+            var cell = edge.column();
+            BlockPos pos = state.origin().offset(cell.x(), 0, cell.z());
+            if (!level.hasChunkAt(pos) || !level.hasChunkAt(pos.offset(edge.dx(), 0, edge.dz()))) continue;
+            Vec3 across = new Vec3(-edge.dz(), 0, edge.dx());
+            Vec3 normal = new Vec3(edge.dx(), 0, edge.dz());
+            Vec3 seam = Vec3.atBottomCenterOf(pos).add(normal.scale(.49)).subtract(camera);
+            if (seam.lengthSqr() > 58 * 58) continue;
+            double newY = cell.height() + .10;
+            double oldY = sampleSurfaceTopY(level, pos.offset(edge.dx(), 0, edge.dz())) - pos.getY() + .08;
+            double oldWall = (cell.flags() >>> 3) & 31;
+            double height = Mth.clamp(Math.max(Math.abs(oldY - newY) * .58, oldWall * .18) + .55, .58, 2.10);
+            double tilt = .11 * Math.sin(now * .37 + cell.x() * .64 + cell.z() * .83);
+            Vec3 lower = seam.add(0, newY, 0);
+            Vec3 shoulder = seam.add(0, newY + height * .62, 0).add(normal.scale(.33 + tilt));
+            Vec3 lip = seam.add(0, Mth.clamp(oldY, newY - .28, newY + .58) + height, 0)
+                    .add(normal.scale(.67 + tilt));
+            float fade = strength * BioGrandMaterial.nearCameraFade(shoulder);
+            int newShade = BioGrandMaterial.argb(0xd49761, fade * .59f, lower);
+            int split = BioGrandMaterial.argb(0x39324e, fade * .52f, shoulder);
+            int oldShade = BioGrandMaterial.argb(0x9dd9ea, fade * .44f, lip);
+            Vec3 spread = across.scale(.42);
+            GrandMeshKit.quadGrad(ink, pose, lower.subtract(spread), lower.add(spread),
+                    shoulder.add(spread.scale(.96)), shoulder.subtract(spread.scale(.96)), newShade, split);
+            GrandMeshKit.quadGrad(ink, pose, shoulder.subtract(spread.scale(.96)), shoulder.add(spread.scale(.96)),
+                    lip.add(spread.scale(.89)), lip.subtract(spread.scale(.89)), split, oldShade);
+            Vec3 trace = across.scale(.37);
+            GrandMeshKit.quadGrad(ink, pose, lip.subtract(trace), lip.add(trace),
+                    lip.add(trace).add(normal.scale(.10)), lip.subtract(trace).add(normal.scale(.10)),
+                    oldShade, BioGrandMaterial.argb(0x8495cd, 0f, lip));
+        }
+    }
+
+    private static List<Vec3> captureReferenceStripes(ClientLevel level, Payloads.DomainState state) {
+        var stripes = new ArrayList<Vec3>();
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) {
+                BlockPos column = state.crosswalk().offset(x, 0, z);
+                if (!level.hasChunkAt(column)) continue;
+                for (int y = 0; y >= -2; y--) {
+                    BlockPos pos = column.above(y);
+                    BlockState block = level.getBlockState(pos);
+                    if (block.isAir()) continue;
+                    if (block.is(Blocks.WHITE_CONCRETE) || block.is(Blocks.QUARTZ_BLOCK)
+                            || block.is(Blocks.SMOOTH_QUARTZ) || block.is(Blocks.CALCITE)) {
+                        stripes.add(Vec3.atBottomCenterOf(pos).add(0, 1.055, 0));
+                    }
+                    break;
+                }
+            }
+        }
+        return stripes;
+    }
+
+    private static void renderReferenceStripes(VertexConsumer ink, PoseStack.Pose pose, Payloads.DomainState state,
+                                               PhaseSurface terrain, Vec3 camera, float age) {
+        List<Vec3> stripes = REFERENCE_STRIPES.get(state.id());
+        if (stripes == null || state.waveProgress() <= .12f) return;
+        int weight = (int) (135 * Mth.clamp((age - 29) / 18f, 0f, 1f));
+        int unchanged = weight << 24 | 0x8dcbd1;
+        int displaced = (weight / 2) << 24 | 0x699ea7;
+        for (Vec3 world : stripes) {
+            int x = (int) Math.floor(world.x) - state.origin().getX();
+            int z = (int) Math.floor(world.z) - state.origin().getZ();
+            var applied = terrain.columns().get(columnKey(x, z));
+            if (applied != null && applied.height() >= .45) continue;
+            Vec3 local = world.subtract(camera);
+            ribbon(ink, pose, local.x, local.y, local.z, state.dirZ(), -state.dirX(),
+                    .42, .045, applied == null ? unchanged : displaced);
         }
     }
 

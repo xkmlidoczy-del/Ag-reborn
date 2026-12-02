@@ -59,7 +59,8 @@ public final class CombatSkills {
             return false;
         }
         if (skill.windup() > 0 && !npc.windup(skill.id(), target, skill.windup())) return false;
-        npc.beginTechnique(skill.id());
+        Vec3 fixedAim = skill.combat() && skill.target() == Skills.Target.POINT ? aim : null;
+        npc.beginTechnique(skill.id(), fixedAim);
         if (skill.action() == Skills.Action.PHASE_WORLD)
             OthinusRewrite.trace(npc,skill,issuer,target==null?null:target.getUUID(),"start","eligible");
         if(skill.target()!=Skills.Target.SELF)npc.faceCast(aim);

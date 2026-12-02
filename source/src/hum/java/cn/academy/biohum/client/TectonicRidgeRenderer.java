@@ -295,7 +295,7 @@ public final class TectonicRidgeRenderer {
                 double avgCorner = 0.25 * (y00 + y10 + y11 + y01);
                 double microCrest = strataMicroRelief(ox + dx + 0.5, oz + dz + 0.5, h0);
                 // Center apex strictly >= h0 + 0.035 so voxel interiors never poke through!
-                double yCenter = Math.min(h0 + .12,
+                double yCenter = Math.min(h0 + .19,
                         Math.max(h0 + .035, avgCorner + (scarp ? .02 : .01) + microCrest * .35));
 
                 double x0 = dx, x1 = dx + 1.0, xm = dx + 0.5;
@@ -388,7 +388,7 @@ public final class TectonicRidgeRenderer {
                 }
             }
         }
-        return self + .019 + Math.min(.065, (joinedMax - self) * .13) + .25 * strataMicroRelief(wx, wz, self);
+        return self + .031 + Math.min(.24, (joinedMax - self) * .40) + .36 * strataMicroRelief(wx, wz, self);
     }
 
     private static double strataMicroRelief(double wx, double wz, double h) {
@@ -477,30 +477,42 @@ public final class TectonicRidgeRenderer {
     private static void emitContinuousCliff(MeshBuilder mb, ScarpRun face, int start, int end,
                                             int ox, int oy, int oz, TectonicRidgeField field) {
         boolean acrossX = face.outZ() != 0;
-        double bottom = face.lowHalf() * .5 + .009;
-        double top = face.highHalf() * .5 + .043;
+        double bottom = face.lowHalf() * .5 + .008;
+        double top = face.highHalf() * .5 + .044;
+        double height = top - bottom;
         Vec3 normal = new Vec3(face.outX(), .20, face.outZ()).normalize();
-        // A single face spans the full connected run; the shader breaks it into
-        // oblique strata that cross the original voxel cell boundaries.
-        double ax = acrossX ? start : face.plane();
-        double az = acrossX ? face.plane() : start;
-        double bx = acrossX ? end : face.plane();
-        double bz = acrossX ? face.plane() : end;
-        double bevel = .023;
-        ax += face.outX() * bevel;
-        az += face.outZ() * bevel;
-        bx += face.outX() * bevel;
-        bz += face.outZ() * bevel;
-        double toe = Math.min(.095, .026 * (top - bottom));
-        double cx = bx + face.outX() * toe;
-        double cz = bz + face.outZ() * toe;
-        double dx = ax + face.outX() * toe;
-        double dz = az + face.outZ() * toe;
-        int a = shadeWorldStrata(ox + ax, oy + top, oz + az, top, normal, true, field);
-        int b = shadeWorldStrata(ox + bx, oy + top, oz + bz, top, normal, true, field);
-        int c = shadeWorldStrata(ox + cx, oy + bottom, oz + cz, bottom, normal, true, field);
-        int d = shadeWorldStrata(ox + dx, oy + bottom, oz + dz, bottom, normal, true, field);
-        mb.addQuad(ax, top, az, a, bx, top, bz, b, cx, bottom, cz, c, dx, bottom, dz, d);
+        int panels = Math.max(1, (int) Math.ceil((end - start) / 1.35));
+        int beds = Mth.clamp((int) Math.ceil(height / .57), 3, 12);
+        for (int i = 0; i < panels; i++) {
+            double a = Mth.lerp((double) i / panels, start, end);
+            double b = Mth.lerp((double) (i + 1) / panels, start, end);
+            for (int layer = 0; layer < beds; layer++) {
+                Vec3 p = cliffPoint(face, acrossX, a, layer, beds, bottom, height);
+                Vec3 q = cliffPoint(face, acrossX, b, layer, beds, bottom, height);
+                Vec3 u = cliffPoint(face, acrossX, b, layer + 1, beds, bottom, height);
+                Vec3 v = cliffPoint(face, acrossX, a, layer + 1, beds, bottom, height);
+                Vec3 slope = q.subtract(p).cross(v.subtract(p)).normalize();
+                if (slope.dot(normal) < 0) slope = slope.scale(-1);
+                Vec3 lobe = normal.lerp(slope, .63).normalize();
+                int c0 = shadeWorldStrata(ox + p.x, oy + p.y, oz + p.z, p.y, lobe, true, field);
+                int c1 = shadeWorldStrata(ox + q.x, oy + q.y, oz + q.z, q.y, lobe, true, field);
+                int c2 = shadeWorldStrata(ox + u.x, oy + u.y, oz + u.z, u.y, lobe, true, field);
+                int c3 = shadeWorldStrata(ox + v.x, oy + v.y, oz + v.z, v.y, lobe, true, field);
+                mb.addQuad(p.x, p.y, p.z, c0, q.x, q.y, q.z, c1, u.x, u.y, u.z, c2, v.x, v.y, v.z, c3);
+            }
+        }
+    }
+
+    private static Vec3 cliffPoint(ScarpRun face, boolean acrossX, double along, int layer, int beds,
+                                    double bottom, double rise) {
+        double t = (double) layer / beds;
+        double envelope = Math.sin(t * Math.PI);
+        double fold = Math.sin(along * 1.47 + face.plane() * .51) * Math.cos(layer * .92);
+        double y = bottom + t * rise + envelope * (.14 * fold + .09 * Math.sin(along * 2.75 + layer));
+        double bevel = .024 + envelope * (.062 + .045 * fold);
+        double x = (acrossX ? along : face.plane()) + face.outX() * bevel;
+        double z = (acrossX ? face.plane() : along) + face.outZ() * bevel;
+        return new Vec3(x, y, z);
     }
 
     /**
@@ -522,12 +534,16 @@ public final class TectonicRidgeRenderer {
 
         float r, g, b;
         if (faultScarp) {
-            // Freshly sheared dark slate / basalt scarp with distinct sedimentary seam lines
-            r = 0.25f + (float) (0.055 * bandWave);
-            g = 0.26f + (float) (0.052 * bandWave);
-            b = 0.29f + (float) (0.050 * bandWave);
-            if (bandWave > 0.74) {
-                r += 0.08f; g += 0.05f; b += 0.01f; // exposed mineral quartz/ochre bedding line
+            // Slaty blue footwalls turn into a warm fractured bedding layer high up the same cliff.
+            float weathering = (float) Mth.clamp((relHeight - 1.4) / 4.4, 0, 1);
+            float band = (float) bandWave;
+            r = .23f + .235f * weathering + .081f * band;
+            g = .27f + .166f * weathering + .069f * band;
+            b = .31f + .070f * weathering + .052f * band;
+            if (bandWave > .74) {
+                r += .096f;
+                g += .059f;
+                b += .024f;
             }
         } else if (relHeight < 1.35) {
             // Basal foothill talus / dark cobbled deepslate

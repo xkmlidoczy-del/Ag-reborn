@@ -1,6 +1,7 @@
 package cn.academy.biohum.client;
 
 import cn.academy.biohum.ApexArtsManager;
+import cn.academy.biohum.PresentationConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
@@ -24,6 +25,153 @@ import net.minecraft.world.phys.Vec3;
  *   6) Sleeker, open-finger `sculptedBuddhaPalm` that frames rather than obscures caster & target.
  */
 public final class GrandMeshKit {
+    public enum FragmentForm {
+        SPARK(.32,.12,1.00,.44),
+        CHIP(.19,.53,.79,.99),
+        EMBER(.11,.34,.30,-.27);
+
+        final double length, width, forward, gravity;
+
+        FragmentForm(double length,double width,double forward,double gravity) {
+            this.length=length;
+            this.width=width;
+            this.forward=forward;
+            this.gravity=gravity;
+        }
+    }
+
+    /**
+     * An open contact plane with a dark outer cut, a raised accent lip and short fragments.
+     * The center stays clear so the affected actor, blade or surface remains visible.
+     */
+    public static void contactBurst(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 center, Vec3 normal,
+                                    double radius, int darkRgb,int accentRgb,int coreRgb,
+                                    float t,float alpha,int seed,int tier) {
+        t=Mth.clamp(t,0,1);
+        float life=1-t;
+        float visible=alpha*life*nearCameraFade(center);
+        if(radius<=.02||visible<.02f)return;
+        Vec3 n=effectAxis(normal,center.reverse());
+        Vec3 right=orthoA(n), up=n.cross(right);
+        double chordRadius=radius*(.26+.74*t*(2-t));
+        double width=Math.min(.22,radius*(.14+.10*life))*Math.sqrt(life);
+        double lift=Math.min(.065,radius*.11)*life;
+        int spans=effectBudget(tier>=5?26:18,center);
+        double phase=unit(seed,0)*Math.PI*2;
+        var shell=buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        for(int i=0;i<spans;i++){
+            if((i+1)%4==0)continue;
+            double a=phase+i*Math.PI*2/spans;
+            double b=a+(Math.PI*2/spans)*(.94-.19*t);
+            Vec3 d0=right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+            Vec3 d1=right.scale(Math.cos(b)).add(up.scale(Math.sin(b)));
+            double edge=width*(.69+.46*unit(seed,i+1));
+            Vec3 inner0=center.add(d0.scale(chordRadius-edge));
+            Vec3 inner1=center.add(d1.scale(chordRadius-edge*.75));
+            Vec3 outer0=center.add(d0.scale(chordRadius+edge*.90));
+            Vec3 outer1=center.add(d1.scale(chordRadius+edge*.40));
+            Vec3 rim0=center.add(d0.scale(chordRadius)).add(n.scale(lift));
+            Vec3 rim1=center.add(d1.scale(chordRadius)).add(n.scale(lift*.8));
+            int shadow=BioGrandMaterial.argb(darkRgb,visible*.80f,outer0);
+            int accent=BioGrandMaterial.argb(accentRgb,visible*.88f,rim0);
+            int inside=BioGrandMaterial.argb(accentRgb,visible*.13f,inner0);
+            quadGrad(shell,pose,outer0,outer1,rim1,rim0,shadow,accent);
+            quadGrad(shell,pose,rim0,rim1,inner1,inner0,accent,inside);
+        }
+        // Thin, interrupted highlights instead of an additive filled disc.
+        if(BioGrandMaterial.glowEnabled()&&t<.72f){
+            var light=buffers.getBuffer(BioGrandMaterial.HDR_BRIGHT_CORE);
+            for(int i=0;i<spans;i+=2){
+                if((i+2)%4==0)continue;
+                double a=phase+i*Math.PI*2/spans;
+                double b=a+(Math.PI*2/spans)*.52;
+                Vec3 d0=right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                Vec3 d1=right.scale(Math.cos(b)).add(up.scale(Math.sin(b)));
+                Vec3 mid=center.add(n.scale(lift+.002));
+                Vec3 p0=mid.add(d0.scale(chordRadius)),p1=mid.add(d1.scale(chordRadius));
+                Vec3 p2=mid.add(d1.scale(chordRadius-width*.18)),p3=mid.add(d0.scale(chordRadius-width*.18));
+                quadGrad(light,pose,p0,p1,p2,p3,BioGrandMaterial.emissiveArgb(coreRgb,visible*.78f,p0),
+                        BioGrandMaterial.emissiveArgb(accentRgb,visible*.18f,p3));
+            }
+        }
+        fragmentSpray(buffers,pose,center,n,radius*.84,accentRgb,coreRgb,t,alpha*.89f,seed^0x6e15b37,
+                tier>=5?13:8,FragmentForm.SPARK);
+    }
+
+    /**
+     * Seeded, depth-tested faceted debris. Supports fast splinters, broad chips and buoyant embers.
+     * Nothing is emitted at full white and counts are bounded by the user's effects preset.
+     */
+    public static void fragmentSpray(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 center, Vec3 axis,
+                                     double reach,int shellRgb,int coreRgb,float t,float alpha,
+                                     int seed,int count,FragmentForm form) {
+        t=Mth.clamp(t,0,1);
+        float life=1-t;
+        float visible=alpha*life*nearCameraFade(center);
+        if(reach<=.02||visible<.018f||count<1)return;
+        int number=effectBudget(count,center);
+        Vec3 direction=effectAxis(axis,new Vec3(0,.4,1));
+        Vec3 side=orthoA(direction),cross=direction.cross(side);
+        double size=Math.min(1.55,reach), phase=unit(seed,1)*Math.PI*2;
+        var out=buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        // Golden-angle placement keeps the center visible and maintains temporal coherence.
+        for(int i=0;i<number;i++){
+            double angle=phase+i*2.399963229728653, variation=unit(seed,i+2);
+            Vec3 spread=side.scale(Math.cos(angle)).add(cross.scale(Math.sin(angle)));
+            Vec3 fly=direction.scale((.20+.72*variation)*form.forward)
+                    .add(spread.scale(.44+.57*unit(seed,i+29))).normalize();
+            double distance=reach*(.09+.84*t*(2-t))*(.48+.50*variation);
+            Vec3 at=center.add(fly.scale(distance)).add(0,-size*form.gravity*t*t,0);
+            Vec3 travel=effectAxis(fly.add(0,-form.gravity*t*.5,0),fly);
+            double length=size*form.length*(.36+.64*variation)*Math.sqrt(life);
+            double width=Math.max(.005,length*form.width);
+            Vec3 u=orthoA(travel), v=travel.cross(u);
+            double turn=angle+t*(1.6+variation*3);
+            Vec3 edge=u.scale(Math.cos(turn)).add(v.scale(Math.sin(turn))).scale(width);
+            Vec3 depth=travel.cross(edge).scale(form==FragmentForm.CHIP?.57:.86);
+            Vec3 tip=at.add(travel.scale(length)), tail=at.subtract(travel.scale(length*(form==FragmentForm.SPARK?.78:.45)));
+            Vec3 a=at.add(edge), b=at.add(depth), c=at.subtract(edge), d=at.subtract(depth);
+            float opacity=visible*(.58f+.32f*(float)variation);
+            shardFacet(out,pose,tip,a,b,shellRgb,coreRgb,opacity);
+            shardFacet(out,pose,tip,b,c,shellRgb,coreRgb,opacity);
+            shardFacet(out,pose,tip,c,d,shellRgb,coreRgb,opacity);
+            shardFacet(out,pose,tip,d,a,shellRgb,coreRgb,opacity);
+            shardFacet(out,pose,tail,b,a,shellRgb,coreRgb,opacity*.68f);
+            shardFacet(out,pose,tail,c,b,shellRgb,coreRgb,opacity*.68f);
+            shardFacet(out,pose,tail,d,c,shellRgb,coreRgb,opacity*.68f);
+            shardFacet(out,pose,tail,a,d,shellRgb,coreRgb,opacity*.68f);
+        }
+    }
+
+    private static void shardFacet(VertexConsumer out,PoseStack.Pose pose,Vec3 a,Vec3 b,Vec3 c,
+                                   int shell,int highlight,float alpha) {
+        Vec3 plane=b.subtract(a).cross(c.subtract(a));
+        if(plane.dot(a)>0)return;
+        int color=BioGrandMaterial.shadeAnalytical(plane.x,plane.y,plane.z,a,shell,highlight,2,alpha);
+        if((color>>>24)!=0)SkillFx.recordProceduralQuad();
+        out.addVertex(pose,(float)a.x,(float)a.y,(float)a.z).setColor(color);
+        out.addVertex(pose,(float)b.x,(float)b.y,(float)b.z).setColor(color);
+        out.addVertex(pose,(float)c.x,(float)c.y,(float)c.z).setColor(color);
+    }
+
+    private static Vec3 effectAxis(Vec3 axis,Vec3 fallback) {
+        if(axis.lengthSqr()>1e-8)return axis.normalize();
+        return fallback.lengthSqr()>1e-8?fallback.normalize():new Vec3(0,1,0);
+    }
+
+    private static int effectBudget(int requested,Vec3 center) {
+        var quality=PresentationConfig.quality();
+        int cap=switch(quality) { case LOW -> 8; case STANDARD -> 19; case SHOWCASE -> 28; };
+        if(center.lengthSqr()>quality.detailDistance*quality.detailDistance)cap=Math.max(4,cap/2);
+        return Math.min(cap,requested);
+    }
+
+    private static double unit(int seed,int i) {
+        int x=seed+i*0x9e3779b9;
+        x=(x^(x>>>16))*0x7feb352d;
+        x=(x^(x>>>15))*0x846ca68b;
+        return ((x^(x>>>16))&0x00ffffff)/16777216.0;
+    }
 
     /** Softens alpha when an effect element approaches within 2.8m of the camera so view & characters stay clear. */
     public static float nearCameraFade(Vec3 camRelPos) {
@@ -931,6 +1079,9 @@ public final class GrandMeshKit {
         Vec3 fwd = delta.scale(1.0 / len);
         Vec3 u = orthoA(fwd);
         Vec3 w = fwd.cross(u).normalize();
+        Vec3 nearest=fromCamRel.add(fwd.scale(Mth.clamp(-fromCamRel.dot(fwd),0,len)));
+        int facets=Math.max(6,effectBudget(sides,nearest));
+        double solidScale=.37+.63*Math.sqrt(Mth.clamp(alpha,0,1));
 
         var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
@@ -941,27 +1092,30 @@ public final class GrandMeshKit {
             double q1 = (double) (s + 1) / spanSlices;
             Vec3 c0 = fromCamRel.lerp(toCamRel, q0);
             Vec3 c1 = fromCamRel.lerp(toCamRel, q1);
+            Vec3 mid=c0.lerp(c1,.5);
             float sliceAlpha = alpha * Math.min(nearCameraFade(c0), nearCameraFade(c1));
-            for (int i = 0; i < sides; i++) {
-                double a0 = (i * 2.0 * Math.PI) / sides;
-                double a1 = ((i + 1) * 2.0 * Math.PI) / sides;
+            for (int i = 0; i < facets; i++) {
+                double a0 = (i * 2.0 * Math.PI) / facets;
+                double a1 = ((i + 1) * 2.0 * Math.PI) / facets;
                 Vec3 r0 = u.scale(Math.cos(a0)).add(w.scale(Math.sin(a0)));
                 Vec3 r1 = u.scale(Math.cos(a1)).add(w.scale(Math.sin(a1)));
 
                 int colSolid = BioGrandMaterial.shadeAnalytical(r0.x, r0.y, r0.z, c0, solidRgb, coreRgb, 1.8, 1.0f);
-                quad(solid, pose, c0.add(r0.scale(coreRadius)), c0.add(r1.scale(coreRadius)),
-                        c1.add(r1.scale(coreRadius)), c1.add(r0.scale(coreRadius)), colSolid);
+                quad(solid, pose, c0.add(r0.scale(coreRadius*solidScale)), c0.add(r1.scale(coreRadius*solidScale)),
+                        c1.add(r1.scale(coreRadius*solidScale)), c1.add(r0.scale(coreRadius*solidScale)), colSolid);
 
-                int colSh0 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.48f, c0);
-                int colSh1 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.48f, c1);
+                // The opaque core provides thickness. Only near-facing energy panels need blending.
+                if(r0.add(r1).dot(mid)>.05)continue;
+                int colSh0 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.46f, c0);
+                int colSh1 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.46f, c1);
                 quadGrad(sheath, pose, c0.add(r0.scale(jacketRadius)), c0.add(r1.scale(jacketRadius)),
                         c1.add(r1.scale(jacketRadius)), c1.add(r0.scale(jacketRadius)), colSh0, colSh1);
 
                 double hr = coreRadius * 1.48;
                 BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
-                        c0.add(r0.scale(hr)), c0.add(r1.scale(hr)),
-                        c1.add(r1.scale(hr)), c1.add(r0.scale(hr)),
-                        (float) (q0 * 3.0), (float) i / sides, (float) (q1 * 3.0), (float) (i + 1) / sides,
+                        c0.add(r0.scale(hr)), c1.add(r0.scale(hr)),
+                        c1.add(r1.scale(hr)), c0.add(r1.scale(hr)),
+                        (float) (q0 * 3.0), (float) i / facets, (float) (q1 * 3.0), (float) (i + 1) / facets,
                         coreRgb, solidRgb, sliceAlpha * 0.72f);
             }
         }
@@ -1215,6 +1369,7 @@ public final class GrandMeshKit {
     }
 
     public static void quad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int col) {
+        if((col>>>24)!=0)SkillFx.recordProceduralQuad();
         v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(col);
         v.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(col);
         v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(col);
@@ -1226,6 +1381,7 @@ public final class GrandMeshKit {
 
     public static void quadGrad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                 int colAB, int colCD) {
+        if(((colAB|colCD)>>>24)!=0)SkillFx.recordProceduralQuad();
         v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(colAB);
         v.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(colAB);
         v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(colCD);

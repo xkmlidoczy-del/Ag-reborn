@@ -78,15 +78,17 @@ void main() {
     if (conceptInverse) {
         // Touma Imagine Breaker / Kamizato World Rejecter monochrome inverse conceptual glass shatter!
         float bw = step(0.45, fract(facetTilt * 2.3 + t * 0.4));
-        col = mix(vec3(0.05, 0.06, 0.09), vec3(0.96, 0.98, 1.0), max(crackLine, bw * 0.65));
-        col = mix(col, spectrum, fresnel * 0.45);
-        alpha = clamp(vColor.a * (0.48 + crackLine * 0.52 + fresnel * 0.35), 0.0, 1.0);
+        col = mix(vec3(0.04, 0.06, 0.09), vec3(0.88, 0.92, 0.96), max(crackLine, bw * 0.63));
+        col = mix(col, spectrum, fresnel * 0.24);
+        alpha = vColor.a * (0.48 + crackLine * 0.35 + fresnel * 0.22);
     } else {
-        col = mix(vColor.rgb, spectrum, 0.48 + fresnel * 0.38);
-        col += vec3(1.0, 0.98, 0.94) * crackLine * 0.85;
-        alpha = clamp(vColor.a * (0.34 + fresnel * 0.52 + crackLine * 0.45), 0.0, 1.0);
+        vec3 glass = mix(vColor.rgb * 0.68, spectrum, 0.36 + fresnel * 0.27);
+        vec3 coloredRim = mix(vColor.rgb, vec3(0.94, 0.95, 0.98), 0.40);
+        col = mix(glass, coloredRim, max(crackLine * 0.76, fresnel * 0.39));
+        alpha = vColor.a * (0.37 + fresnel * 0.31 + crackLine * 0.27);
     }
 
+    alpha = clamp(alpha, 0.0, 0.79);
     if (alpha < 0.015) discard;
     fragColor = vec4(col, alpha) * ColorModulator;
 }

@@ -153,7 +153,7 @@ public final class PrototypeGrandFx {
         Vec3 cam = cameraWorld(cue, from);
 
         if (cue.skill().equals("saten_route")) {
-            if (cue.cue() != Payloads.Cue.MOVE) return true;
+            if (cue.cue() != Payloads.Cue.MOVE) return false;
             if (cue.step() != 0) {
                 GrandMeshKit.drawGroundRouteChevrons(buffers, pose, List.of(from, to), age,
                         0x3ec8e8, 0xc9f8ff, alpha);
@@ -319,7 +319,7 @@ public final class PrototypeGrandFx {
         Vec3 handOrigin = liveHandCamRel(cue, from, true);
         if (cue.skill().equals("electric_shock")) {
             if (cue.cue() == Payloads.Cue.BEAM) {
-                GrandMeshKit.fractalLightningTree(buffers, pose, handOrigin, to, 0.36, cue.step() + 11,
+                GrandMeshKit.fractalLightningTree(buffers, pose, from, to, 0.36, cue.step() + 11,
                         0x7ccbff, 0x163f73, 0xf5fcff, stepT * 18.0f, alpha * 0.92f);
                 return true;
             }

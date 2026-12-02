@@ -31,9 +31,10 @@ import org.joml.Vector3f;
 public final class SkillFx {
     private record Illusion(Payloads.SkillCue event,long begin) {}
     private static Illusion illusion;
-    private record Flash(Payloads.SkillCue event,long seen,CastMotion.Style style,int life) {}
+    private record Flash(Payloads.SkillCue event,long seen,Skills.Skill skill,CastMotion.Style style,int life) {}
     private static final ArrayList<Flash> ACTIVE=new ArrayList<>();
     private static final Set<Payloads.SkillCue> ACTIVE_EVENTS=new HashSet<>();
+    private static final int MAX_ACTIVE_CUES=1024;
     private static final Map<UUID,Long> STAR_EYES=new HashMap<>();
     private record Material(RenderType body,RenderType emission) {}
     private static final RenderType FAMILIAR_FLAME=SkillRenderType.material(
@@ -43,13 +44,14 @@ public final class SkillFx {
     private static final Map<String,Float> BODY_ROLL=new HashMap<>();
     private static final Map<String,Double> RELEASE_HEIGHT=new HashMap<>();
     private static final Map<String,EnumMap<Payloads.Cue,Integer>> CUE_COUNTS=new HashMap<>();
+    private static final Map<String,EnumMap<Payloads.Cue,Integer>> DRAW_COUNTS=new HashMap<>();
     private static final Map<String,Double> BEAM_LENGTH=new HashMap<>(), FIELD_RADIUS=new HashMap<>();
     private static final Set<String> METER_IMPACTS=Set.of("rail","melt","scan","prism","mirror");
     private static final Set<String> SEAL_FIELDS=Set.of("spell","gold","star","flame","rose","sanctuary","third","prism");
     private static final Set<String> METER_CHARGE=Set.of("scan","melt","mirror","arc","prism");
     private static final Set<String> SEAL_CHARGE=Set.of("spell","flame","gold","rose","star","prism");
     private static final Vec3 X=new Vec3(1,0,0), Y=new Vec3(0,1,0), Z=new Vec3(0,0,1);
-    private static final boolean QA=Boolean.getBoolean("biohum.qa.client");
+    private static final boolean QA=Boolean.getBoolean("biohum.qa.client")||Boolean.getBoolean("biohum.fx.audit");
     private static long submittedQuads;
     private static ClientLevel seenWorld;
 
@@ -61,8 +63,13 @@ public final class SkillFx {
         var counts=CUE_COUNTS.get(id);
         return counts==null?0:counts.getOrDefault(cue,0);
     }
+    public static int drawn(String id,Payloads.Cue cue){
+        var counts=DRAW_COUNTS.get(id);
+        return counts==null?0:counts.getOrDefault(cue,0);
+    }
     public static double longestBeam(String id){return BEAM_LENGTH.getOrDefault(id,0d);}
     public static double greatestField(String id){return FIELD_RADIUS.getOrDefault(id,0d);}
+    static void recordProceduralQuad(){if(QA)submittedQuads++;}
 
     static void recordPose(HumNpc npc,float roll) {
         if(QA)BODY_ROLL.merge(npc.technique(),Math.abs(roll)*Mth.RAD_TO_DEG,Math::max);
@@ -84,9 +91,7 @@ public final class SkillFx {
         if(level==null||skill==null)return;
         switchWorld(level);
         if(event.cue()==Payloads.Cue.ILLUSION){illusion=new Illusion(event,level.getGameTime());return;}
-        if((event.cue()==Payloads.Cue.WINDUP&&!event.skill().equals("railgun"))
-                ||event.cue()==Payloads.Cue.RECOVER
-                ||(event.cue()==Payloads.Cue.WHIFF&&!event.skill().startsWith("close_")))return;
+        if(event.cue()==Payloads.Cue.WINDUP&&event.step()<=0)return;
         if(!ACTIVE_EVENTS.add(event))return;
         if(event.cue()==Payloads.Cue.CANCEL||event.cue()==Payloads.Cue.RELEASE) {
             ACTIVE.removeIf(f->{
@@ -102,7 +107,15 @@ public final class SkillFx {
         if(event.cue()==Payloads.Cue.IMPACT&&event.subject()!=null
                 &&(event.skill().equals("mental_stop")||event.skill().equals("mental_assist")
                     ||event.skill().equals("mental_retreat")))STAR_EYES.put(event.subject(),now+20);
-        ACTIVE.add(new Flash(event,now-Math.clamp(now-event.time(),0,2),style,life(event,style)));
+        if(ACTIVE.size()>=MAX_ACTIVE_CUES){
+            int evict=0;
+            for(int i=0;i<ACTIVE.size();i++){
+                var cue=ACTIVE.get(i).event.cue();
+                if(cue==Payloads.Cue.RECOVER||cue==Payloads.Cue.RELEASE||cue==Payloads.Cue.IMPACT){evict=i;break;}
+            }
+            ACTIVE_EVENTS.remove(ACTIVE.remove(evict).event);
+        }
+        ACTIVE.add(new Flash(event,now-Math.clamp(now-event.time(),0,2),skill,style,life(event,style)));
         if(QA){
             RECEIVED.merge(event.skill(),1,Integer::sum);
             CUE_COUNTS.computeIfAbsent(event.skill(),id->new EnumMap<>(Payloads.Cue.class))
@@ -187,6 +200,8 @@ public final class SkillFx {
         if(ACTIVE.isEmpty())return;
         var seen=QA?new HashSet<String>():null;
         var quality=PresentationConfig.quality();
+        Map<UUID,HumNpc> casters=null;
+        int decorativeSlots=31+quality.extraLayers*18;
         for(var flash:ACTIVE){
             var e=flash.event;
             var style=flash.style;
@@ -196,9 +211,25 @@ public final class SkillFx {
             double size=e.size()*style.scale();
             var segment=to.subtract(from);
             double u=segment.lengthSqr()<1e-5?0:Math.clamp(-from.dot(segment)/segment.lengthSqr(),0,1);
-            boolean detailed=from.add(segment.scale(u)).lengthSqr()<quality.detailDistance*quality.detailDistance;
+            double distance=from.add(segment.scale(u)).length();
+            double extent=(e.cue()==Payloads.Cue.FIELD||e.cue()==Payloads.Cue.TERRAIN)?e.size():0;
+            if(distance>Math.max(85,quality.detailDistance*2.35)+extent)continue;
+            boolean detailed=distance<quality.detailDistance&&decorativeSlots>0;
+            if(detailed)decorativeSlots--;
             if(!detailed&&quality==PresentationConfig.Quality.LOW&&e.cue()==Payloads.Cue.TERRAIN)continue;
             long before=submittedQuads;
+            if(e.cue()==Payloads.Cue.WINDUP&&!e.skill().equals("railgun")&&!e.skill().startsWith("close_")){
+                if(casters==null){
+                    casters=new HashMap<>();
+                    for(var entity:mc.level.entitiesForRendering()){
+                        if(entity instanceof HumNpc npc)casters.put(npc.getUUID(),npc);
+                    }
+                }
+                AnticipationFx.draw(e,flash.skill,style,casters.get(e.actor()),buffers,pose,camera,partial,
+                        tick-flash.seen+partial,detailed?quality.extraLayers:0);
+                if(seen!=null&&submittedQuads>before)recordDraw(e,seen);
+                continue;
+            }
             boolean sky=OthinusSky.drawCue(e,buffers,pose,from,to,right,vertical,t,a);
             boolean authored=sky||SignatureFx.draw(e,buffers,pose,from,to,right,vertical,style,t,a,
                     detailed?quality.extraLayers:0);
@@ -238,11 +269,17 @@ public final class SkillFx {
                   emission(buffers,pose,e,from,to,right,vertical,style,size,t,a);
               }
             }
-            if(seen!=null && submittedQuads>before)seen.add(e.skill());
+            if(seen!=null && submittedQuads>before)recordDraw(e,seen);
         }
         if(seen!=null)for(String id:seen)DRAWN.merge(id,1,Integer::sum);
         BioCosmicShaders.endCosmicBatches(buffers);
         buffers.endBatch();
+    }
+
+    private static void recordDraw(Payloads.SkillCue event,Set<String> seen){
+        seen.add(event.skill());
+        DRAW_COUNTS.computeIfAbsent(event.skill(),id->new EnumMap<>(Payloads.Cue.class))
+                .merge(event.cue(),1,Integer::sum);
     }
 
     private static void silk(VertexConsumer v, PoseStack.Pose pose,Vec3 at,Vec3 side,Vec3 up,
@@ -367,8 +404,9 @@ public final class SkillFx {
             case RELEASE -> style.quiet()?8:14;
             case TERRAIN -> 18;
             case WHIFF -> 5;
-            case WINDUP -> cue.skill().equals("railgun") ? Math.max(1, cue.step()) + 2 : 1;
-            case RECOVER,ILLUSION -> 1;
+            case WINDUP -> Math.max(1, cue.step()) + 2;
+            case RECOVER -> 6;
+            case ILLUSION -> 1;
         };
     }
 

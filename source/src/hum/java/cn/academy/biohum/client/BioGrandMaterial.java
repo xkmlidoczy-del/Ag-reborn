@@ -144,5 +144,16 @@ public final class BioGrandMaterial {
         return (a << 24) | (rgb & 0xFFFFFF);
     }
 
+    /** Limits an additive surface's contribution while preserving its intended hue. */
+    public static int emissiveArgb(int rgb,float alpha,Vec3 camRelPos) {
+        int r=(rgb>>16)&255, g=(rgb>>8)&255, b=rgb&255;
+        int peak=Math.max(r,Math.max(g,b));
+        float scale=peak>238?238f/peak:1;
+        float opacity=Mth.clamp(alpha,0,1);
+        opacity*=1-.40f*opacity;
+        int a=(int)(opacity*nearCameraFade(camRelPos)*255);
+        return (a<<24)|((int)(r*scale)<<16)|((int)(g*scale)<<8)|(int)(b*scale);
+    }
+
     private BioGrandMaterial() {}
 }

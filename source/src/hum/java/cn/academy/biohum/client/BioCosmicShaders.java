@@ -235,11 +235,12 @@ public final class BioCosmicShaders {
             int col1 = BioGrandMaterial.argb(coronaRgb, alpha, c);
             putQuadUV(vc, pose, a, b, c, d, u0, v0, u1, v1, col0, col1);
         } else {
-            var target = BioGrandMaterial.glowEnabled()
-                    ? buffers.getBuffer(BioGrandMaterial.HDR_BRIGHT_CORE)
-                    : buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-            int col0 = BioGrandMaterial.argb(coreRgb, alpha * 0.85f, a);
-            int col1 = BioGrandMaterial.argb(coronaRgb, alpha * 0.55f, c);
+            boolean glow = BioGrandMaterial.glowEnabled();
+            var target=buffers.getBuffer(glow?BioGrandMaterial.HDR_BRIGHT_CORE:BioGrandMaterial.DARK_SHEATH);
+            int col0=glow?BioGrandMaterial.emissiveArgb(coreRgb,alpha*.74f,a)
+                    :BioGrandMaterial.argb(coreRgb,alpha*.64f,a);
+            int col1=glow?BioGrandMaterial.emissiveArgb(coronaRgb,alpha*.49f,c)
+                    :BioGrandMaterial.argb(coronaRgb,alpha*.45f,c);
             putQuadColorOnly(target, pose, a, b, c, d, col0, col1);
         }
     }
@@ -276,6 +277,7 @@ public final class BioCosmicShaders {
                                   Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                   float u0, float v0, float u1, float v1,
                                   int colAB, int colCD) {
+        if(((colAB|colCD)>>>24)!=0)SkillFx.recordProceduralQuad();
         vc.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setUv(u0, v0).setColor(colAB);
         vc.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setUv(u1, v0).setColor(colAB);
         vc.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setUv(u1, v1).setColor(colCD);
@@ -288,6 +290,7 @@ public final class BioCosmicShaders {
     private static void putQuadColorOnly(VertexConsumer vc, PoseStack.Pose pose,
                                          Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                          int colAB, int colCD) {
+        if(((colAB|colCD)>>>24)!=0)SkillFx.recordProceduralQuad();
         vc.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(colAB);
         vc.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(colAB);
         vc.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(colCD);

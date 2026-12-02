@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 final class ContactFx {
     static final Vec3 UP = new Vec3(0, 1, 0);
     private static final Vec3 FORWARD = new Vec3(0, 0, 1);
+    private enum Form { FIST, COUNTER, DRAW, THRUST, HEAVY, STAFF }
 
     static Vec3 direction(Vec3 from, Vec3 to) {
         Vec3 axis = to.subtract(from);
@@ -45,41 +46,113 @@ final class ContactFx {
                       PoseStack.Pose pose, Vec3 from, Vec3 to, float t, float alpha, int ink, int light) {
         var layer = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
         Vec3 axis = direction(from, to);
-        double scale = Math.min(1.35, .90 + .06 * cue.tier());
+        Vec3 side = GrandMeshKit.orthoA(axis);
+        Vec3 height = axis.cross(side);
+        double scale = Math.min(1.42, .86 + .095 * cue.tier());
+        Form form = form(skill);
+        boolean guard = skill.prop().contains("guard");
+        boolean evade = skill.prop().contains("evade");
+        boolean flinch = skill.id().endsWith("_flinch");
+        int edge = form == Form.HEAVY ? 0xd6a574 : form == Form.DRAW ? 0x8dcafa : ink;
+        int dark = darkEdge(edge);
+        int seed = cue.skill().hashCode() ^ (int) cue.started();
         switch (cue.cue()) {
+            case WINDUP -> {
+                if (flinch || t > .88f) return;
+                double reach = (.07 + t * .19) * scale;
+                var at = from.add(0, -.25, 0);
+                int sign = guard || evade ? -1 : 1;
+                Vec3 fold = (guard ? side : new Vec3(1, 0, 1).normalize()).scale(sign * reach);
+                shard(layer, pose, at.add(fold), at.add(fold.scale(.49)).add(0, -.08, 0),
+                        .031 * scale, dark, edge, alpha * t * (guard ? .64f : .41f));
+            }
             case RELEASE -> {
-                if (skill.prop().contains("guard")) {
-                    Vec3 across = GrandMeshKit.orthoA(axis), up = axis.cross(across);
-                    arc(layer, pose, to, across, up, .22 * scale, .70, 1.15, .026, light, alpha);
-                    arc(layer, pose, to, across, up, .22 * scale, 3.84, 1.15, .026, ink, alpha);
-                } else if (!skill.prop().contains("evade") && !skill.id().endsWith("_flinch")) {
-                    shard(layer, pose, from.lerp(to,.58), to, .032 * scale, ink, light, alpha * .7f);
+                if (guard) {
+                    double r = .29 * scale;
+                    for (int i = 0; i < 2; i++) {
+                        double start = .66 + i * Math.PI;
+                        arc(layer, pose, to, side, height, r * 1.13, start, .97, .061, dark, alpha * .96f);
+                        arc(layer, pose, to, side, height, r, start + .19, .74, .034, edge, alpha * .91f);
+                    }
+                } else if (!evade && !flinch) {
+                    sweep(layer, pose, from, to, form, dark, edge, light, scale, t, alpha * .79f);
                 }
             }
             case MOVE -> {
-                Vec3 side = GrandMeshKit.orthoA(axis).scale(.14);
+                Vec3 across = axis.cross(UP).normalize();
                 for (int i = -1; i <= 1; i += 2) {
-                    Vec3 offset = side.scale(i).add(0, i * .10, 0);
-                    shard(layer, pose, from.lerp(to,t * .8).add(offset), to.add(offset),
-                            .025, ink, light, alpha * .8f);
+                    Vec3 offset = across.scale(i * .21 * scale).add(0, -.61 * scale, 0);
+                    var tail = from.lerp(to, t * .75).add(offset);
+                    var lead = from.lerp(to, Math.min(1,.51+t*.60)).add(offset);
+                    shard(layer, pose, tail, lead, .039 * scale, dark, edge, alpha * .87f);
                 }
+                GrandMeshKit.fragmentSpray(buffers, pose, from.add(0, -.61 * scale, 0), axis.reverse(), .28 * scale,
+                        dark, edge, t, alpha * .73f, seed, 3, GrandMeshKit.FragmentForm.CHIP);
             }
             case BEAM, WHIFF -> {
                 if (from.distanceToSqr(to) > .0001)
-                    shard(layer, pose, from.lerp(to,t * .5), to, cue.cue()==Payloads.Cue.WHIFF?.018:.037,
-                            ink, light, alpha * .8f);
+                    sweep(layer, pose, from, to, form, dark, edge, light, scale, t,
+                            alpha * (cue.cue()==Payloads.Cue.WHIFF ? .49f : .90f));
             }
             case IMPACT, WALL, PARRY, TERRAIN -> {
-                boolean flinch = skill.id().endsWith("_flinch");
                 boolean parry = cue.cue() == Payloads.Cue.PARRY;
-                Vec3 scatter = cue.cue()==Payloads.Cue.WALL || cue.cue()==Payloads.Cue.TERRAIN ? axis : axis.reverse();
-                spray(layer, pose, to, scatter, flinch?3:parry?7:5,
-                        (flinch?.23:parry?.64:.44)*scale, cue.started(), t, alpha,
-                        parry?0xd89c59:ink, parry?0xffead1:light);
+                boolean surface = cue.cue()==Payloads.Cue.WALL || cue.cue()==Payloads.Cue.TERRAIN;
+                Vec3 scatter = surface || parry ? axis.reverse() : axis;
+                if (flinch) {
+                    GrandMeshKit.fragmentSpray(buffers, pose, to, scatter, .30 * scale, dark, light,
+                            t, alpha * .80f, seed, 4, GrandMeshKit.FragmentForm.CHIP);
+                } else {
+                    double size = (parry ? .46 : form==Form.HEAVY ? .58 : .32) * scale;
+                    GrandMeshKit.contactBurst(buffers, pose, to, scatter, size, dark,
+                            parry ? 0xf4ab61 : edge, parry ? 0xffebcf : light, t, alpha, seed, cue.tier());
+                }
             }
-            case CANCEL -> spray(layer,pose,from,axis,3,.22,cue.started(),1-t,alpha,ink,light);
+            case RECOVER -> {
+                if (form==Form.DRAW || form==Form.HEAVY) {
+                    var heel=from.add(0,-scale*.57,0);
+                    GrandMeshKit.fragmentSpray(buffers,pose,heel,UP,.28*scale,dark,edge,t,
+                            alpha*.48f,seed,3,GrandMeshKit.FragmentForm.CHIP);
+                }
+            }
+            case CANCEL -> GrandMeshKit.fragmentSpray(buffers,pose,from,axis,.29*scale,dark,edge,t,alpha*.71f,
+                    seed,4,GrandMeshKit.FragmentForm.CHIP);
             default -> { }
         }
+    }
+
+    private static Form form(Skills.Skill skill) {
+        if (skill.actor().equals("sogiita") || skill.prop().contains("heavy")) return Form.HEAVY;
+        if (skill.prop().contains("thrust")) return Form.THRUST;
+        if (skill.prop().contains("staff") || skill.prop().contains("butt")) return Form.STAFF;
+        if (skill.prop().contains("counter")) return Form.COUNTER;
+        if (skill.prop().contains("draw") || skill.prop().contains("sabre")
+                || skill.prop().contains("royal") || skill.prop().contains("flame")) return Form.DRAW;
+        return Form.FIST;
+    }
+
+    private static void sweep(VertexConsumer mesh, PoseStack.Pose pose, Vec3 from, Vec3 to, Form form,
+                              int dark, int accent, int core, double scale, float t, float alpha) {
+        if (from.distanceToSqr(to) < .0001) return;
+        double width = switch (form) {
+            case FIST -> .048;
+            case THRUST, COUNTER -> .058;
+            case STAFF -> .084;
+            case DRAW -> .104;
+            case HEAVY -> .132;
+        } * scale * (1 - .57 * t);
+        Vec3 tail = from.lerp(to, t * .55);
+        shard(mesh, pose, tail, to, width, dark, accent, alpha);
+        if (form != Form.FIST) {
+            Vec3 foil = direction(from,to).cross(UP).scale(width * 1.29);
+            shard(mesh, pose, tail.lerp(to,.33).add(foil), to, width * .41, accent, core, alpha * .84f);
+        }
+    }
+
+    private static int darkEdge(int rgb) {
+        int r=16+((rgb>>>16)&255)/4;
+        int g=21+((rgb>>>8)&255)/4;
+        int b=30+(rgb&255)/4;
+        return (r<<16)|(g<<8)|b;
     }
 
     static void spray(VertexConsumer layer, PoseStack.Pose pose, Vec3 at, Vec3 axis,

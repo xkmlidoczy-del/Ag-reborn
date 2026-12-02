@@ -200,7 +200,8 @@ public class HumNpc extends PathfinderMob {
   int tier=entityData.get(CAST_TIER);
   return tier>=0 && !skill.isEmpty() && skill.equals(technique())?tier:balanceStats().tier().rank;
  }
- void beginTechnique(String id){
+ void beginTechnique(String id){beginTechnique(id,null);}
+ void beginTechnique(String id,Vec3 fixedAim){
   entityData.set(CAST_TIER,balanceStats().tier().rank);
   entityData.set(CAST_YAW,yBodyRot);
   entityData.set(CAST_PITCH,0f);
@@ -214,7 +215,7 @@ public class HumNpc extends PathfinderMob {
   entityData.set(SIGNATURE,id);
   if(windup>0){
    var at=position().add(0,getBbHeight()*.72,0);
-   Payloads.cue(this,id,Payloads.Cue.WINDUP,at,at,1,windup,null);
+   Payloads.cue(this,id,Payloads.Cue.WINDUP,at,fixedAim==null?at:fixedAim,1,windup,null);
   }
  }
  void faceCast(Vec3 point){

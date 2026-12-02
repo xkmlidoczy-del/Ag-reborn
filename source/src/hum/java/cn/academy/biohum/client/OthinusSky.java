@@ -76,32 +76,17 @@ public final class OthinusSky {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var camera = event.getCamera().getPosition();
         var phase = phase(camera);
-        // The empty space phase has its own celestial vault. Terrestrial scenes keep their skyline.
-        if (phase != OthinusPhase.SPACE) return;
+        // The space exile owns the sky above the server's phase footprint.
+        if (phase != OthinusPhase.SPACE || !state.ready()) return;
         var mc = Minecraft.getInstance();
+        if (mc.level == null) return;
         float age = mc.level.getGameTime() - state.began() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        float open = Mth.clamp(age / 36f, 0.12f, 1.0f);
+        float open = Mth.clamp(age / 36f, .12f, 1f);
         var anchor = Vec3.atBottomCenterOf(state.anchor()).subtract(camera);
         var buffers = mc.renderBuffers().bufferSource();
         var pose = event.getPoseStack().last();
 
-        int nebPrimary = 0x3c1e70;
-        int nebAccent = 0xffd166;
-
-        Vec3 zenith = anchor.add(0, 72.0, 0);
-        double riftR = Math.max(42.0, state.radius() * 1.45) * open;
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, zenith, new Vec3(0.08, 1.0, -0.05),
-                riftR * 0.18, riftR, 2.0, 28, age * 0.008f, nebPrimary, nebAccent, false, 0.84f);
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, zenith.add(0, -2.5, 0), new Vec3(-0.12, 1.0, 0.09),
-                riftR * 0.58, riftR * 0.64, 1.3, 32, -age * 0.015f, 0xd9a843, 0xfff6cc, true, 0.92f);
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, zenith.add(0, -5.0, 0), new Vec3(0.16, 1.0, 0.12),
-                riftR * 0.32, riftR * 0.36, 1.0, 24, age * 0.022f, 0xc79232, 0xffffff, true, 0.92f);
-
-        if (age < 90f) {
-            float fade = 1.0f - Mth.clamp((age - 55f) / 35f, 0f, 1f);
-            GrandMeshKit.voronoiConceptShatter(buffers, pose, anchor.add(0, 6.5, 0),
-                    Math.max(12.0, state.radius() * open), 12, nebAccent, age / 90f, fade * 0.52f);
-        }
+        drawSpaceExile(buffers, pose, anchor, Math.max(42, state.radius() * 1.30), open, age);
 
         buffers.endBatch(BioGrandMaterial.IRIS_SOLID_SCULPT);
         buffers.endBatch(BioGrandMaterial.DARK_SHEATH);
@@ -109,6 +94,64 @@ public final class OthinusSky {
             buffers.endBatch(BioGrandMaterial.HDR_BRIGHT_CORE);
         }
         BioCosmicShaders.endCosmicBatches(buffers);
+    }
+
+    private static void drawSpaceExile(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 anchor,
+                                        double radius, float open, float age) {
+        var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        Vec3 zenith = anchor.add(0, 70, 0);
+        for (int k = 0; k < 5; k++) {
+            double angle = k * 2.39996 + .36;
+            Vec3 axis = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 side = new Vec3(-axis.z, 0, axis.x);
+            Vec3 center = zenith.add(axis.scale(radius * (.28 + k * .095))).add(0, k * 5.0 - 10, 0);
+            double span = radius * (.48 + k * .07) * open;
+            Vec3 hinge0 = center.subtract(side.scale(span)).add(0, -8.5 + k * 1.1, 0);
+            Vec3 hinge1 = center.add(side.scale(span * .88)).add(0, 6.5 - k * 1.45, 0);
+            Vec3 drop = axis.scale((8.0 + k * 2.2) * open).add(0, -12.0 + k, 0);
+            int seam = BioGrandMaterial.argb(k % 2 == 0 ? 0xa39ddb : 0xc0bbef, .55f * open, center);
+            int shadow = BioGrandMaterial.argb(0x403768, .22f * open, center);
+            Vec3 ridge = hinge0.lerp(hinge1, .50).subtract(drop.scale(.17));
+            GrandMeshKit.quadGrad(ink, pose, hinge0, hinge1, hinge1.add(drop), hinge0.add(drop),
+                    shadow, BioGrandMaterial.argb(0x26203f, 0, center));
+            GrandMeshKit.quad(ink, pose, hinge0, ridge, ridge.add(0, .37, 0), hinge0.add(0, .16, 0), seam);
+            GrandMeshKit.quad(ink, pose, ridge, hinge1, hinge1.add(0, .13, 0), ridge.add(0, .37, 0), seam);
+        }
+        for (int k = 0; k < 46; k++) {
+            double a = k * 2.39996;
+            double reach = radius * (.19 + (k % 13) / 10.5);
+            Vec3 star = zenith.add(Math.cos(a) * reach, -27 + (k % 17) * 2.5, Math.sin(a) * reach);
+            float shimmer = (.62f + .16f * Mth.sin(k * 2.1f + age * .039f)) * open;
+            int starColor = BioGrandMaterial.argb(k % 4 == 0 ? 0xd6d5ff : 0xa2b9d9, shimmer, star);
+            double d = k % 7 == 0 ? .36 : .15;
+            GrandMeshKit.quad(ink, pose, star.add(-d, 0, .06), star.add(0, d, 0),
+                    star.add(d, 0, -.06), star.add(0, -d, 0), starColor);
+        }
+    }
+
+    private static void drawPhaseFold(MultiBufferSource buffers, PoseStack.Pose pose, Vec3 center, Vec3 line,
+                                       int oldRgb, int nextRgb, double span, float time, float alpha) {
+        var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        Vec3 normal = line.multiply(1, 0, 1).normalize();
+        if (normal.lengthSqr() < 1e-6) normal = new Vec3(.632, 0, .775);
+        Vec3 side = new Vec3(-normal.z, 0, normal.x);
+        double spread = span * (.23 + time * .55);
+        for (int i = 0; i < 5; i++) {
+            double q = (i - 2) / 2.0;
+            Vec3 footing = center.add(side.scale(q * spread)).add(normal.scale(q * q * time * 1.6));
+            Vec3 hinge = footing.add(0, .66 + span * (.13 + .12 * (1 - Math.abs(q))), 0);
+            Vec3 oldEdge = hinge.add(side.scale(-span * .16)).add(normal.scale(span * .13 * time));
+            Vec3 newEdge = hinge.add(side.scale(span * .10)).subtract(normal.scale(span * .18 * time));
+            float fade = alpha * BioGrandMaterial.nearCameraFade(hinge);
+            int previous = BioGrandMaterial.argb(oldRgb, fade * .54f, oldEdge);
+            int next = BioGrandMaterial.argb(nextRgb, fade * .73f, newEdge);
+            Vec3 cut = normal.scale(.065 + .025 * time);
+            GrandMeshKit.quadGrad(ink, pose, footing, hinge, oldEdge, footing.subtract(side.scale(span * .13)),
+                    next, previous);
+            GrandMeshKit.quadGrad(ink, pose, footing.add(cut), hinge.add(cut), newEdge,
+                    footing.add(side.scale(span * .085)), previous, next);
+            GrandMeshKit.quad(ink, pose, footing, hinge, hinge.add(cut), footing.add(cut), next);
+        }
     }
 
     static boolean drawCue(Payloads.SkillCue cue, MultiBufferSource buffers,
@@ -184,8 +227,11 @@ public final class OthinusSky {
         }
 
         if (cue.skill().startsWith("othinus_world_") || cue.skill().equals("othinus_duel_reset")) {
-            GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.6, 0),
-                    Math.max(5.0, cue.size() * 0.52), 14, 0xffd166, time, alpha * 0.72f);
+            if (cue.cue() != Payloads.Cue.FIELD) return true;
+            OthinusPhase outgoing = OthinusPhase.read(current().phase());
+            int shade = outgoing == null ? 0xd0bca1 : outgoing.color;
+            drawPhaseFold(buffers, pose, to.add(0, .14, 0), to.subtract(from),
+                    shade, 0xf0d19c, Math.max(4.5, Math.min(17, cue.size() * .49)), time, alpha);
             return true;
         }
         return false;

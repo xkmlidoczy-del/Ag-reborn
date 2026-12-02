@@ -34,9 +34,17 @@ final class SignatureFx {
                         Vec3 from,Vec3 to,Vec3 right,Vec3 up,CastMotion.Style style,
                         float age,float alpha,int layers) {
         if (ContactFx.characterCue(event,buffers,pose,from,to,style,age,alpha)) return true;
-        if (PrototypeGrandFx.draw(event, buffers, pose, from, to, age, alpha)) return true;
-        if (ApexGrandFx.drawCue(event, buffers, pose, from, to, age, alpha)) return true;
-        if (RosterGrandFx.draw(event, buffers, pose, from, to, age, alpha)) return true;
+        if (event.skill().startsWith("close_")) return false;
+        if (event.cue() == Payloads.Cue.WINDUP) {
+            return event.skill().equals("railgun") && PrototypeGrandFx.draw(event, buffers, pose, from, to, age, alpha);
+        }
+        boolean authored = PrototypeGrandFx.draw(event, buffers, pose, from, to, age, alpha)
+                || ApexGrandFx.drawCue(event, buffers, pose, from, to, age, alpha)
+                || RosterGrandFx.draw(event, buffers, pose, from, to, age, alpha);
+        if (authored) {
+            RosterVisualDesign.addAuthoredAccent(event, buffers, pose, from, to, style, age, alpha, layers);
+            return true;
+        }
         if (TieredGrandFx.draw(event, buffers, pose, from, to, style, age, alpha, layers)) return true;
         var shot=new Shot(event,buffers,pose,from,to,right,up,style,age,alpha,layers);
         return switch(event.skill()){

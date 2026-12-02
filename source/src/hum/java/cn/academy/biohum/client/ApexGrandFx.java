@@ -230,10 +230,12 @@ public final class ApexGrandFx {
                 Vec3 point = ApexArtsManager.nephthysTributaryPoint(st.secondary(), st.auxData(), i, (k / 7.0) * limit);
                 path.add(point.subtract(cam).add(0, -.30, 0));
             }
-            GrandMeshKit.volumetricRiverChannel(buffers, pose, path,
-                    intact ? (fullStyxCanopy ? 1.03 : .68) : .28,
-                    intact ? (fullStyxCanopy ? .67 : .50) : .12, age + i * 7f,
-                    intact, intact ? .92f : .42f, currentRgb);
+            if (fullStyxCanopy) {
+                ApexDomainMeshes.styxWater(buffers, pose, path, age + i * 7f, intact, currentRgb);
+            } else {
+                GrandMeshKit.volumetricRiverChannel(buffers, pose, path, intact ? .68 : .28,
+                        intact ? .50 : .12, age + i * 7f, intact, intact ? .92f : .42f, currentRgb);
+            }
             if (fullStyxCanopy && intact) {
                 // Trains of bright foam actually travel from headwaters toward the shared basin.
                 for (int j = 0; j < 4; j++) {
@@ -309,6 +311,7 @@ public final class ApexGrandFx {
                                                   Vec3 cam, float age) {
         Vec3 center = st.secondary().subtract(cam);
         GrandMeshKit.sculptedBaguaFurnace(buffers, pose, center, st.radius(), age, 0.92f);
+        ApexDomainMeshes.furnaceHeat(buffers, pose, center, st.radius(), age);
     }
 
     /** CRC 7-Walled Planetary Tomb with wide viewing gaps & reduced glare so CRC remains clearly visible. */
@@ -360,15 +363,6 @@ public final class ApexGrandFx {
         int mask = st.stateMask();
         if (mask == 0) return;
 
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, crown, new Vec3(0, 1, 0),
-                9.2, 14.5, 0.48, 24, -age * 0.02f, 0x290d59, 0xae365a, false, 0.52f);
-        for (int s = 0; s < 6; s++) {
-            double ang = s * (Math.PI / 3.0) + age * 0.022;
-            double r = 6.8 + (s % 2) * 3.6;
-            GrandMeshKit.sculptedSphere(buffers, pose, crown.add(Math.cos(ang) * r, (s - 2.5) * 0.85, Math.sin(ang) * r),
-                    0.46, 5, 8, 0x240046, 0xbd4566, false, false, 0.70f);
-        }
-
         for (int i = 0; i < 4; i++) {
             double ang = i * (Math.PI * 0.5) + 0.38;
             Vec3 nodePos = ApexArtsManager.coronzonAnchor(st.secondary(), st.auxData(), i).subtract(cam);
@@ -377,6 +371,8 @@ public final class ApexGrandFx {
             if (alive) {
                 GrandMeshKit.sculptedAbyssPylonAndChain(buffers, pose, nodePos, crownHook, age, 0.84f);
             }
+            ApexDomainMeshes.anchorLock(buffers, pose, crownHook, nodePos, alive, age + i * 9f);
+            ApexDomainMeshes.anchorSocket(buffers, pose, nodePos, center.subtract(nodePos), alive, age + i * 9f);
         }
     }
 
@@ -395,6 +391,9 @@ public final class ApexGrandFx {
         GrandMeshKit.sculptedArchitecturalDoor(buffers, pose, b, a.subtract(b), bClear ? open : 0f,
                 bClear && transferWindow, 0x61b8ff, 0x7209b7, .95f);
 
+        ApexDomainMeshes.doorFootprints(buffers, pose, a, b.subtract(a), aClear && transferWindow, !aClear, age, 0xffc878);
+        ApexDomainMeshes.doorFootprints(buffers, pose, b, a.subtract(b), bClear && transferWindow, !bClear, age, 0x84cbff);
+
         double span = a.distanceTo(b);
         if (span > 1.5 && transferWindow && (aClear || bClear)) {
             var bridgePts = new ArrayList<Vec3>(13);
@@ -403,8 +402,9 @@ public final class ApexGrandFx {
                 double arch = Math.sin(q * Math.PI) * Math.min(8.5, 2.5 + span * 0.20);
                 bridgePts.add(a.lerp(b, q).add(0, 2.85 + arch, 0));
             }
-            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, bridgePts, 0.38, 0.12,
-                    0xf2d179, 0x3f2c66, 0xfff7d6, 0.62f * open);
+            // A narrow architectural seam identifies the link without suggesting a walkable bridge.
+            SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, bridgePts, .16, .055,
+                    0xf2d179, 0x3f2c66, 0xfff7d6, .36f * open);
         }
     }
 
@@ -710,11 +710,8 @@ public final class ApexGrandFx {
                 var ink = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
                 ContactFx.spray(ink, pose, from, axis.scale(-1), 6, .63, cue.time(), t, alpha, 0x93633e, 0xffdca6);
                 ContactFx.spray(ink, pose, to, axis, 7, .84, cue.time(), t, alpha, 0x4f6db6, 0xc8edff);
-                double reach = .65 + t * .85;
-                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, from, axis, reach * .81, reach, .06,
-                        14, t * 1.3f, 0x9b4b47, 0xffe3ac, false, alpha * .74f);
-                GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(axis.scale(.45 * t)), axis, reach * .82, reach, .06,
-                        14, -t * 1.3f, 0x4b62a9, 0xc9efff, false, alpha * .88f);
+                ApexDomainMeshes.doorTransit(buffers, pose, from, axis, false, t, alpha);
+                ApexDomainMeshes.doorTransit(buffers, pose, to, axis, true, t, alpha);
             }
             return true;
         }
