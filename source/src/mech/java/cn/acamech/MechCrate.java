@@ -5,7 +5,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -49,7 +48,7 @@ public final class MechCrate extends Item {
         mech.readCrate(context.getItemInHand());
         if (!level.addFreshEntity(mech)) return InteractionResult.FAIL;
         if (!pilot.getAbilities().instabuild) context.getItemInHand().shrink(1);
-        level.playSound(null, mech.blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.BLOCKS, 1f, .72f);
+        level.playSound(null, mech.blockPosition(), MechSounds.DEPLOY.get(), SoundSource.BLOCKS, 1.0f, 1.0f);
         return InteractionResult.CONSUME;
     }
 

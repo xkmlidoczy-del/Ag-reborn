@@ -14,7 +14,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
@@ -201,7 +200,7 @@ public final class SanctuaryShipEntity extends Entity {
             sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, getX(), getY() + 1.5, getZ(), 10, 2.4, 0.8, 2.4, 0.04);
             bossBar.setProgress(Math.max(0f, 1f - col / 36f));
             if (col >= 36) {
-                sl.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.6f, 0.65f);
+                sl.playSound(null, blockPosition(), InfinitySounds.SHIP_EXPLODE.get(), SoundSource.HOSTILE, 1.5f, 1.0f);
                 spawnAtLocation(AcaInfinity.stoneItem(Stone.POWER), 1);
                 discard();
                 return;
@@ -241,14 +240,14 @@ public final class SanctuaryShipEntity extends Entity {
         if (pendingShieldToggle && pilot != null) {
             pendingShieldToggle = false;
             setShieldActive(!isShieldActive());
-            sl.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.9f,
-                    isShieldActive() ? 1.35f : 0.75f);
+            sl.playSound(null, blockPosition(), InfinitySounds.SHIP_TOGGLE.get(), SoundSource.PLAYERS, 0.95f,
+                    isShieldActive() ? 1.15f : 0.85f);
         }
         if (pendingEscortToggle && pilot != null) {
             pendingEscortToggle = false;
             setEscortActive(!isEscortActive());
-            sl.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85f,
-                    isEscortActive() ? 1.25f : 0.8f);
+            sl.playSound(null, blockPosition(), InfinitySounds.SHIP_TOGGLE.get(), SoundSource.PLAYERS, 0.90f,
+                    isEscortActive() ? 1.12f : 0.88f);
             pilot.displayClientMessage(Component.translatable(
                     isEscortActive() ? "msg.aca_infinity.ship_escort_on" : "msg.aca_infinity.ship_escort_off")
                     .withStyle(ChatFormatting.AQUA), true);
@@ -388,7 +387,7 @@ public final class SanctuaryShipEntity extends Entity {
             AcademyCompat.hurt(foe, sl.damageSources().explosion(pilot, pilot), 85.0f, true);
         }
 
-        sl.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.3f, 0.75f);
+        sl.playSound(null, blockPosition(), InfinitySounds.SHIP_RAIN_FIRE.get(), SoundSource.PLAYERS, 1.3f, 1.0f);
         InfinityNetwork.broadcastCue(sl, pilot.getUUID(), InfinityNetwork.CUE_SHIP_RAIN_FIRE, getId(),
                 position(), targetCenter, 128.0);
         pilot.displayClientMessage(Component.translatable("msg.aca_infinity.ship_rain_fire")
@@ -410,7 +409,7 @@ public final class SanctuaryShipEntity extends Entity {
                 ? from.add(dir.scale(18.0))
                 : hit.getLocation().subtract(dir.scale(3.0));
         setPos(dest.x, dest.y, dest.z);
-        sl.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.15f, 0.82f);
+        sl.playSound(null, blockPosition(), InfinitySounds.SHIP_DEPLOY.get(), SoundSource.PLAYERS, 1.1f, 1.12f);
         InfinityNetwork.broadcastCue(sl, pilot.getUUID(), InfinityNetwork.CUE_SHIP_WARP, getId(), from, dest, 128.0);
         pilot.displayClientMessage(Component.translatable("msg.aca_infinity.ship_warp")
                 .withStyle(ChatFormatting.AQUA), true);
@@ -473,7 +472,7 @@ public final class SanctuaryShipEntity extends Entity {
             InfinityNetwork.broadcastCue(sl, pilot != null ? pilot.getUUID() : getUUID(),
                     InfinityNetwork.CUE_SHIP_CANNON, getId(), muzzle, impact, 96.0);
         }
-        sl.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.95f, 1.25f);
+        sl.playSound(null, blockPosition(), InfinitySounds.SHIP_CANNON.get(), SoundSource.PLAYERS, 1.1f, 1.0f);
         return true;
     }
 
@@ -492,7 +491,7 @@ public final class SanctuaryShipEntity extends Entity {
             missile.configure(this, pilot, dir.add((i - 1.5) * 0.04, -0.02, 0).normalize().scale(1.60), isHostileShip());
             sl.addFreshEntity(missile);
         }
-        sl.playSound(null, blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.15f, 0.72f);
+        sl.playSound(null, blockPosition(), InfinitySounds.SHIP_MISSILE.get(), SoundSource.PLAYERS, 1.1f, 1.0f);
         return true;
     }
 
@@ -518,7 +517,7 @@ public final class SanctuaryShipEntity extends Entity {
                 tag.putInt("Energy", energy());
             });
             if (!player.getInventory().add(beacon)) player.drop(beacon, false);
-            level().playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9f, 1.15f);
+            level().playSound(null, blockPosition(), InfinitySounds.SHIP_DEPLOY.get(), SoundSource.PLAYERS, 0.95f, 1.15f);
             discard();
             return InteractionResult.CONSUME;
         }
@@ -528,7 +527,7 @@ public final class SanctuaryShipEntity extends Entity {
                 int heal = held.is(Items.NETHERITE_INGOT) ? 400 : held.is(Items.GOLD_INGOT) ? 160 : 100;
                 setHull(hull() + heal);
                 if (!player.getAbilities().instabuild) held.shrink(1);
-                level().playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.PLAYERS, 0.9f, 1.1f);
+                level().playSound(null, blockPosition(), InfinitySounds.SHIP_REPAIR.get(), SoundSource.PLAYERS, 0.95f, 1.0f);
                 return InteractionResult.CONSUME;
             }
         }
@@ -549,7 +548,7 @@ public final class SanctuaryShipEntity extends Entity {
             int loss = Math.max(1, Mth.ceil(finalDmg));
             if (loss >= hull()) {
                 ejectPassengers();
-                level().playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 1.4f, 0.7f);
+                level().playSound(null, blockPosition(), InfinitySounds.SHIP_EXPLODE.get(), SoundSource.NEUTRAL, 1.4f, 1.0f);
                 if (!isHostileShip()) {
                     ItemStack beacon = new ItemStack(AcaInfinity.SANCTUARY_BEACON.get());
                     CustomData.update(DataComponents.CUSTOM_DATA, beacon, t -> t.putInt("Hull", MAX_HULL / 2));
@@ -560,7 +559,7 @@ public final class SanctuaryShipEntity extends Entity {
                 discard();
             } else {
                 setHull(hull() - loss);
-                level().playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_HURT, SoundSource.NEUTRAL, 0.8f, 0.72f);
+                level().playSound(null, blockPosition(), InfinitySounds.SHIP_HURT.get(), SoundSource.NEUTRAL, 0.9f, 1.0f);
             }
         }
         return true;

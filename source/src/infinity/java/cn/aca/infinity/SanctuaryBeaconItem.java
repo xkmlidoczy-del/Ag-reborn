@@ -8,7 +8,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -62,7 +61,7 @@ public final class SanctuaryBeaconItem extends Item {
                 sl.addFreshEntity(ship);
                 sl.sendParticles(ParticleTypes.REVERSE_PORTAL, spawnPos.x, spawnPos.y + 1.4, spawnPos.z,
                         60, 2.2, 0.8, 2.2, 0.18);
-                sl.playSound(null, BlockPos.containing(spawnPos), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.3f, 0.72f);
+                sl.playSound(null, BlockPos.containing(spawnPos), InfinitySounds.SHIP_DEPLOY.get(), SoundSource.PLAYERS, 1.25f, 1.0f);
                 if (!player.getAbilities().instabuild) stack.shrink(1);
             }
         }

@@ -18,7 +18,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -360,8 +359,8 @@ public final class MechEntity extends Entity {
         footstep(position(), gain);
         groundDust(footPoint(-1, .15f), 7 + tier * 3, .44);
         groundDust(footPoint(1, .15f), 7 + tier * 3, .44);
-        level().playSound(null, getX(), getY(), getZ(), SoundEvents.HEAVY_CORE_FALL, SoundSource.NEUTRAL,
-                gain * .83f, chassis == Chassis.ATLAS ? .57f : .74f);
+        level().playSound(null, getX(), getY(), getZ(), MechSounds.LAND.get(), SoundSource.NEUTRAL,
+                gain * .83f, chassis == Chassis.ATLAS ? .82f : 1.0f);
     }
 
     void touchDown(Vec3 point, float run, boolean braking) {
@@ -382,11 +381,9 @@ public final class MechEntity extends Entity {
     }
 
     private void footstep(Vec3 point, float gain) {
-        float pitch = switch (chassis) { case ATLAS -> .57f; case AETHER -> 1.11f; case SERAPH -> .85f; };
-        level().playSound(null, point.x, point.y, point.z, SoundEvents.IRON_GOLEM_STEP, SoundSource.NEUTRAL,
-                gain * (chassis == Chassis.ATLAS ? .84f : .62f), pitch);
-        if (chassis != Chassis.AETHER || gain > 1.05f) level().playSound(null, point.x, point.y, point.z, SoundEvents.CHAIN_STEP,
-                SoundSource.NEUTRAL, gain * .29f, pitch + .1f);
+        float pitch = switch (chassis) { case ATLAS -> .78f; case AETHER -> 1.15f; case SERAPH -> .95f; };
+        level().playSound(null, point.x, point.y, point.z, MechSounds.STEP.get(), SoundSource.NEUTRAL,
+                gain * (chassis == Chassis.ATLAS ? .88f : .66f), pitch);
     }
 
     @Override public void handleEntityEvent(byte event) {
@@ -424,15 +421,15 @@ public final class MechEntity extends Entity {
                     } else {
                         setRangedResult(RangedWeapon.ABORTED);
                         entityData.set(COOLDOWN, 12);
-                        attackSound(position(), SoundEvents.COPPER_BULB_TURN_OFF, .6f, .8f);
+                        attackSound(position(), MechSounds.ABORT.get(), .75f, 1.0f);
                     }
                 } else if (age == weapon.windup - 3) {
-                    attackSound(rangedMuzzle(0), SoundEvents.IRON_TRAPDOOR_CLOSE,
-                            weapon == RangedWeapon.PULSE ? .82f : .49f, weapon == RangedWeapon.NEEDLE ? 1.5f : .87f);
+                    attackSound(rangedMuzzle(0), MechSounds.SERVO_EXTEND.get(),
+                            weapon == RangedWeapon.PULSE ? .82f : .58f, weapon == RangedWeapon.NEEDLE ? 1.25f : .95f);
                 } else if (age == weapon.windup + 3 && rangedResult() != RangedWeapon.ABORTED) {
                     exhaustSound();
                 } else if (age == weapon.windup + 7 && rangedResult() != RangedWeapon.ABORTED) {
-                    attackSound(rangedMuzzle(0), SoundEvents.PISTON_CONTRACT, .54f, weapon == RangedWeapon.PULSE ? .76f : 1.21f);
+                    attackSound(rangedMuzzle(0), MechSounds.SERVO_RETRACT.get(), .64f, weapon == RangedWeapon.PULSE ? .88f : 1.12f);
                 }
             }
         }
@@ -444,13 +441,13 @@ public final class MechEntity extends Entity {
                 entityData.set(AIM_PITCH, pilot.getXRot());
                 entityData.set(AIM_YAW, Mth.wrapDegrees(pilot.getYRot() - getYRot()));
                 setRangedResult(RangedWeapon.PENDING);
-                attackSound(position(), weapon == RangedWeapon.PULSE ? SoundEvents.PISTON_EXTEND : SoundEvents.CHAIN_HIT,
-                        1.02f, weapon == RangedWeapon.PULSE ? .68f : 1.36f);
-                attackSound(position(), SoundEvents.BEACON_POWER_SELECT, .70f, weapon == RangedWeapon.CONVERGENCE ? 1.45f : .89f);
+                attackSound(position(), MechSounds.SERVO_EXTEND.get(),
+                        .95f, weapon == RangedWeapon.PULSE ? .82f : 1.18f);
+                attackSound(position(), MechSounds.LOCKON.get(), .75f, weapon == RangedWeapon.CONVERGENCE ? 1.15f : .92f);
             } else {
                 setRangedResult(RangedWeapon.ABORTED);
                 entityData.set(COOLDOWN, 12);
-                attackSound(position(), SoundEvents.COPPER_BULB_TURN_OFF, .6f, .8f);
+                attackSound(position(), MechSounds.ABORT.get(), .75f, 1.0f);
             }
         }
         fireRequested = false;
@@ -472,11 +469,11 @@ public final class MechEntity extends Entity {
                 if (age == attack.contactTick + 3) {
                     exhaustSound();
                 } else if (age == attack.contactTick + 7) {
-                    attackSound(position(), SoundEvents.PISTON_CONTRACT, .46f,
-                            attack == MechAttack.HYDRAULIC ? .72f : 1.22f);
+                    attackSound(position(), MechSounds.SERVO_RETRACT.get(), .56f,
+                            attack == MechAttack.HYDRAULIC ? .85f : 1.12f);
                 } else if (age == attack.contactTick - 2) {
-                    attackSound(position(), SoundEvents.IRON_TRAPDOOR_CLOSE, .49f,
-                            attack == MechAttack.HYDRAULIC ? .68f : 1.16f);
+                    attackSound(position(), MechSounds.SERVO_EXTEND.get(), .54f,
+                            attack == MechAttack.HYDRAULIC ? .82f : 1.08f);
                 }
             }
         }
@@ -486,16 +483,16 @@ public final class MechEntity extends Entity {
             setCharge(charge() - MechAttack.CHARGE_COST);
             switch (attack) {
                 case HYDRAULIC -> {
-                    attackSound(position(), SoundEvents.PISTON_EXTEND, 1.05f, .67f);
-                    attackSound(position(), SoundEvents.RESPAWN_ANCHOR_CHARGE, .65f, .8f);
+                    attackSound(position(), MechSounds.SERVO_EXTEND.get(), 1.05f, .82f);
+                    attackSound(position(), MechSounds.CHARGE.get(), .68f, .92f);
                 }
                 case SWEEP -> {
-                    attackSound(position(), SoundEvents.CHAIN_HIT, .96f, 1.26f);
-                    attackSound(position(), SoundEvents.BEACON_POWER_SELECT, .54f, 1.5f);
+                    attackSound(position(), MechSounds.SERVO_EXTEND.get(), .92f, 1.15f);
+                    attackSound(position(), MechSounds.LOCKON.get(), .62f, 1.2f);
                 }
                 case WINGS -> {
-                    attackSound(position(), SoundEvents.IRON_GOLEM_REPAIR, .77f, 1.22f);
-                    attackSound(position(), SoundEvents.BEACON_POWER_SELECT, .74f, 1.36f);
+                    attackSound(position(), MechSounds.SERVO_EXTEND.get(), .82f, 1.12f);
+                    attackSound(position(), MechSounds.LOCKON.get(), .72f, 1.10f);
                 }
             }
         }
@@ -532,18 +529,17 @@ public final class MechEntity extends Entity {
         Vec3 impactSound = hits == 0 ? position().add(direction) : positions.getFirst();
         switch (attack) {
             case HYDRAULIC -> {
-                attackSound(position(), SoundEvents.IRON_GOLEM_ATTACK, .96f, .63f);
-                if (hits > 0) attackSound(impactSound, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.10f, .73f);
+                attackSound(position(), MechSounds.HYDRAULIC_PUNCH.get(), .98f, .92f);
+                if (hits > 0) attackSound(impactSound, MechSounds.HYDRAULIC_HIT.get(), 1.12f, .96f);
             }
             case SWEEP -> {
-                attackSound(position(), SoundEvents.PLAYER_ATTACK_SWEEP, 1.05f, 1.34f);
-                if (hits > 0) attackSound(impactSound, SoundEvents.COPPER_HIT, 1.19f, .84f);
+                attackSound(position(), MechSounds.SWEEP_SLASH.get(), 1.05f, 1.04f);
+                if (hits > 0) attackSound(impactSound, MechSounds.SWEEP_HIT.get(), 1.12f, .98f);
             }
             case WINGS -> {
-                attackSound(position(), SoundEvents.BREEZE_SHOOT, .95f, .82f);
+                attackSound(position(), MechSounds.WING_GUST.get(), .98f, 1.02f);
                 if (hits > 0) {
-                    attackSound(impactSound, SoundEvents.AMETHYST_BLOCK_BREAK, 1.13f, .84f);
-                    attackSound(impactSound, SoundEvents.HEAVY_CORE_HIT, .70f, .95f);
+                    attackSound(impactSound, MechSounds.WING_HIT.get(), 1.12f, 1.0f);
                 }
             }
         }
@@ -554,8 +550,8 @@ public final class MechEntity extends Entity {
 
     private void exhaustSound() {
         Vec3 outlet = position().add(local(0, chassis.height * .58, -.55));
-        attackSound(outlet, SoundEvents.FIRE_EXTINGUISH, chassis == Chassis.ATLAS ? .58f : .41f,
-                chassis == Chassis.ATLAS ? .74f : chassis == Chassis.AETHER ? 1.49f : 1.10f);
+        attackSound(outlet, MechSounds.SERVO_RETRACT.get(), chassis == Chassis.ATLAS ? .68f : .52f,
+                chassis == Chassis.ATLAS ? .82f : chassis == Chassis.AETHER ? 1.22f : 1.0f);
     }
 
     private void attackSound(Vec3 position, SoundEvent sound, float volume, float pitch) {
@@ -586,13 +582,13 @@ public final class MechEntity extends Entity {
             setCharge(charge() + supplied);
             consume(player, held);
             player.displayClientMessage(Component.translatable("message.acamech.charge", charge(), chassis.energy), true);
-            level().playSound(null, blockPosition(), SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.NEUTRAL, .42f, 1.28f);
+            level().playSound(null, blockPosition(), MechSounds.CHARGE.get(), SoundSource.NEUTRAL, .68f, 1.04f);
         } else if (repair) {
             if (hull() == chassis.hull) return message(player, "full_hull");
             setHull(hull() + 24);
             consume(player, held);
             player.displayClientMessage(Component.translatable("message.acamech.hull", hull(), chassis.hull), true);
-            level().playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, .75f, 1.13f);
+            level().playSound(null, blockPosition(), MechSounds.REPAIR.get(), SoundSource.NEUTRAL, .85f, 1.04f);
         } else if (isVehicle() || !player.startRiding(this)) {
             return message(player, "occupied");
         }
@@ -622,12 +618,12 @@ public final class MechEntity extends Entity {
             int damage = Math.max(1, Mth.ceil(amount * (chassis == Chassis.ATLAS && auxiliary() ? .42f : 1f)));
             if (damage >= hull()) {
                 ejectPassengers();
-                level().playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_DEATH, SoundSource.NEUTRAL, 1f, .69f);
+                level().playSound(null, blockPosition(), MechSounds.DEATH.get(), SoundSource.NEUTRAL, 1.05f, .92f);
                 spawnAtLocation(Items.IRON_INGOT, chassis == Chassis.ATLAS ? 4 : 2);
                 discard();
             } else {
                 setHull(hull() - damage);
-                level().playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_HURT, SoundSource.NEUTRAL, .55f, .83f);
+                level().playSound(null, blockPosition(), MechSounds.HURT.get(), SoundSource.NEUTRAL, .72f, .96f);
             }
         }
         return true;

@@ -69,6 +69,7 @@ public final class AcaDomain67 {
         ITEMS.register(modBus);
         ENTITIES.register(modBus);
         TABS.register(modBus);
+        Domain67Sounds.register(modBus);
         modBus.addListener(Domain67Network::register);
 
         IEventBus gameBus = NeoForge.EVENT_BUS;

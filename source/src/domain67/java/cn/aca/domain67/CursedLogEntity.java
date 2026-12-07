@@ -9,7 +9,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -158,8 +157,8 @@ public final class CursedLogEntity extends Entity {
                     if (level() instanceof ServerLevel sl) {
                         boolean mega = getVariant() == VARIANT_MEGA_BLACK_FLASH;
                         sl.playSound(null, nextX, nextY, nextZ,
-                                mega ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.ANVIL_LAND,
-                                SoundSource.PLAYERS, mega ? 1.4f : 0.85f, mega ? 0.62f : 0.78f);
+                                mega ? Domain67Sounds.BLACK_FLASH.get() : Domain67Sounds.LOG_SLAM.get(),
+                                SoundSource.PLAYERS, mega ? 1.25f : 0.95f, mega ? 0.96f : 1.0f);
                         sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, nextX, nextY + 0.25, nextZ,
                                 mega ? 22 : 8, 1.2 * getLogScale(), 0.15, 1.2 * getLogScale(), 0.03);
                         sl.sendParticles(ParticleTypes.CRIT, nextX, nextY + 0.4, nextZ,
@@ -203,9 +202,9 @@ public final class CursedLogEntity extends Entity {
 
                     sl.playSound(null, target.getX(), target.getY(), target.getZ(),
                             getVariant() == VARIANT_MEGA_BLACK_FLASH
-                                    ? SoundEvents.GENERIC_EXPLODE.value()
-                                    : SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
-                            SoundSource.PLAYERS, 1.2f, getVariant() == VARIANT_MEGA_BLACK_FLASH ? 0.65f : 0.9f);
+                                    ? Domain67Sounds.BLACK_FLASH.get()
+                                    : Domain67Sounds.LOG_HIT.get(),
+                            SoundSource.PLAYERS, 1.15f, getVariant() == VARIANT_MEGA_BLACK_FLASH ? 1.0f : 1.02f);
                     sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1.0, target.getZ(),
                             14, 0.6, 0.6, 0.6, 0.18);
                 }

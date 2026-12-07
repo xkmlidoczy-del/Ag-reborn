@@ -20,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -270,7 +269,7 @@ public final class StoneAbilities {
                     }
                     AcademyCompat.hurt(foe, level.damageSources().indirectMagic(player, player), 20.0f, false);
                 }
-                level.playSound(null, BlockPos.containing(pullAnchor), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.15f, 0.72f);
+                level.playSound(null, BlockPos.containing(pullAnchor), InfinitySounds.SPACE_WARP.get(), SoundSource.PLAYERS, 1.1f, 0.95f);
                 InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_SPACE_WARP, abducted.size(), from, pullAnchor, 64.0);
                 return;
             }
@@ -311,7 +310,7 @@ public final class StoneAbilities {
             AcademyCompat.hurt(foe, level.damageSources().playerAttack(player), 18.0f, false);
         }
 
-        level.playSound(null, BlockPos.containing(dest), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 0.85f);
+        level.playSound(null, BlockPos.containing(dest), InfinitySounds.SPACE_WARP.get(), SoundSource.PLAYERS, 1.05f, 1.0f);
         level.sendParticles(ParticleTypes.PORTAL, from.x, from.y + 1.0, from.z, 36, 0.45, 0.8, 0.45, 0.25);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, dest.x, dest.y + 1.0, dest.z, 42, 0.5, 0.85, 0.5, 0.18);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_SPACE_WARP, foes.size(), from, dest, 64.0);
@@ -352,7 +351,7 @@ public final class StoneAbilities {
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 60, 0));
 
         level.sendParticles(ParticleTypes.END_ROD, origin.x, origin.y + 1.0, origin.z, 26, 0.35, 0.7, 0.35, 0.08);
-        level.playSound(null, player.blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 1.0f, 1.15f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.SPACE_ESCAPE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
         player.displayClientMessage(Component.translatable("msg.aca_infinity.space_escape").withStyle(ChatFormatting.AQUA), true);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_SPACE_ESCAPE, 0, origin, dest, 64.0);
     }
@@ -396,7 +395,7 @@ public final class StoneAbilities {
             level.setBlock(pos, replacement.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
 
-        level.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 0.65f);
+        level.playSound(null, center, InfinitySounds.REALITY_WARP.get(), SoundSource.PLAYERS, 1.15f, 0.95f);
         level.sendParticles(ParticleTypes.CRIMSON_SPORE, impact.x, impact.y + 0.6, impact.z, 45, 2.2, 0.8, 2.2, 0.05);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_REALITY_WAVE, affected.size(), eye, impact, 64.0);
     }
@@ -453,7 +452,7 @@ public final class StoneAbilities {
             count++;
         }
 
-        level.playSound(null, player.blockPosition(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 1.0f, 0.9f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.REALITY_WARP.get(), SoundSource.PLAYERS, 1.05f, 1.08f);
         player.displayClientMessage(Component.translatable("msg.aca_infinity.reality_confiscate", count)
                 .withStyle(ChatFormatting.RED), true);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_REALITY_CONFISCATE, count,
@@ -487,7 +486,7 @@ public final class StoneAbilities {
             }
         }
 
-        level.playSound(null, player.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.2f, 0.78f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.POWER_SMASH.get(), SoundSource.PLAYERS, 1.15f, 1.0f);
         level.sendParticles(ParticleTypes.WITCH, eye.x + look.x * 3, eye.y + look.y * 3, eye.z + look.z * 3,
                 40, 0.7, 0.7, 0.7, 0.18);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_POWER_PUNCH, targets.size(), eye, end, 64.0);
@@ -514,7 +513,7 @@ public final class StoneAbilities {
             InfinityNetwork.syncEntityMark(foe);
         }
 
-        level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.0f, 0.72f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.POWER_WRATH.get(), SoundSource.PLAYERS, 1.15f, 1.0f);
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y + 0.2, center.z, 2, 0.5, 0.1, 0.5, 0.0);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_POWER_WRATH, targets.size(),
                 center, center.add(0, 1.0, 0), 64.0);
@@ -564,7 +563,7 @@ public final class StoneAbilities {
             InfinityNetwork.syncEntityMark(v);
         }
 
-        level.playSound(null, BlockPos.containing(anchor), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.PLAYERS, 1.3f, 0.75f);
+        level.playSound(null, BlockPos.containing(anchor), InfinitySounds.POWER_WRATH.get(), SoundSource.PLAYERS, 1.25f, 0.92f);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, anchor.x, anchor.y + 1.0, anchor.z, 60, 0.8, 0.8, 0.8, 0.35);
         level.sendParticles(ParticleTypes.WITCH, anchor.x, anchor.y + 1.0, anchor.z, 40, 0.6, 0.6, 0.6, 0.2);
         player.displayClientMessage(Component.translatable("msg.aca_infinity.combo_singularity")
@@ -604,7 +603,7 @@ public final class StoneAbilities {
                 applyTrueNameSuppressionIfHukou(player, level, commandedFocus, now, Stone.MIND);
                 AcademyCompat.hurt(commandedFocus, level.damageSources().indirectMagic(player, player), 26.0f, false);
             }
-            level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0f, 1.45f);
+            level.playSound(null, player.blockPosition(), InfinitySounds.MIND_BEAM.get(), SoundSource.PLAYERS, 1.0f, 1.06f);
             InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_MIND_BEAM, 1, eye, beamEnd, 64.0);
             return;
         }
@@ -651,7 +650,7 @@ public final class StoneAbilities {
 
         triggerPublicExecutionIfHukou(player, level, hitFoes, now);
 
-        level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0f, 1.45f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.MIND_BEAM.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_MIND_BEAM, hitFoes.size(), eye, beamEnd, 64.0);
     }
 
@@ -693,7 +692,7 @@ public final class StoneAbilities {
 
         int spread = triggerPublicExecutionIfHukou(player, level, foes, now);
 
-        level.playSound(null, player.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 1.2f, 1.15f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.MIND_COMMAND.get(), SoundSource.PLAYERS, 1.15f, 1.0f);
         if (spread == 0) {
             player.displayClientMessage(Component.translatable("msg.aca_infinity.mind_rollcall", count)
                     .withStyle(ChatFormatting.YELLOW), true);
@@ -740,7 +739,7 @@ public final class StoneAbilities {
 
         if (!infectedIds.isEmpty()) {
             Vec3 epic = hukouSeeds.getFirst().position();
-            level.playSound(null, BlockPos.containing(epic), SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 1.35f, 0.92f);
+            level.playSound(null, BlockPos.containing(epic), InfinitySounds.MIND_COMMAND.get(), SoundSource.PLAYERS, 1.25f, 0.92f);
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, epic.x, epic.y + 1.2, epic.z, 45, 2.5, 0.8, 2.5, 0.06);
             player.displayClientMessage(Component.translatable("msg.aca_infinity.combo_public_exec", infectedIds.size())
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
@@ -776,7 +775,7 @@ public final class StoneAbilities {
             InfinityNetwork.syncEntityMark(entity);
         }
 
-        level.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 0.68f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.TIME_DOME.get(), SoundSource.PLAYERS, 1.1f, 1.0f);
         player.displayClientMessage(Component.translatable("msg.aca_infinity.time_stop").withStyle(ChatFormatting.GREEN), true);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_TIME_DOME, duration, center, center, 80.0);
     }
@@ -813,7 +812,7 @@ public final class StoneAbilities {
                 .toList();
         for (var h : harmful) player.removeEffect(h);
 
-        level.playSound(null, player.blockPosition(), SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.45f, 1.65f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.TIME_REWIND.get(), SoundSource.PLAYERS, 0.95f, 1.0f);
         player.displayClientMessage(Component.translatable("msg.aca_infinity.time_rewind").withStyle(ChatFormatting.GREEN), true);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_TIME_REWIND, 0, before, player.position(), 64.0);
     }
@@ -905,8 +904,7 @@ public final class StoneAbilities {
         }
 
         InfinityNetwork.syncEntityMark(target);
-        level.playSound(null, target.blockPosition(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 1.2f, 1.05f);
-        level.playSound(null, target.blockPosition(), SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.85f, 1.35f);
+        level.playSound(null, target.blockPosition(), InfinitySounds.SOUL_MARK.get(), SoundSource.PLAYERS, 1.1f, 1.0f);
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, target.getX(), target.getY() + target.getBbHeight() + 0.4, target.getZ(),
                 26, 0.45, 0.35, 0.45, 0.03);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_SOUL_HUKOU, target.getId(),
@@ -971,8 +969,7 @@ public final class StoneAbilities {
         w.snapReadyAt = now + InfinityConfig.snapCooldownTicks();
         InfinityNetwork.syncWearer(player);
 
-        level.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.4f, 0.85f);
-        level.playSound(null, player.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.2f, 1.2f);
+        level.playSound(null, player.blockPosition(), InfinitySounds.SNAP.get(), SoundSource.PLAYERS, 1.45f, 1.0f);
         results.show(player);
         InfinityNetwork.broadcastCue(level, player.getUUID(), InfinityNetwork.CUE_SNAP, results.affected(),
                 center.add(0, 1.2, 0), center, 96.0);
@@ -1026,7 +1023,7 @@ public final class StoneAbilities {
             proj.setOwner(player);
             proj.setYRot(player.getYRot());
             proj.setXRot(player.getXRot());
-            player.level().playSound(null, proj.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.65f);
+            player.level().playSound(null, proj.blockPosition(), InfinitySounds.TIME_REWIND.get(), SoundSource.PLAYERS, 1.0f, 1.18f);
             if (player.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.CRIT, proj.getX(), proj.getY(), proj.getZ(), 14, 0.2, 0.2, 0.2, 0.15);
             }
@@ -1126,7 +1123,7 @@ public final class StoneAbilities {
                     } finally {
                         applyingTemporalReckoning = false;
                     }
-                    sl.playSound(null, living.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.3f, 0.72f);
+                    sl.playSound(null, living.blockPosition(), InfinitySounds.TIME_SHATTER.get(), SoundSource.PLAYERS, 1.2f, 1.0f);
                     sl.sendParticles(ParticleTypes.END_ROD, living.getX(), living.getY() + living.getBbHeight() * 0.5, living.getZ(),
                             35, 0.5, 0.6, 0.5, 0.22);
                     if (attacker != null) {
@@ -1361,7 +1358,7 @@ public final class StoneAbilities {
                         }
                         AcademyCompat.hurt(foe, owner != null ? level.damageSources().explosion(owner, owner) : level.damageSources().magic(), 36.0f, true);
                     }
-                    level.playSound(null, BlockPos.containing(burstPos), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.PLAYERS, 1.15f, 1.1f);
+                    level.playSound(null, BlockPos.containing(burstPos), InfinitySounds.SPACE_WARP.get(), SoundSource.PLAYERS, 1.1f, 1.08f);
                     InfinityNetwork.broadcastCue(level, d.ownerId, InfinityNetwork.CUE_SPACE_DECOY_BURST, 0,
                             burstPos, burstPos.add(0, 1.2, 0), 64.0);
                     dit.remove();
@@ -1411,7 +1408,7 @@ public final class StoneAbilities {
             if (victim.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SCRAPE, victim.getX(), victim.getY() + victim.getBbHeight() * 0.55, victim.getZ(),
                         10, 0.25, 0.35, 0.25, 0.05);
-                sl.playSound(null, victim.blockPosition(), SoundEvents.AMETHYST_CLUSTER_HIT, SoundSource.PLAYERS, 0.8f, 1.55f);
+                sl.playSound(null, victim.blockPosition(), InfinitySounds.TIME_SHATTER.get(), SoundSource.PLAYERS, 0.7f, 1.25f);
             }
             event.setCanceled(true);
             return;

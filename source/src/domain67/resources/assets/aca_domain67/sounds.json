@@ -1,0 +1,82 @@
+{
+  "circus_fanfare": {
+    "subtitle": "subtitles.aca_domain67.circus_fanfare",
+    "sounds": [
+      {
+        "name": "aca_domain67:circus_fanfare",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "domain_expand": {
+    "subtitle": "subtitles.aca_domain67.domain_expand",
+    "sounds": [
+      {
+        "name": "aca_domain67:domain_expand",
+        "volume": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "omni_log_cast": {
+    "subtitle": "subtitles.aca_domain67.omni_log_cast",
+    "sounds": [
+      {
+        "name": "aca_domain67:omni_log_cast",
+        "volume": 1.0,
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "bento_heal": {
+    "subtitle": "subtitles.aca_domain67.bento_heal",
+    "sounds": [
+      {
+        "name": "aca_domain67:bento_heal",
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "log_slam": {
+    "subtitle": "subtitles.aca_domain67.log_slam",
+    "sounds": [
+      {
+        "name": "aca_domain67:log_slam_1",
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "aca_domain67:log_slam_2",
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "log_hit": {
+    "subtitle": "subtitles.aca_domain67.log_hit",
+    "sounds": [
+      {
+        "name": "aca_domain67:log_hit_1",
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "aca_domain67:log_hit_2",
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "black_flash": {
+    "subtitle": "subtitles.aca_domain67.black_flash",
+    "sounds": [
+      {
+        "name": "aca_domain67:black_flash",
+        "volume": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  }
+}

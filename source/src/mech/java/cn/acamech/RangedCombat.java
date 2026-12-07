@@ -7,7 +7,6 @@ import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -54,8 +53,7 @@ final class RangedCombat {
                 var bolt = new PulseBolt(MechMod.PULSE_BOLT.get(), level);
                 bolt.launch(mech, pilot, from, direction);
                 if (level.addFreshEntity(bolt)) {
-                    sound(level, from, SoundEvents.BREEZE_SHOOT, 1.25f, .61f);
-                    sound(level, from, SoundEvents.IRON_GOLEM_ATTACK, .88f, .61f);
+                    sound(level, from, MechSounds.PULSE_FIRE.get(), 1.18f, .96f);
                     return;
                 }
                 mech.setRangedResult(MISS);
@@ -88,16 +86,15 @@ final class RangedCombat {
             stopped |= contact == BLOCKED;
             rays.add(new MechMod.RangedRay(trace.start, trace.end, contact));
             if (contact == 1) {
-                sound(level, trace.end, weapon == NEEDLE ? SoundEvents.TRIDENT_HIT : SoundEvents.AMETHYST_BLOCK_BREAK, .85f, 1.22f);
-                sound(level, trace.end, SoundEvents.HEAVY_CORE_HIT, weapon == NEEDLE ? .47f : .76f, .92f);
+                sound(level, trace.end, MechSounds.BEAM_HIT.get(), .92f, weapon == NEEDLE ? 1.12f : .96f);
             } else if (contact == BLOCKED) {
-                sound(level, trace.end, SoundEvents.COPPER_BULB_TURN_OFF, .66f, 1.1f);
+                sound(level, trace.end, MechSounds.ABORT.get(), .72f, 1.05f);
             }
         }
         mech.setRangedResult(damaged.isEmpty() ? stopped ? BLOCKED : MISS : damaged.size());
         Vec3 start = paths.getFirst().start;
-        sound(level, start, weapon == NEEDLE ? SoundEvents.SHULKER_SHOOT : SoundEvents.CONDUIT_ACTIVATE,
-                1.18f, weapon == NEEDLE ? 1.74f : 1.45f);
+        sound(level, start, weapon == NEEDLE ? MechSounds.BEAM_NEEDLE.get() : MechSounds.BEAM_CONVERGENCE.get(),
+                1.15f, 1.0f);
         broadcast(level, start, new MechMod.RangedEffect(weapon, rays));
     }
 
@@ -122,8 +119,7 @@ final class RangedCombat {
         }
         int result = count > 0 ? count : BLOCKED;
         if (mech != null && mech.isAlive()) mech.setRangedResult(result);
-        sound(level, point, SoundEvents.FIREWORK_ROCKET_BLAST, 1.21f, .67f);
-        sound(level, point, result > 0 ? SoundEvents.MACE_SMASH_GROUND : SoundEvents.IRON_GOLEM_DAMAGE, 1.04f, .67f);
+        sound(level, point, MechSounds.PULSE_IMPACT.get(), 1.18f, result > 0 ? 1.0f : .88f);
         broadcast(level, point, new MechMod.RangedEffect(PULSE, List.of(new MechMod.RangedRay(
                 point.subtract(velocity.normalize()), point, result))));
     }

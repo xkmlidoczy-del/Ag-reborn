@@ -70,6 +70,7 @@ public final class MechMod {
         ITEMS.register(modBus);
         TABS.register(modBus);
         DATA.register(modBus);
+        MechSounds.register(modBus);
         modBus.addListener(MechMod::registerPackets);
     }
 

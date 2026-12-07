@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -52,8 +51,8 @@ public final class GauntletService {
                     w.updateData(w.data().withSelected(chosen));
                     w.wheelOpen = false;
                     w.socketMode = false;
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_CLUSTER_STEP,
-                            SoundSource.PLAYERS, 0.7f, 1.35f);
+                    player.level().playSound(null, player.blockPosition(), InfinitySounds.STONE_SELECT.get(),
+                            SoundSource.PLAYERS, 0.78f, 1.0f);
                     InfinityNetwork.syncWearer(player);
                 }
             }
@@ -67,8 +66,8 @@ public final class GauntletService {
                     if (!player.getInventory().add(taken)) {
                         player.drop(taken, false);
                     }
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(),
-                            SoundSource.PLAYERS, 0.85f, 0.9f);
+                    player.level().playSound(null, player.blockPosition(), InfinitySounds.GAUNTLET_UNEQUIP.get(),
+                            SoundSource.PLAYERS, 0.9f, 1.0f);
                     player.displayClientMessage(Component.translatable("msg.aca_infinity.gauntlet_unequipped"), true);
                     InfinityNetwork.syncWearer(player);
                 }
@@ -83,12 +82,12 @@ public final class GauntletService {
                             ItemStack returned = new ItemStack(AcaInfinity.stoneItem(stone));
                             if (!player.getInventory().add(returned)) player.drop(returned, false);
                         }
-                        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE,
-                                SoundSource.PLAYERS, 0.8f, 0.85f);
+                        player.level().playSound(null, player.blockPosition(), InfinitySounds.STONE_UNSOCKET.get(),
+                                SoundSource.PLAYERS, 0.85f, 1.0f);
                     } else if (player.getAbilities().instabuild || consumeStoneFromInventory(player, stone)) {
                         w.updateData(d.withStone(stone).withSelected(stone));
-                        player.level().playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_FRAME_FILL,
-                                SoundSource.PLAYERS, 0.9f, 1.2f);
+                        player.level().playSound(null, player.blockPosition(), InfinitySounds.STONE_SOCKET.get(),
+                                SoundSource.PLAYERS, 0.95f, 1.0f);
                     } else {
                         player.displayClientMessage(Component.translatable("msg.aca_infinity.missing_stone_item",
                                 Component.translatable(stone.translationKey()).withStyle(stone.chatColor)), true);
@@ -114,8 +113,8 @@ public final class GauntletService {
                     if (!player.getInventory().add(taken)) {
                         player.drop(taken, false);
                     }
-                    player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(),
-                            SoundSource.PLAYERS, 0.85f, 0.9f);
+                    player.level().playSound(null, player.blockPosition(), InfinitySounds.GAUNTLET_UNEQUIP.get(),
+                            SoundSource.PLAYERS, 0.9f, 1.0f);
                     player.displayClientMessage(Component.translatable("msg.aca_infinity.gauntlet_unequipped"), true);
                     InfinityNetwork.syncWearer(player);
                 } else {
@@ -125,10 +124,8 @@ public final class GauntletService {
                         w.wheelOpen = false;
                         w.socketMode = false;
                         w.revision++;
-                        player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(),
-                                SoundSource.PLAYERS, 0.9f, 1.05f);
-                        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
-                                SoundSource.PLAYERS, 0.8f, 1.15f);
+                        player.level().playSound(null, player.blockPosition(), InfinitySounds.GAUNTLET_EQUIP.get(),
+                                SoundSource.PLAYERS, 0.95f, 1.0f);
                         player.displayClientMessage(Component.translatable("msg.aca_infinity.gauntlet_equipped"), true);
                         InfinityNetwork.syncWearer(player);
                     } else {
@@ -203,7 +200,7 @@ public final class GauntletService {
             player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 200, 0));
             player.invulnerableTime = 40;
             if (player.level() instanceof ServerLevel sl) {
-                sl.playSound(null, player.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.9f, 1.18f);
+                sl.playSound(null, player.blockPosition(), InfinitySounds.SOUL_SAVE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                 InfinityNetwork.broadcastCue(sl, player.getUUID(), InfinityNetwork.CUE_SOUL_SAVE, 0,
                         player.position(), player.position().add(0, 1.2, 0), 48.0);
             }

@@ -107,6 +107,7 @@ public final class AcaInfinity {
         ENTITIES.register(modBus);
         ATTACHMENTS.register(modBus);
         TABS.register(modBus);
+        InfinitySounds.register(modBus);
         CosmicVaultStructure.register(modBus);
         modBus.addListener(InfinityNetwork::register);
 

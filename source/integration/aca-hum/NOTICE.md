@@ -6,4 +6,4 @@
 
 Gradle Wrapper沿用Gradle发行的标准启动器（Apache-2.0）。Minecraft与NeoForge运行库不随源码包复制。
 
-0.9.0 音效由 `tools/make_combat_audio.py` 合成，按技能和生效事件组合。实机配乐由 `score090.py` 创作，随实机交付。正式包内音频均为本项目生成。
+0.9.0 音效由 `tools/make_combat_audio.py` 合成，按技能和生效事件组合。实机配乐由 `score090.py` 创作，随实机交付。正式包内音频均为本项目生成。2026-12 已将全部 803 条战斗与空间循环音效升级为 48 kHz 单声道并叠加 CC0-1.0 真实拟音与瞬态层（`lavenderdotpet/CC0-Public-Domain-Sounds`、`wyzowl/sfx-kit`），保留全量原有事件契约并加入自然音高变化。

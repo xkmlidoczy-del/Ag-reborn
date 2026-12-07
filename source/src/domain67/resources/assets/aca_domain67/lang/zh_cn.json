@@ -42,5 +42,12 @@
   "tooltip.aca_domain67.megaphone.2": "§e[%s] 领域展开：六七餐厅 §8| §f[%s] 67广场广播诱捕",
   "tooltip.aca_domain67.megaphone.3": "§c[%s] 必中·万向金箍滚木 §8| §6[%s] 78元不烧心盒饭",
   "tooltip.aca_domain67.noodles": "§667餐厅招牌：§7花刀炙烤红肠配金箔流心巧拌面（吃完无奖，剩面吃滚木）。",
-  "tooltip.aca_domain67.bento": "§678元尊享随心配：§a贵是贵了点，但是吃了不烧心！"
+  "tooltip.aca_domain67.bento": "§678元尊享随心配：§a贵是贵了点，但是吃了不烧心！",
+  "subtitles.aca_domain67.circus_fanfare": "六七餐厅马戏号角",
+  "subtitles.aca_domain67.domain_expand": "领域展开：六七餐厅",
+  "subtitles.aca_domain67.omni_log_cast": "全向咒木齐发",
+  "subtitles.aca_domain67.bento_heal": "不烧心便当补给",
+  "subtitles.aca_domain67.log_slam": "咒木坠地重击",
+  "subtitles.aca_domain67.log_hit": "咒木撞击",
+  "subtitles.aca_domain67.black_flash": "黑闪！"
 }

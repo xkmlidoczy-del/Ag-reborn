@@ -5,7 +5,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -55,8 +54,7 @@ public final class InfinityGauntletItem extends Item {
             wearer.gauntlet = held.copyWithCount(1);
             wearer.revision++;
             sp.setItemInHand(hand, previous);
-            level.playSound(null, sp.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0f, 0.92f);
-            level.playSound(null, sp.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.55f, 1.35f);
+            level.playSound(null, sp.blockPosition(), InfinitySounds.GAUNTLET_EQUIP.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
             sp.displayClientMessage(Component.translatable("msg.aca_infinity.gauntlet_equipped"), true);
             InfinityNetwork.syncWearer(sp);
         }

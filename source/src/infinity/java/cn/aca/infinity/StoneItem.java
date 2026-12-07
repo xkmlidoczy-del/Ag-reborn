@@ -4,7 +4,6 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -37,8 +36,7 @@ public final class StoneItem extends Item {
             if (!level.isClientSide && player instanceof ServerPlayer sp) {
                 wearer.updateData(wearer.data().withStone(stone).withSelected(stone));
                 if (!sp.getAbilities().instabuild) stack.shrink(1);
-                level.playSound(null, sp.blockPosition(), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 0.9f, 1.15f);
-                level.playSound(null, sp.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.25f);
+                level.playSound(null, sp.blockPosition(), InfinitySounds.STONE_SOCKET.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                 sp.displayClientMessage(Component.translatable("msg.aca_infinity.stone_socketed",
                         Component.translatable(stone.translationKey()).withStyle(stone.chatColor)), true);
                 InfinityNetwork.syncWearer(sp);
@@ -54,7 +52,7 @@ public final class StoneItem extends Item {
                 if (!level.isClientSide) {
                     other.set(AcaInfinity.GAUNTLET_DATA.get(), gData.withStone(stone).withSelected(stone));
                     if (!player.getAbilities().instabuild) stack.shrink(1);
-                    level.playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 0.9f, 1.15f);
+                    level.playSound(null, player.blockPosition(), InfinitySounds.STONE_SOCKET.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                     player.displayClientMessage(Component.translatable("msg.aca_infinity.stone_socketed",
                             Component.translatable(stone.translationKey()).withStyle(stone.chatColor)), true);
                 }

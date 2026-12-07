@@ -1,0 +1,526 @@
+{
+  "gauntlet_equip": {
+    "subtitle": "subtitles.aca_infinity.gauntlet_equip",
+    "sounds": [
+      {
+        "name": "aca_infinity:gauntlet_equip",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "gauntlet_unequip": {
+    "subtitle": "subtitles.aca_infinity.gauntlet_unequip",
+    "sounds": [
+      {
+        "name": "aca_infinity:gauntlet_unequip",
+        "volume": 1.0,
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "stone_socket": {
+    "subtitle": "subtitles.aca_infinity.stone_socket",
+    "sounds": [
+      {
+        "name": "aca_infinity:stone_socket",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "aca_infinity:stone_socket",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "aca_infinity:stone_socket",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "stone_unsocket": {
+    "subtitle": "subtitles.aca_infinity.stone_unsocket",
+    "sounds": [
+      {
+        "name": "aca_infinity:stone_unsocket",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "aca_infinity:stone_unsocket",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "aca_infinity:stone_unsocket",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "stone_select": {
+    "subtitle": "subtitles.aca_infinity.stone_select",
+    "sounds": [
+      {
+        "name": "aca_infinity:stone_select",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "aca_infinity:stone_select",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "aca_infinity:stone_select",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "wheel_hover": {
+    "subtitle": "subtitles.aca_infinity.wheel_hover",
+    "sounds": [
+      {
+        "name": "aca_infinity:wheel_hover",
+        "volume": 1.0,
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "wheel_toggle": {
+    "subtitle": "subtitles.aca_infinity.wheel_toggle",
+    "sounds": [
+      {
+        "name": "aca_infinity:wheel_toggle",
+        "volume": 1.0,
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "space_warp": {
+    "subtitle": "subtitles.aca_infinity.space_warp",
+    "sounds": [
+      {
+        "name": "aca_infinity:space_warp",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:space_warp",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:space_warp",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "space_escape": {
+    "subtitle": "subtitles.aca_infinity.space_escape",
+    "sounds": [
+      {
+        "name": "aca_infinity:space_escape",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "aca_infinity:space_escape",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "aca_infinity:space_escape",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "reality_warp": {
+    "subtitle": "subtitles.aca_infinity.reality_warp",
+    "sounds": [
+      {
+        "name": "aca_infinity:reality_warp",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:reality_warp",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:reality_warp",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "power_smash": {
+    "subtitle": "subtitles.aca_infinity.power_smash",
+    "sounds": [
+      {
+        "name": "aca_infinity:power_smash",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 44
+      },
+      {
+        "name": "aca_infinity:power_smash",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 44
+      },
+      {
+        "name": "aca_infinity:power_smash",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "power_wrath": {
+    "subtitle": "subtitles.aca_infinity.power_wrath",
+    "sounds": [
+      {
+        "name": "aca_infinity:power_wrath",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 56
+      },
+      {
+        "name": "aca_infinity:power_wrath",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 56
+      },
+      {
+        "name": "aca_infinity:power_wrath",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "mind_beam": {
+    "subtitle": "subtitles.aca_infinity.mind_beam",
+    "sounds": [
+      {
+        "name": "aca_infinity:mind_beam",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:mind_beam",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:mind_beam",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "mind_command": {
+    "subtitle": "subtitles.aca_infinity.mind_command",
+    "sounds": [
+      {
+        "name": "aca_infinity:mind_command",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "time_dome": {
+    "subtitle": "subtitles.aca_infinity.time_dome",
+    "sounds": [
+      {
+        "name": "aca_infinity:time_dome",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "time_rewind": {
+    "subtitle": "subtitles.aca_infinity.time_rewind",
+    "sounds": [
+      {
+        "name": "aca_infinity:time_rewind",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "aca_infinity:time_rewind",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "aca_infinity:time_rewind",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "time_shatter": {
+    "subtitle": "subtitles.aca_infinity.time_shatter",
+    "sounds": [
+      {
+        "name": "aca_infinity:time_shatter",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "aca_infinity:time_shatter",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "aca_infinity:time_shatter",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "soul_mark": {
+    "subtitle": "subtitles.aca_infinity.soul_mark",
+    "sounds": [
+      {
+        "name": "aca_infinity:soul_mark",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "aca_infinity:soul_mark",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "aca_infinity:soul_mark",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "soul_save": {
+    "subtitle": "subtitles.aca_infinity.soul_save",
+    "sounds": [
+      {
+        "name": "aca_infinity:soul_save",
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "snap": {
+    "subtitle": "subtitles.aca_infinity.snap",
+    "sounds": [
+      {
+        "name": "aca_infinity:snap",
+        "volume": 1.0,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "ship_deploy": {
+    "subtitle": "subtitles.aca_infinity.ship_deploy",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_deploy",
+        "volume": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "ship_toggle": {
+    "subtitle": "subtitles.aca_infinity.ship_toggle",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_toggle",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:ship_toggle",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:ship_toggle",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "ship_cannon": {
+    "subtitle": "subtitles.aca_infinity.ship_cannon",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_cannon",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "aca_infinity:ship_cannon",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "aca_infinity:ship_cannon",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "ship_rain_fire": {
+    "subtitle": "subtitles.aca_infinity.ship_rain_fire",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_rain_fire",
+        "volume": 1.0,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "ship_missile": {
+    "subtitle": "subtitles.aca_infinity.ship_missile",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_missile",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "aca_infinity:ship_missile",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "aca_infinity:ship_missile",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "ship_ordnance_explode": {
+    "subtitle": "subtitles.aca_infinity.ship_ordnance_explode",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_ordnance_explode",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 56
+      },
+      {
+        "name": "aca_infinity:ship_ordnance_explode",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 56
+      },
+      {
+        "name": "aca_infinity:ship_ordnance_explode",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "ship_repair": {
+    "subtitle": "subtitles.aca_infinity.ship_repair",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_repair",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:ship_repair",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:ship_repair",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "ship_hurt": {
+    "subtitle": "subtitles.aca_infinity.ship_hurt",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_hurt",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "aca_infinity:ship_hurt",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "aca_infinity:ship_hurt",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "ship_explode": {
+    "subtitle": "subtitles.aca_infinity.ship_explode",
+    "sounds": [
+      {
+        "name": "aca_infinity:ship_explode",
+        "volume": 1.0,
+        "attenuation_distance": 80
+      }
+    ]
+  }
+}

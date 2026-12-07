@@ -1,5 +1,25 @@
 # 状态 / Status
 
+## 2026-12-07 全模块音效重构与零音效子模组 SoundEvent 补齐
+
+- **范围与约束**：仅修改主模组集成仓库（`/Volumes/Lenovo/ACA_0.81.2/work/gemini_domain_remake_20261128/repo`）；独立子模组仓库（`ACA-mech`、`aca-domain67-standalone`、`aca-omnitrix-standalone`、`infinity-gauntlet-forge1201`）保持未改动。仅优化和补充 SFX（新增与重构音轨统一为 48 kHz 单声道 `.ogg`），未向模组加入语音或背景音乐。
+- **CC0 / 公有领域素材溯源**：
+  - `aca_fauna` 采用 Wikimedia Commons CC0/PD 分类动物与 Yellowstone NPS 野生动物实录、NOAA Fisheries 美国政府公有领域海洋生物录音（合计 64 条）及开源 CC0 音效库。
+  - `academy`、`aca_omnitrix`、`acabiohum`、`acamech`、`aca_domain67`、`aca_infinity` 采用 SPDX CC0 音效包（`cc0-sounds`、`sfx-kit`）结合自研 Python DSP 管线（30 Hz 高通、活动区响度归一、早期反射/丝绒噪混响、低频下潜与编码后闭环削波检验）。
+  - 署名与来源记录已更新至 `source/src/fauna/resources/META-INF/licenses/aca-fauna/{AUDIO_SOURCES.md,audio-sources.json}` 及 `source/integration/aca-{omnitrix,hum,mech,domain67,infinity}/NOTICE.md`。
+- **各模块音效与代码交付**：
+  - `academy`（主模组，`15M`，669 `.ogg` / 414 `sounds.json` 事件，`missing=0`）：重构全部 16 条 `canon/*.ogg`；对其余 32 条未锁定立体声/高爆音（含 `worldboss/*`、`vecmanip/*`、`em/*`、`g03/*` 等）完成单声道降混与消波；完整保留 29 条测试 SHA-256/Oracle 锁定经典原音字节及 1 条 2D UI `ability/deny.ogg`。
+  - `aca_omnitrix`（`980K`，78 `.ogg` / 78 事件）：全量重构 48 kHz 单声道，`missing=0`、`clip>=0.96=0`、`max_pk=0.859`、`med_rms=-13.7dB`（低/中/高频中位能量 `20.3%/61.3%/4.0%`）。
+  - `acabiohum`（`9.1M`，803 `.ogg` / 803 事件）：重构 229 条拟音、570 条战斗及 4 条 `space/*.ogg` 无缝循环（`space/capsule.ogg` `6.4%/93.2%/0.4%`），并在 `sounds.json` 增补 `[0.96, 1.00, 1.05]` 音高变体；`missing=0`、`clip>=0.96=0`、`max_pk=0.926`、`med_rms=-15.4dB`（`22.1%/45.8%/8.4%`）。
+  - `aca_fauna`（`10M`，848 `.ogg` / 424 事件）：53 种生物 × 8 类事件 × 2 变体全部以真实 CC0/PD 生物实录与物理声学塑形重构；`missing=0`、`clip>=0.96=0`、`max_pk=0.895`、`med_rms=-15.2dB`（`1.4%/92.1%/0.5%`）。
+  - `acamech`（`268K`，26 `.ogg` / 22 事件）：新增 `MechSounds.java` 并在 `MechMod.java` 注册 `DeferredRegister<SoundEvent>`，替换 `MechEntity.java`、`MechCrate.java`、`RangedCombat.java` 原版 `SoundEvents`；补齐 `sounds.json` 与中英字幕；`missing=0`、`clip>=0.96=0`、`max_pk=0.881`、`med_rms=-14.6dB`（`52.7%/36.1%/3.2%`）。
+  - `aca_domain67`（`120K`，9 `.ogg` / 7 事件）：新增 `Domain67Sounds.java` 并在 `AcaDomain67.java` 注册，替换 `Domain67Manager.java`、`CursedLogEntity.java` 原版 `SoundEvents`；补齐 `sounds.json` 与中英字幕；`missing=0`、`clip>=0.96=0`、`max_pk=0.853`、`med_rms=-14.2dB`（`58.7%/25.9%/6.0%`）。
+  - `aca_infinity`（`380K`，29 `.ogg` / 29 事件）：新增 `InfinitySounds.java` 并在 `AcaInfinity.java` 注册，替换 `InfinityGauntletItem.java`、`StoneItem.java`、`GauntletService.java`、`SanctuaryBeaconItem.java`、`ShipOrdnanceEntity.java`、`SanctuaryShipEntity.java`、`StoneAbilities.java`、`client/InfinityWheelScreen.java` 原版 `SoundEvents`；补齐 `sounds.json` 与中英字幕；`missing=0`、`clip>=0.96=0`、`max_pk=0.854`、`med_rms=-14.0dB`（`37.9%/41.9%/5.5%`）。
+- **验证与构建结果**：
+  - `qa/check-canon-sound-artifacts.py` 通过（`{"pass": true, "clips": 16, "failures": []}`）；7 个模块 `sounds.json` 缺漏引用为 0。
+  - Gradle 离线回归与打包（`macroRulesTest`、`mineDetectDataTest`、`advancedMineRayDataTest`、`meltdownerLateCombatVisualTest`、`vectorCombatVisualTest`、`vectorFinalVisualTest`、`metalFormerVisualTest`、`terminalMediaTest`、`serverClassloadingTest`、`canonIntegrationDefaultTest`、`canonFormalReleaseGate`、`test`、`jarJar`、`assemble`、`domain67QaJar`、`mechQaJar`）全部通过（`BUILD SUCCESSFUL in 16s`，`67 actionable tasks`），主包 `source/build/libs/academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar`（`352M`）。
+  - NeoForge `runGameTestServer`（`academy` 命名空间）：全部 11 个模组无音效注册错误；387 项通过 366 项，21 项失败均与音效无关（涉及 `omnitrix` 模拟玩家空 Netty Channel NPE 或高能/经典数值兼容断言）。
+
 ## 2026-11-27 角色黑片与装备挂点修复
 
 - 神裂腿旁的黑片来自刀鞘的透明采样。旧刀鞘有五个面完全落在透明区。修正版按素材的竖向条带映射刀鞘、刀刃、刀柄、阿斯卡隆和五和的枪尖。双方客户端均通过六个武器部件的 UV 不透明采样校验。

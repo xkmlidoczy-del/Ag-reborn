@@ -18,3 +18,5 @@ The upstream GLBs are used as inputs to rigid cuboid fitting. Their baked
 animations and mesh data are not bundled in the mod. The visual references
 Pacific Rim and ARK are not asset sources. Ag重生 is a separate mod; no code,
 classes, models, textures or sounds from its archive are distributed here.
+
+Custom 48 kHz mono SFX (`sounds.json` / `sounds/*.ogg`) are derived and mixed from CC0-1.0 audio packs (`lavenderdotpet/CC0-Public-Domain-Sounds`, `wyzowl/sfx-kit`) and original procedural synthesis.

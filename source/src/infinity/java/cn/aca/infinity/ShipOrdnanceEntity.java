@@ -7,7 +7,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -95,7 +94,7 @@ public final class ShipOrdnanceEntity extends Entity {
             e.hurt(src, hostileOrdnance ? 9.0f : 34.0f);
         }
         sl.sendParticles(ParticleTypes.EXPLOSION, getX(), getY(), getZ(), 1, 0.2, 0.2, 0.2, 0.0);
-        sl.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.65f, 1.25f);
+        sl.playSound(null, blockPosition(), InfinitySounds.SHIP_ORDNANCE_EXPLODE.get(), SoundSource.PLAYERS, 0.9f, 1.0f);
         discard();
     }
 

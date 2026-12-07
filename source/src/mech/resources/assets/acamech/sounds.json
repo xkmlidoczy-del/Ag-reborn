@@ -1,0 +1,463 @@
+{
+  "deploy": {
+    "subtitle": "subtitles.acamech.deploy",
+    "sounds": [
+      {
+        "name": "acamech:deploy",
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "step": {
+    "subtitle": "subtitles.acamech.step",
+    "sounds": [
+      {
+        "name": "acamech:step_1",
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:step_2",
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:step_3",
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "land": {
+    "subtitle": "subtitles.acamech.land",
+    "sounds": [
+      {
+        "name": "acamech:land",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "acamech:land",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "acamech:land",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "hurt": {
+    "subtitle": "subtitles.acamech.hurt",
+    "sounds": [
+      {
+        "name": "acamech:hurt_1",
+        "volume": 1.0,
+        "attenuation_distance": 28
+      },
+      {
+        "name": "acamech:hurt_2",
+        "volume": 1.0,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "death": {
+    "subtitle": "subtitles.acamech.death",
+    "sounds": [
+      {
+        "name": "acamech:death",
+        "volume": 1.0,
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "charge": {
+    "subtitle": "subtitles.acamech.charge",
+    "sounds": [
+      {
+        "name": "acamech:charge",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:charge",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:charge",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "repair": {
+    "subtitle": "subtitles.acamech.repair",
+    "sounds": [
+      {
+        "name": "acamech:repair",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:repair",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:repair",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "servo_extend": {
+    "subtitle": "subtitles.acamech.servo_extend",
+    "sounds": [
+      {
+        "name": "acamech:servo_extend",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:servo_extend",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:servo_extend",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "servo_retract": {
+    "subtitle": "subtitles.acamech.servo_retract",
+    "sounds": [
+      {
+        "name": "acamech:servo_retract",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:servo_retract",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:servo_retract",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "lockon": {
+    "subtitle": "subtitles.acamech.lockon",
+    "sounds": [
+      {
+        "name": "acamech:lockon",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:lockon",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:lockon",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "abort": {
+    "subtitle": "subtitles.acamech.abort",
+    "sounds": [
+      {
+        "name": "acamech:abort",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:abort",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acamech:abort",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "hydraulic_punch": {
+    "subtitle": "subtitles.acamech.hydraulic_punch",
+    "sounds": [
+      {
+        "name": "acamech:hydraulic_punch",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:hydraulic_punch",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:hydraulic_punch",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "hydraulic_hit": {
+    "subtitle": "subtitles.acamech.hydraulic_hit",
+    "sounds": [
+      {
+        "name": "acamech:hydraulic_hit",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "acamech:hydraulic_hit",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "acamech:hydraulic_hit",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "sweep_slash": {
+    "subtitle": "subtitles.acamech.sweep_slash",
+    "sounds": [
+      {
+        "name": "acamech:sweep_slash",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:sweep_slash",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:sweep_slash",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "sweep_hit": {
+    "subtitle": "subtitles.acamech.sweep_hit",
+    "sounds": [
+      {
+        "name": "acamech:sweep_hit",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "acamech:sweep_hit",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "acamech:sweep_hit",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "wing_gust": {
+    "subtitle": "subtitles.acamech.wing_gust",
+    "sounds": [
+      {
+        "name": "acamech:wing_gust",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:wing_gust",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:wing_gust",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "wing_hit": {
+    "subtitle": "subtitles.acamech.wing_hit",
+    "sounds": [
+      {
+        "name": "acamech:wing_hit",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "acamech:wing_hit",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      },
+      {
+        "name": "acamech:wing_hit",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "pulse_fire": {
+    "subtitle": "subtitles.acamech.pulse_fire",
+    "sounds": [
+      {
+        "name": "acamech:pulse_fire_1",
+        "volume": 1.0,
+        "attenuation_distance": 44
+      },
+      {
+        "name": "acamech:pulse_fire_2",
+        "volume": 1.0,
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "pulse_impact": {
+    "subtitle": "subtitles.acamech.pulse_impact",
+    "sounds": [
+      {
+        "name": "acamech:pulse_impact",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "acamech:pulse_impact",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "acamech:pulse_impact",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "beam_needle": {
+    "subtitle": "subtitles.acamech.beam_needle",
+    "sounds": [
+      {
+        "name": "acamech:beam_needle",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "acamech:beam_needle",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "acamech:beam_needle",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "beam_convergence": {
+    "subtitle": "subtitles.acamech.beam_convergence",
+    "sounds": [
+      {
+        "name": "acamech:beam_convergence",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "acamech:beam_convergence",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "acamech:beam_convergence",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "beam_hit": {
+    "subtitle": "subtitles.acamech.beam_hit",
+    "sounds": [
+      {
+        "name": "acamech:beam_hit",
+        "pitch": 0.96,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:beam_hit",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      },
+      {
+        "name": "acamech:beam_hit",
+        "pitch": 1.04,
+        "volume": 1.0,
+        "attenuation_distance": 32
+      }
+    ]
+  }
+}

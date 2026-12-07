@@ -2,6 +2,7 @@ package cn.aca.infinity.client;
 
 import cn.aca.infinity.GauntletData;
 import cn.aca.infinity.InfinityNetwork;
+import cn.aca.infinity.InfinitySounds;
 import cn.aca.infinity.Stone;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -11,7 +12,6 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import org.lwjgl.glfw.GLFW;
@@ -125,7 +125,7 @@ public final class InfinityWheelScreen extends Screen {
         hoveredOrdinal = -1;
         selection = Math.floorMod(selection + delta, Stone.values().length);
         float pitch = 1.32f + (selection % 3) * 0.05f;
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_STEP, pitch, 0.45f));
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(InfinitySounds.WHEEL_HOVER.get(), pitch, 0.72f));
     }
 
     private Stone selectedStone() {
@@ -170,18 +170,18 @@ public final class InfinityWheelScreen extends Screen {
         if (bestIdx >= 0 && bestIdx != hoveredOrdinal) {
             hoveredOrdinal = bestIdx;
             selection = bestIdx;
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_STEP, 1.48f, 0.34f));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(InfinitySounds.WHEEL_HOVER.get(), 1.15f, 0.55f));
         }
     }
 
     private void confirmSlot(Stone stone) {
         if (socketMode) {
             InfinityNetwork.sendToServer(InfinityNetwork.ACT_TOGGLE_SOCKET, stone.ordinal(), 0);
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.END_PORTAL_FRAME_FILL, 1.15f, 0.55f));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(InfinitySounds.STONE_SOCKET.get(), 1.0f, 0.75f));
         } else {
             closedWithAction = true;
             InfinityNetwork.sendToServer(InfinityNetwork.ACT_SELECT_STONE, stone.ordinal(), 0);
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.25f, 0.65f));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(InfinitySounds.STONE_SELECT.get(), 1.05f, 0.85f));
             minecraft.setScreen(null);
         }
     }
@@ -234,7 +234,7 @@ public final class InfinityWheelScreen extends Screen {
         }
         if (keyCode == GLFW.GLFW_KEY_TAB) {
             socketMode = !socketMode;
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1f));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(InfinitySounds.WHEEL_TOGGLE.get(), 1.05f));
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
@@ -258,7 +258,7 @@ public final class InfinityWheelScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 1) {
             socketMode = !socketMode;
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1f));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(InfinitySounds.WHEEL_TOGGLE.get(), 1.05f));
             return true;
         }
         float ax = wristAnchorX();

@@ -13,7 +13,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -174,7 +173,7 @@ public final class Domain67Manager {
         }
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.RAID_HORN.value(), SoundSource.PLAYERS, 1.25f, 1.32f);
+                Domain67Sounds.CIRCUS_FANFARE.get(), SoundSource.PLAYERS, 1.15f, 1.0f);
         Domain67Network.broadcastCue(level, player.position(),
                 new Domain67Network.VfxCuePayload(
                         Domain67Network.CUE_CIRCUS_BROADCAST, player.getUUID(),
@@ -230,9 +229,7 @@ public final class Domain67Manager {
 
         ACTIVE_DOMAINS.put(player.getUUID(), dom);
         level.playSound(null, center.x, center.y, center.z,
-                SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.2f, 0.80f);
-        level.playSound(null, center.x, center.y, center.z,
-                SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 1.5f, 1.35f);
+                Domain67Sounds.DOMAIN_EXPAND.get(), SoundSource.PLAYERS, 1.2f, 1.0f);
 
         Domain67Network.broadcastCue(level, center,
                 new Domain67Network.VfxCuePayload(
@@ -290,7 +287,7 @@ public final class Domain67Manager {
         }
 
         level.playSound(null, focus.x, focus.y, focus.z,
-                SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.15f, 1.42f);
+                Domain67Sounds.OMNI_LOG_CAST.get(), SoundSource.PLAYERS, 1.15f, 1.0f);
         Domain67Network.broadcastCue(level, dom.center,
                 new Domain67Network.VfxCuePayload(
                         Domain67Network.CUE_LOG_BARRAGE, player.getUUID(),
@@ -327,7 +324,7 @@ public final class Domain67Manager {
         }
         player.heal(4.0f);
         level.playSound(null, dom.center.x, dom.center.y, dom.center.z,
-                SoundEvents.SPLASH_POTION_BREAK, SoundSource.PLAYERS, 1.25f, 0.88f);
+                Domain67Sounds.BENTO_HEAL.get(), SoundSource.PLAYERS, 1.15f, 1.0f);
         Domain67Network.broadcastCue(level, dom.center,
                 new Domain67Network.VfxCuePayload(
                         Domain67Network.CUE_BENTO_CAMEO, player.getUUID(),
