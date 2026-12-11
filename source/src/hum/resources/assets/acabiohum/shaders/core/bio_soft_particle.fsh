@@ -1,7 +1,7 @@
 #version 150
 
 uniform sampler2D Sampler0;
-uniform sampler2D Sampler1;
+uniform sampler2D SceneDepth;
 uniform mat4 ProjMat;
 uniform vec4 ColorModulator;
 uniform vec2 ScreenSize;
@@ -26,7 +26,7 @@ void main() {
     float depthFade = 1.0;
     if (UseSceneDepth > 0.5 && ScreenSize.x > 1.0 && ScreenSize.y > 1.0) {
         vec2 screenUv = clamp(gl_FragCoord.xy / ScreenSize, vec2(0.001), vec2(0.999));
-        float sceneZ = linearizeDepth(texture(Sampler1, screenUv).r);
+        float sceneZ = linearizeDepth(texture(SceneDepth, screenUv).r);
         float partZ = linearizeDepth(gl_FragCoord.z);
         float diff = sceneZ - partZ;
         depthFade = smoothstep(0.0, max(0.1, Softness), diff);

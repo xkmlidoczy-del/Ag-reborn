@@ -1,8 +1,10 @@
 {
     "blend": {
         "func": "add",
-        "srcrgb": "one",
-        "dstrgb": "one"
+        "srcrgb": "1",
+        "dstrgb": "1",
+        "srcalpha": "0",
+        "dstalpha": "1"
     },
     "vertex": "acabiohum:bio_kawase_blur",
     "fragment": "acabiohum:bio_kawase_blur",
@@ -12,8 +14,8 @@
         "Color"
     ],
     "samplers": [
-        { "name": "Sampler0" },
-        { "name": "Sampler1" }
+        { "name": "SourceTex" },
+        { "name": "PreSceneTex" }
     ],
     "uniforms": [
         { "name": "Texel", "type": "float", "count": 2, "values": [ 0.001, 0.001 ] },

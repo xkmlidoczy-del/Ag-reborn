@@ -123,14 +123,14 @@ public final class BioPostEffects {
             sceneCapturedThisFrame = true;
 
             if (refract != null && PresentationConfig.screenRefraction()) {
-                refract.setSampler("Sampler0", sceneSnap.getColorTextureId());
+                refract.setSampler("SceneColor", sceneSnap.getColorTextureId());
                 setUniform2(refract, "ScreenSize", main.width, main.height);
                 setUniform(refract, "UseSceneSnap", 1.0f);
             } else {
                 setUniform(refract, "UseSceneSnap", 0.0f);
             }
             if (soft != null) {
-                soft.setSampler("Sampler1", sceneDepthTex);
+                soft.setSampler("SceneDepth", sceneDepthTex);
                 setUniform2(soft, "ScreenSize", main.width, main.height);
                 setUniform(soft, "UseSceneDepth", 1.0f);
                 setUniform(soft, "Softness", 0.72f);
@@ -175,11 +175,12 @@ public final class BioPostEffects {
             RenderSystem.disableDepthTest();
             RenderSystem.depthMask(false);
             RenderSystem.disableCull();
+            RenderSystem.disableBlend();
 
             // Pass 0: Extract VFX emissive delta (afterSnap - sceneSnap) into bloomA
             bloomA.bindWrite(true);
-            blur.setSampler("Sampler0", afterSnap.getColorTextureId());
-            blur.setSampler("Sampler1", sceneSnap.getColorTextureId());
+            blur.setSampler("SourceTex", afterSnap.getColorTextureId());
+            blur.setSampler("PreSceneTex", sceneSnap.getColorTextureId());
             setUniform2(blur, "Texel", 1f / halfW, 1f / halfH);
             setUniform(blur, "Mode", 0f);
             setUniform(blur, "Threshold", 0.14f);
@@ -191,7 +192,7 @@ public final class BioPostEffects {
             TextureTarget dst = bloomB;
             for (int i = 0; i < passes; i++) {
                 dst.bindWrite(true);
-                blur.setSampler("Sampler0", src.getColorTextureId());
+                blur.setSampler("SourceTex", src.getColorTextureId());
                 setUniform2(blur, "Texel", 1f / halfW, 1f / halfH);
                 setUniform(blur, "Mode", 1f);
                 setUniform(blur, "BlurOffset", 0.75f + i * 1.15f);
@@ -201,9 +202,12 @@ public final class BioPostEffects {
                 dst = tmp;
             }
 
-            // Final pass: Additive composite back onto main framebuffer
-            main.bindWrite(true);
-            comp.setSampler("Sampler0", src.getColorTextureId());
+            // Final pass: Additive composite back onto target framebuffer with explicit blend state
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, saved.drawFbo);
+            RenderSystem.viewport(saved.viewport[0], saved.viewport[1], saved.viewport[2], saved.viewport[3]);
+            RenderSystem.enableBlend();
+            GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE, GL11.GL_ZERO, GL11.GL_ONE);
+            comp.setSampler("SourceTex", src.getColorTextureId());
             setUniform2(comp, "Texel", 1f / halfW, 1f / halfH);
             setUniform(comp, "Mode", 2f);
             setUniform(comp, "BlurOffset", 1.1f);

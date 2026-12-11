@@ -1,6 +1,6 @@
 #version 150
 
-uniform sampler2D Sampler0;
+uniform sampler2D SceneColor;
 uniform vec4 ColorModulator;
 uniform float GameTime;
 uniform vec2 ScreenSize;
@@ -82,9 +82,9 @@ void main() {
                         + faceNormal.xy * (0.012 + 0.018 * crackLine);
         float disp = 0.0045 + 0.006 * fresnel;
         vec3 sceneCol = vec3(
-            texture(Sampler0, clamp(screenUv + refractDir + vec2(disp, 0.0), vec2(0.002), vec2(0.998))).r,
-            texture(Sampler0, clamp(screenUv + refractDir, vec2(0.002), vec2(0.998))).g,
-            texture(Sampler0, clamp(screenUv + refractDir - vec2(disp, 0.0), vec2(0.002), vec2(0.998))).b
+            texture(SceneColor, clamp(screenUv + refractDir + vec2(disp, 0.0), vec2(0.002), vec2(0.998))).r,
+            texture(SceneColor, clamp(screenUv + refractDir, vec2(0.002), vec2(0.998))).g,
+            texture(SceneColor, clamp(screenUv + refractDir - vec2(disp, 0.0), vec2(0.002), vec2(0.998))).b
         );
         if (conceptInverse) {
             vec3 invScene = vec3(1.0) - sceneCol;
