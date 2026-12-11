@@ -119,6 +119,10 @@ public final class RosterGrandFx {
                         0.032, 0.024, solid, sheath, core, alpha * 0.78f);
             }
             drawOrbitDiamonds(buffers, pose, from.add(dir.scale(0.35)), 0.38 + t * 0.22, 4, stepT * 9.0f, solid, core, alpha);
+            BioFlipbookParticles.ring(buffers, pose, from.add(dir.scale(0.32)), dir,
+                    0.55 + t * 0.55, BioFlipbookParticles.Atlas.SHOCK_RING, t, t * 2.5f, solid, alpha * 0.68f, true);
+            BioFlipbookParticles.axialQuad(buffers, pose, from, tip, 0.22 * (1.0 - 0.35 * t),
+                    BioFlipbookParticles.Atlas.CEL_ARC, t, core, alpha * 0.62f, true);
             return true;
         }
         if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.WALL || cue.cue() == Payloads.Cue.TERRAIN) {
@@ -126,6 +130,10 @@ public final class RosterGrandFx {
             GrandMeshKit.machShockCone(buffers, pose, to, axis.scale(-1.0),
                     1.25 + t * 1.75, 0.14, 1.05 + t * 0.95, 14, solid, sheath, core, alpha * 0.84f);
             drawOrbitDiamonds(buffers, pose, to, 0.48 + t * 0.85, 4, stepT * 7.0f, solid, core, alpha);
+            BioFlipbookParticles.ring(buffers, pose, to, axis, 0.85 + t * 1.35,
+                    BioFlipbookParticles.Atlas.SHOCK_RING, t, t * 2.0f, solid, alpha * 0.72f, true);
+            BioFlipbookParticles.billboard(buffers, pose, to, Vec3.ZERO, 0.62 * (1.0 - 0.4 * t),
+                    t * 2.2f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t, core, alpha * 0.72f, true);
             return true;
         }
         return false;
@@ -161,6 +169,8 @@ public final class RosterGrandFx {
         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, normal, radius * .77, radius, .06,
                 heart ? 8 : 10, age * .028f, solid, core, false, alpha * .78f);
         drawOrbitDiamonds(buffers, pose, center, radius * .67, heart ? 2 : 4, age * .25, solid, core, alpha * .80f);
+        BioFlipbookParticles.billboard(buffers, pose, center, Vec3.ZERO, radius * 0.82, t * 1.4f,
+                BioFlipbookParticles.Atlas.STARDUST_GLOW, t, core, alpha * 0.54f * (1.0f - t * 0.4f), true);
         return true;
     }
 
@@ -206,6 +216,12 @@ public final class RosterGrandFx {
                 .075, .05, solid, sheath, core, alpha * .54f);
         SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(arr.subtract(pull), arr, arr.add(0, .3, 0)),
                 .075, .05, solid, sheath, core, alpha * .54f);
+        int shardRgb = coordSelf ? 0xff6b88 : solid;
+        float shardAlpha = alpha * 0.58f * (1.0f - t * 0.45f);
+        BioFlipbookParticles.billboard(buffers, pose, from, Vec3.ZERO, 0.52, t * 1.6f,
+                BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, t, shardRgb, shardAlpha, true);
+        BioFlipbookParticles.billboard(buffers, pose, arr, Vec3.ZERO, 0.78, -t * 1.8f,
+                BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, t, shardRgb, shardAlpha, true);
         return true;
     }
 
@@ -246,6 +262,10 @@ public final class RosterGrandFx {
             GrandMeshKit.machShockCone(buffers, pose, from, fwd,
                     Math.max(3.2, Math.min(14.0, delta.length())) * (0.5 + 0.5 * t),
                     0.35, 2.2 + t * 1.4, 16, 0xff9e42, 0x7a244b, 0xfff8dc, alpha);
+            BioFlipbookParticles.ring(buffers, pose, from.add(fwd.scale(0.8 + t * 1.4)), fwd,
+                    1.15 + t * 1.45, BioFlipbookParticles.Atlas.SHOCK_RING, t, t * 2.2f, 0xff9e42, alpha * 0.72f, true);
+            BioFlipbookParticles.billboard(buffers, pose, from.add(0, -0.45, 0), Vec3.ZERO,
+                    0.75 + t * 0.45, t * 0.8f, BioFlipbookParticles.Atlas.MIST_SPLASH, t, 0xd8dce0, alpha * 0.42f, false);
             return true;
         }
 
@@ -260,6 +280,8 @@ public final class RosterGrandFx {
             } else {
                 GrandMeshKit.wireCageDome(buffers, pose, to, Math.max(1.6, cue.size()), 4, age * 0.15f, solid, core, alpha * 0.85f);
             }
+            BioFlipbookParticles.billboard(buffers, pose, to, Vec3.ZERO, 0.85 + t * 0.65, t * 1.1f,
+                    BioFlipbookParticles.Atlas.MIST_SPLASH, t, 0xdff4ff, alpha * 0.44f * (1.0f - t * 0.45f), false);
             return true;
         }
 
@@ -350,6 +372,8 @@ public final class RosterGrandFx {
             GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, r, false, null, -age * 0.8f,
                     0xb87dff, 0x3b1866, 0xfff2c2, alpha);
             GrandMeshKit.wireCageDome(buffers, pose, to, r * 0.72, 5, -age * 0.14f, 0xffd278, 0xfaf2ff, alpha * 0.84f);
+            BioFlipbookParticles.billboard(buffers, pose, to.add(0, 0.5, 0), Vec3.ZERO, 1.1 + t * 0.9,
+                    -t * 1.3f, BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, t, 0xd9b3ff, alpha * 0.52f, true);
             return true;
         }
 
@@ -361,6 +385,8 @@ public final class RosterGrandFx {
                 GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, Math.max(2.2, cue.size()), false, null,
                         age, 0xff6e2e, 0x661a08, 0xfff0c2, alpha);
             }
+            BioFlipbookParticles.billboard(buffers, pose, to.add(0, 0.4, 0), Vec3.ZERO, 0.72 + t * 0.45,
+                    t * 1.1f, BioFlipbookParticles.Atlas.PLASMA_FLAME, t, 0xff6e2e, alpha * 0.58f, true);
             return true;
         }
 
@@ -408,6 +434,8 @@ public final class RosterGrandFx {
                 GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, cue.size(), false, null, age,
                         0x2ed48f, 0x125438, 0xd7f7e8, alpha * .60f);
             }
+            BioFlipbookParticles.billboard(buffers, pose, readout, Vec3.ZERO, 0.38, t * 0.8f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xaef7d8, alpha * 0.40f * (1.0f - t * 0.4f), true);
             return true;
         }
 
@@ -475,6 +503,10 @@ public final class RosterGrandFx {
             Vec3 axis = from.distanceToSqr(to) > 0.09 ? to.subtract(from).normalize() : new Vec3(0, 1, 0);
             GrandMeshKit.machShockCone(buffers, pose, flash ? from : to, axis,
                     flash ? 4.8 : (2.2 + t * 1.8), 0.22, flash ? 2.6 : 2.1, 14, solid, sheath, core, alpha);
+            if (flash) {
+                BioFlipbookParticles.billboard(buffers, pose, from.add(axis.scale(0.35)), Vec3.ZERO, 0.65, t * 1.2f,
+                        BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xfff6d6, alpha * 0.62f * (1.0f - t * 0.45f), true);
+            }
             return true;
         }
 

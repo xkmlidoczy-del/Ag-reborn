@@ -88,6 +88,9 @@ final class ContactFx {
                 }
                 GrandMeshKit.fragmentSpray(buffers, pose, from.add(0, -.61 * scale, 0), axis.reverse(), .28 * scale,
                         dark, edge, t, alpha * .73f, seed, 3, GrandMeshKit.FragmentForm.CHIP);
+                BioFlipbookParticles.billboard(buffers, pose, from.add(0, -0.58 * scale, 0), Vec3.ZERO,
+                        0.34 * scale * (0.7 + 0.5 * t), t * 0.9f, BioFlipbookParticles.Atlas.MIST_SPLASH, t,
+                        0xcbd4de, alpha * 0.36f * (1.0f - t * 0.5f), false);
             }
             case BEAM, WHIFF -> {
                 if (from.distanceToSqr(to) > .0001)
@@ -105,6 +108,15 @@ final class ContactFx {
                     double size = (parry ? .46 : form==Form.HEAVY ? .58 : .32) * scale;
                     GrandMeshKit.contactBurst(buffers, pose, to, scatter, size, dark,
                             parry ? 0xf4ab61 : edge, parry ? 0xffebcf : light, t, alpha, seed, cue.tier());
+                    if (parry) {
+                        BioFlipbookParticles.billboard(buffers, pose, to, Vec3.ZERO,
+                                0.48 * scale * (0.65 + 0.55 * t), t * 2.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t,
+                                0xffebcf, alpha * 0.72f * (1.0f - t * 0.45f), true);
+                    } else if (cue.tier() >= 2) {
+                        BioFlipbookParticles.billboard(buffers, pose, to, Vec3.ZERO,
+                                (form == Form.HEAVY ? 0.56 : 0.38) * scale * (0.6 + 0.5 * t), t * 1.8f,
+                                BioFlipbookParticles.Atlas.STARDUST_GLOW, t, light, alpha * 0.52f * (1.0f - t * 0.5f), true);
+                    }
                 }
             }
             case RECOVER -> {
@@ -112,6 +124,9 @@ final class ContactFx {
                     var heel=from.add(0,-scale*.57,0);
                     GrandMeshKit.fragmentSpray(buffers,pose,heel,UP,.28*scale,dark,edge,t,
                             alpha*.48f,seed,3,GrandMeshKit.FragmentForm.CHIP);
+                    BioFlipbookParticles.billboard(buffers, pose, heel, Vec3.ZERO,
+                            0.28 * scale, t * 0.6f, BioFlipbookParticles.Atlas.MIST_SPLASH, t,
+                            0xc8d0d8, alpha * 0.28f * (1.0f - t * 0.6f), false);
                 }
             }
             case CANCEL -> GrandMeshKit.fragmentSpray(buffers,pose,from,axis,.29*scale,dark,edge,t,alpha*.71f,

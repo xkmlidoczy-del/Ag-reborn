@@ -1,5 +1,17 @@
 # 状态 / Status
 
+## 2026-12-11 全角色特效与演出 V6 最高标准升级（Phase 1–4）
+
+- **分支栈与范围**：基于 `gemini/domain-remake-20261128`（`6d4b1ea2`）依次完成 `feat/v6-grand-vfx-phase1` → `phase2` → `phase3` → `phase4`；严格保持全部战斗伤害数值、领域恢复（`changed=0`）与死亡防卡死逻辑零改动。
+- **Phase 1–4 实施内容**：
+  - **V6 渲染与演出底座**：补全 11 份主动技能动作 JSON `"joints"` 字段；新增 8 张 512×512 4×4 Flipbook 图集与 `BioFlipbookParticles`、`BioPostEffects`（Kawase Bloom 与真实 `SceneColor`/`SceneDepth` 折射，自定义 FBO 采样器避开 MC `ShaderInstance` `Sampler0`/`Sampler1` 覆写）、`BioCinemaDirector`（天色气氛、Trauma 震动、FOV 脉冲、纯客户端视觉 Hitstop）及 `PresentationConfig` 四项开关（`cameraShakeScale`、`skyAtmosphereFx`、`postBloom`、`screenRefraction`）。
+  - **全梯度实装**：完成 5 名标杆角色（Phase 1）、T7/T6 巅峰 9 人组与安娜·金斯福德专属 cue（Phase 2）、T5 13 人 + T4 19 人核心战力与 `drawHighTierDomainBurst` / `drawT4SignatureArts`（Phase 3），以及 Phase 4 对 `ContactFx.java`（近战移动/收招微尘与 `PARRY`/`tier >= 2` 星芒）与 `RosterGrandFx.java`（T3–T2 家族 Flipbook 点缀 + T0/T1 零光污染克制）的收官抛光。
+- **最终离线与实机验证（Phase 4 JAR SHA-256 `0d0a8bb69cd45517b4ef4555a0c6b95639657f93b0c0ed57585b522585fdd8df`）**：
+  - Gradle 离线全套验证 `classes humClasses testClasses test serverClassloadingTest macroRulesTest canonIntegrationDefaultTest canonFormalReleaseGate respawnSoftlockTest jarJar assemble` 通过（`BUILD SUCCESSFUL in 1m 32s`：`serverClassloadingTest` 2,374 类、`respawnSoftlockTest` 18 项、`canonFormalReleaseGate` 5,835 项均 PASS）。
+  - 实机 12 项核心战斗规则回归（`edge-new-v6-phase4`）12/12 全部通过（`confirmed: 12`，`process 0`）。
+  - `LOW` 画质降级检验（`v6-phase4-low`）`Exit 0`、`REVIEW_QUALITY LOW`、`REVIEW_DONE` 完成。
+  - Phase 1–4 实机抽检总览图全部目视通过，交付归档于 `/Volumes/Lenovo/ACA_0.81.2/delivery/Ag重生_a3.87-v6_全角色特效升级_20261211/`。
+
 ## 2026-12-11 死亡卡重生界面（死挡）修复与兼容加固
 
 - **修改范围与设计前提**：仅修改主模组仓库（`/Volumes/Lenovo/ACA_0.81.2/work/gemini_domain_remake_20261128/repo`）；完整保留玩家免疫代码秒杀/强制 `die()`、免疫 `/kill`、无百分比伤害、护盾霸体以及 `Ascalon` 存活期保护等全部原有设计。
