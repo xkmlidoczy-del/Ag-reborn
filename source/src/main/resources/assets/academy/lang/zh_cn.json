@@ -3990,5 +3990,21 @@
   "menu.academy.fish_computer.analysis": "运算",
   "menu.academy.fish_computer.thinking": "思考",
   "key.academy.toggle_ability_vitals": "显示或隐藏能力者属性",
-  "death.attack.academy.erasure": "%1$s 被 %2$s 抹除"
+  "death.attack.academy.erasure": "%1$s 被 %2$s 抹除",
+  "key.academy.city_map.open": "打开/关闭都市地图",
+  "key.academy.city_map.waypoint": "快速添加当前位置路标",
+  "key.academy.city_map.zoom": "切换地图缩放倍率",
+  "academy.city_map.center": "居中",
+  "academy.city_map.radar": "雷达 %s",
+  "academy.city_map.waypoints": "路标 %s",
+  "academy.city_map.rotate": "朝向 %s",
+  "academy.city_map.hud_on": "小地图 开",
+  "academy.city_map.hud_off": "小地图 关",
+  "academy.city_map.add_wp": "+ 当前位置打点",
+  "academy.city_map.wp_name": "路标名称",
+  "academy.city_map.confirm": "确认",
+  "academy.city_map.cancel": "取消",
+  "academy.city_map.death_point": "上次死亡点",
+  "academy.city_map.wp_added": "已添加路标 %s (%d, %d)",
+  "academy.city_map.rc_hint": "左键拖拽 · 滚轮缩放 · 右键打点"
 }

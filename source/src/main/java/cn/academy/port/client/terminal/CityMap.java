@@ -4,176 +4,696 @@ import cn.academy.port.client.ClassicTerminalDrawing;
 import cn.academy.port.client.HighPowerRecoveryHud;
 import cn.academy.port.client.TerminalSkin;
 import com.mojang.math.Axis;
-import java.util.Arrays;
+import java.util.List;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import org.lwjgl.glfw.GLFW;
 
-/** Both views draw one north-up, client-owned surface texture. Coordinates are aligned to two-block cells. */
+/**
+ * Academy City Terminal Map App:
+ * 1:1 elevation-shaded chunk cache, 4 zoom tiers (0.5x/1x/2x/4x), pan & waypoint creation,
+ * layered entity radar, north-up / player-heading toggle, and persisted world cache.
+ */
 final class CityMap {
-    private static final int N=48, STEP=2, BUDGET=192, UNKNOWN=0xff292d30, UNSEEN=0;
-    private static int[] cells=new int[N*N], scratch=new int[N*N];
-    private static final int[] pending=new int[N*N];
-    private static final BlockPos.MutableBlockPos probe=new BlockPos.MutableBlockPos();
-    private static int originX,originZ,cursor,pendingCount;
-    private static Level world;
-    private static DynamicTexture texture;
-    private static ResourceLocation id;
-    private static boolean enabled,dirty;
+    private static final int HUD_RES = 88;
+    private static final int SCREEN_MAP_W = 238, SCREEN_MAP_H = 198;
+    private static final float[] ZOOM_BPP = {0.5f, 1.0f, 2.0f, 4.0f};
+    private static final String[] ZOOM_LABELS = {"0.5x", "1x", "2x", "4x"};
+
+    static final KeyMapping KEY_OPEN_MAP = new KeyMapping("key.academy.city_map.open", GLFW.GLFW_KEY_M, "key.categories.academy");
+    static final KeyMapping KEY_ADD_WAYPOINT = new KeyMapping("key.academy.city_map.waypoint", GLFW.GLFW_KEY_N, "key.categories.academy");
+    static final KeyMapping KEY_ZOOM_CYCLE = new KeyMapping("key.academy.city_map.zoom", GLFW.GLFW_KEY_RIGHT_BRACKET, "key.categories.academy");
+
+    private static final CityMapStore STORE = new CityMapStore();
+    private static final CityMapWaypoints WAYPOINTS = new CityMapWaypoints();
+
+    private static DynamicTexture hudTexture;
+    private static ResourceLocation hudTexId;
+    private static boolean enabled;
+    private static boolean showRadar = true;
+    private static boolean showWaypoints = true;
+    private static boolean rotateWithPlayer;
+    private static int zoomIndex = 1; // default 1.0 bpp (88x88 blocks in HUD)
+    private static int colorCycle;
+
     private CityMap() {}
 
-    static void open() { enabled=true; Minecraft.getInstance().setScreen(new MapScreen()); }
+    static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(KEY_OPEN_MAP);
+        event.register(KEY_ADD_WAYPOINT);
+        event.register(KEY_ZOOM_CYCLE);
+    }
+
+    static void open() {
+        enabled = true;
+        Minecraft.getInstance().setScreen(new MapScreen());
+    }
+
     static void clear() {
-        enabled=false; world=null;
-        if (id!=null) Minecraft.getInstance().getTextureManager().release(id);
-        texture=null; id=null; pendingCount=0;
+        enabled = false;
+        STORE.clear();
+        WAYPOINTS.clear();
+        if (hudTexId != null) {
+            Minecraft.getInstance().getTextureManager().release(hudTexId);
+        }
+        hudTexture = null;
+        hudTexId = null;
     }
-    private static void center(int px,int pz,boolean reset) {
-        int x=Math.floorDiv(px,STEP)*STEP-N,z=Math.floorDiv(pz,STEP)*STEP-N;
-        int dx=(x-originX)/STEP,dz=(z-originZ)/STEP;
-        Arrays.fill(scratch,UNSEEN);
-        if(!reset && Math.abs(dx)<N && Math.abs(dz)<N) {
-            int from=Math.max(0,-dx), span=N-Math.abs(dx);
-            for(int row=Math.max(0,-dz);row<Math.min(N,N-dz);row++)
-                System.arraycopy(cells,(row+dz)*N+from+dx,scratch,row*N+from,span);
-        }
-        int[] swap=cells;cells=scratch;scratch=swap;
-        originX=x;originZ=z;cursor=0;pendingCount=0;dirty=true;
-        for(int i=cells.length-1;i>=0;i--) if(cells[i]==UNSEEN) pending[pendingCount++]=i;
-    }
-    static void tick(Minecraft mc) {
-        if(!enabled || mc.level==null || mc.player==null || mc.isPaused()) return;
-        int px=mc.player.getBlockX(),pz=mc.player.getBlockZ();
-        if(world!=mc.level || Math.abs(px-(originX+N))>20 || Math.abs(pz-(originZ+N))>20) {
-            center(px,pz,world!=mc.level); world=mc.level;
-        }
-        for(int i=0;i<BUDGET;i++) {
-            int cell;
-            if(pendingCount>0) cell=pending[--pendingCount];
-            else {cell=cursor;cursor=(cursor+1)%cells.length;}
-            int color=sample(originX+cell%N*STEP,originZ+cell/N*STEP);
-            if(cells[cell]!=color){cells[cell]=color;dirty=true;}
-        }
-    }
-    private static int sample(int x,int z) {
-        if(!world.hasChunk(x>>4,z>>4)) return UNKNOWN;
-        int y=world.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-1;
-        if(y<world.getMinBuildHeight()) return UNKNOWN;
-        probe.set(x,y,z);
-        var state=world.getBlockState(probe);
-        var key=BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        String name=key.getPath();
-        if(!state.getFluidState().isEmpty()) return 0xff587e8d;
-        if(name.contains("line") && key.getNamespace().equals("academy")) return 0xffd0c9aa;
-        if(name.contains("road")||name.contains("asphalt")) return 0xff505259;
-        if(name.contains("grass")||name.contains("leaves")||name.contains("moss")) return 0xff859579;
-        if(key.getNamespace().equals("academy")) {
-            if(name.contains("floor")||name.contains("plaza")||name.contains("pavement")) return 0xffa8a69c;
-            if(name.contains("glass")||name.contains("window")) return 0xff8fa8ab;
-            return 0xff95918c;
-        }
-        int raw=state.getMapColor(world,probe).col;
-        if(raw==0) return state.isAir()?UNKNOWN:0xff777c7d;
-        int gray=((raw>>16&255)*3+(raw>>8&255)*6+(raw&255))/10;
-        return 0xff000000|(((raw>>16&255)+gray+72)/3<<16)|(((raw>>8&255)+gray+76)/3<<8)|((raw&255)+gray+77)/3;
-    }
-    private static void drawMap(GuiGraphics g,Minecraft mc,int x,int y,int size,float alpha) {
-        if(world!=mc.level || alpha<=0)return;
-        if(texture==null) {
-            texture=new DynamicTexture(N,N,false);
-            id=mc.getTextureManager().register("academy_city_map",texture);
-            dirty=true;
-        }
-        if(dirty) {
-            var pixels=texture.getPixels();
-            if(pixels==null)return;
-            for(int i=0;i<cells.length;i++) {
-                int argb=cells[i]==UNSEEN?UNKNOWN:cells[i];
-                pixels.setPixelRGBA(i%N,i/N,0xff000000|((argb&255)<<16)|(argb&0xff00)|((argb>>16)&255));
+
+    static void handleHotkeys(Minecraft mc, boolean appInstalled, Runnable closeTerminal) {
+        while (KEY_OPEN_MAP.consumeClick()) {
+            if (!appInstalled || mc.player == null || mc.level == null) continue;
+            if (mc.screen instanceof MapScreen) {
+                mc.setScreen(null);
+            } else if (mc.screen == null) {
+                if (closeTerminal != null) closeTerminal.run();
+                open();
             }
-            texture.upload();dirty=false;
         }
-        g.setColor(1,1,1,alpha);
-        g.blit(id,x,y,size,size,0,0,N,N,N,N);
-        g.setColor(1,1,1,1);
-        float mx=(float)((mc.player.getX()-originX)*size/(N*STEP)),mz=(float)((mc.player.getZ()-originZ)*size/(N*STEP));
-        int n=size>64?12:8;
-        if(mx<n/2f||mx>size-n/2f||mz<n/2f||mz>size-n/2f)return;
-        g.pose().pushPose();
-        g.pose().translate(x+mx,y+mz,1);
-        g.pose().mulPose(Axis.ZP.rotationDegrees(mc.player.getYRot()+180));
-        TerminalSkin.draw(g,TerminalSkin.ARROW,-n/2,-n/2,n,n,(Math.round(255*alpha)<<24)|0xffffff);
-        g.pose().popPose();
+        while (KEY_ADD_WAYPOINT.consumeClick()) {
+            if (!appInstalled || mc.player == null || mc.level == null || mc.screen != null) continue;
+            int rgb = CityMapWaypoints.PALETTE[colorCycle++ % CityMapWaypoints.PALETTE.length];
+            String dim = mc.level.dimension().location().toString();
+            var wp = WAYPOINTS.add("", dim, mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ(), rgb);
+            mc.player.displayClientMessage(Component.translatable("academy.city_map.wp_added", wp.name(), wp.x(), wp.z()), true);
+        }
+        while (KEY_ZOOM_CYCLE.consumeClick()) {
+            if (!appInstalled || mc.player == null) continue;
+            zoomIndex = (zoomIndex + 1) % ZOOM_BPP.length;
+        }
     }
-    static void renderHud(GuiGraphics g,Minecraft mc) {
-        if(!enabled||mc.player==null||mc.level!=world||mc.options.hideGui||mc.screen!=null||mc.getDebugOverlay().showDebugScreen())return;
-        String xText="X "+mc.player.getBlockX(),zText="Z "+mc.player.getBlockZ();
-        int w=Math.max(58,10+Math.max(mc.font.width(xText),mc.font.width(zText))),x=6,y=55,h=85;
-        if(g.guiWidth()<w+12||g.guiHeight()<y+h+27)return;
-        var box=HighPowerRecoveryHud.relayReservedBox(g.guiWidth(),g.guiHeight());
-        if(box!=null && x<box.x()+box.width() && x+w>box.x() && y<box.y()+box.height() && y+h>box.y())return;
-        TerminalSkin.draw(g,TerminalSkin.FRAME,x,y,w,h,-1);
-        g.drawString(mc.font,"N",x+(w-mc.font.width("N"))/2,y+3,0xffebece8,false);
-        drawMap(g,mc,x+(w-N)/2,y+13,N,1);
-        g.drawString(mc.font,xText,x+5,y+64,0xffe1e3df,false);
-        g.drawString(mc.font,zText,x+5,y+74,0xffc0c4c4,false);
+
+    static void tick(Minecraft mc) {
+        if (mc.level == null || mc.player == null || mc.isPaused()) return;
+        STORE.syncWorld(mc, mc.level);
+        WAYPOINTS.syncWorld(mc, mc.level);
+        WAYPOINTS.tickDeathCheck(mc);
+        if (enabled || mc.screen instanceof MapScreen) {
+            STORE.tick(mc.level, mc.player.getBlockX(), mc.player.getBlockZ(), mc.level.getGameTime());
+        }
     }
+
+    private static float blocksPerPixel() {
+        return ZOOM_BPP[Mth.clamp(zoomIndex, 0, ZOOM_BPP.length - 1)];
+    }
+
+    private static void basis(boolean rotate, float yawDeg, double[] rightOut, double[] fwdOut) {
+        if (!rotate) {
+            rightOut[0] = 1; rightOut[1] = 0;
+            fwdOut[0] = 0; fwdOut[1] = -1;
+            return;
+        }
+        double rad = Math.toRadians(yawDeg);
+        double fx = -Math.sin(rad), fz = Math.cos(rad);
+        fwdOut[0] = fx; fwdOut[1] = fz;
+        rightOut[0] = -fz; rightOut[1] = fx;
+    }
+
+    private static void fillMapTexture(DynamicTexture tex, int texW, int texH,
+                                       double centerX, double centerZ, float bpp,
+                                       boolean rotate, float yawDeg) {
+        var pixels = tex.getPixels();
+        if (pixels == null) return;
+        double[] r = new double[2], f = new double[2];
+        basis(rotate, yawDeg, r, f);
+        double halfW = texW * 0.5, halfH = texH * 0.5;
+        for (int py = 0; py < texH; py++) {
+            double upSteps = (halfH - py - 0.5) * bpp;
+            for (int px = 0; px < texW; px++) {
+                double rightSteps = (px + 0.5 - halfW) * bpp;
+                int wx = Mth.floor(centerX + r[0] * rightSteps + f[0] * upSteps);
+                int wz = Mth.floor(centerZ + r[1] * rightSteps + f[1] * upSteps);
+                int argb = STORE.getPixel(wx, wz);
+                if (bpp <= 1.0f && (Math.floorMod(wx, 64) == 0 || Math.floorMod(wz, 64) == 0)) {
+                    argb = blendGrid(argb);
+                }
+                int abgr = 0xff000000 | ((argb & 255) << 16) | (argb & 0xff00) | ((argb >> 16) & 255);
+                pixels.setPixelRGBA(px, py, abgr);
+            }
+        }
+        tex.upload();
+    }
+
+    private static int blendGrid(int argb) {
+        int r = Math.min(255, ((argb >> 16) & 255) + 12);
+        int g = Math.min(255, ((argb >> 8) & 255) + 14);
+        int b = Math.min(255, (argb & 255) + 16);
+        return 0xff000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static void drawMarkers(GuiGraphics g, Minecraft mc, int mapX, int mapY, int mapW, int mapH,
+                                    double centerX, double centerZ, float bpp, boolean rotate, float alpha) {
+        if (mc.level == null || mc.player == null || alpha <= 0.02f) return;
+        double[] r = new double[2], f = new double[2];
+        basis(rotate, mc.player.getYRot(), r, f);
+        double halfW = mapW * 0.5, halfH = mapH * 0.5;
+        int aByte = Math.round(255 * alpha) << 24;
+
+        // 1. Entity radar dots
+        if (showRadar) {
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (e == mc.player || !e.isAlive()) continue;
+                int col = entityColor(e);
+                if (col == 0) continue;
+                double dx = e.getX() - centerX, dz = e.getZ() - centerZ;
+                double sx = halfW + (dx * r[0] + dz * r[1]) / bpp;
+                double sy = halfH - (dx * f[0] + dz * f[1]) / bpp;
+                if (sx < 2 || sx > mapW - 3 || sy < 2 || sy > mapH - 3) continue;
+                int ix = mapX + (int) Math.round(sx);
+                int iy = mapY + (int) Math.round(sy);
+                boolean important = (e instanceof Player) || BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("acabiohum");
+                if (important) {
+                    drawDiamond(g, ix, iy, 2, aByte | col, aByte | 0x181c22);
+                } else {
+                    g.fill(ix - 1, iy - 1, ix + 2, iy + 2, aByte | 0x101418);
+                    g.fill(ix, iy, ix + 1, iy + 1, aByte | col);
+                }
+            }
+        }
+
+        // 2. Waypoints (clamped to border in HUD/screen so out-of-range beacons still guide direction)
+        if (showWaypoints) {
+            String dim = mc.level.dimension().location().toString();
+            for (var wp : WAYPOINTS.listForDimension(dim)) {
+                if (!wp.visible()) continue;
+                double dx = (wp.x() + 0.5) - centerX, dz = (wp.z() + 0.5) - centerZ;
+                double sx = halfW + (dx * r[0] + dz * r[1]) / bpp;
+                double sy = halfH - (dx * f[0] + dz * f[1]) / bpp;
+                boolean clamped = sx < 3 || sx > mapW - 4 || sy < 3 || sy > mapH - 4;
+                int ix = mapX + (int) Mth.clamp(Math.round(sx), 3, mapW - 4);
+                int iy = mapY + (int) Mth.clamp(Math.round(sy), 3, mapH - 4);
+                drawDiamond(g, ix, iy, clamped ? 2 : 3, aByte | wp.rgb(), aByte | 0xffffff);
+            }
+        }
+
+        // 3. Player directional arrow
+        double pdx = mc.player.getX() - centerX, pdz = mc.player.getZ() - centerZ;
+        float psx = (float) (halfW + (pdx * r[0] + pdz * r[1]) / bpp);
+        float psy = (float) (halfH - (pdx * f[0] + pdz * f[1]) / bpp);
+        int arrowSize = mapW > 120 ? 11 : 8;
+        if (psx >= 2 && psx <= mapW - 2 && psy >= 2 && psy <= mapH - 2) {
+            g.pose().pushPose();
+            g.pose().translate(mapX + psx, mapY + psy, 1);
+            float arrowAngle = rotate ? 0f : (mc.player.getYRot() + 180f);
+            g.pose().mulPose(Axis.ZP.rotationDegrees(arrowAngle));
+            TerminalSkin.draw(g, TerminalSkin.ARROW, -arrowSize / 2, -arrowSize / 2, arrowSize, arrowSize, aByte | 0xffffff);
+            g.pose().popPose();
+        }
+    }
+
+    private static int entityColor(Entity e) {
+        if (e instanceof Player) return 0x4de2ff;
+        var key = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
+        if (key.getNamespace().equals("acabiohum")) return 0xc28cff;
+        if (key.getNamespace().equals("academy")) return 0xf5c84c;
+        if (e instanceof Enemy) return 0xff5252;
+        if (e instanceof Mob) return 0x6ee07a;
+        return 0;
+    }
+
+    private static void drawDiamond(GuiGraphics g, int cx, int cy, int r, int fillCol, int rimCol) {
+        g.fill(cx - r, cy - 1, cx + r + 1, cy + 2, rimCol);
+        g.fill(cx - 1, cy - r, cx + 2, cy + r + 1, rimCol);
+        g.fill(cx - Math.max(1, r - 1), cy - Math.max(1, r - 1), cx + Math.max(1, r - 1) + 1, cy + Math.max(1, r - 1) + 1, fillCol);
+    }
+
+    private static String biomeName(Level level, net.minecraft.core.BlockPos pos) {
+        var opt = level.getBiome(pos).unwrapKey();
+        if (opt.isEmpty()) return "?";
+        var id = opt.get().location();
+        return Component.translatable("biome." + id.getNamespace() + "." + id.getPath()).getString();
+    }
+
+    private static String clockText(Level level) {
+        long t = ((level.getDayTime() % 24000L) + 6000L) % 24000L;
+        long h = t / 1000L;
+        long m = ((t % 1000L) * 60L) / 1000L;
+        return String.format("%02d:%02d", h, m);
+    }
+
+    static void renderHud(GuiGraphics g, Minecraft mc) {
+        if (!enabled || mc.player == null || mc.level == null || mc.options.hideGui
+                || mc.screen != null || mc.getDebugOverlay().showDebugScreen()) return;
+        int w = 98, h = 128, x = 6, y = 55;
+        if (g.guiWidth() < w + 12 || g.guiHeight() < y + h + 16) return;
+        var box = HighPowerRecoveryHud.relayReservedBox(g.guiWidth(), g.guiHeight());
+        if (box != null && x < box.x() + box.width() && x + w > box.x() && y < box.y() + box.height() && y + h > box.y()) return;
+
+        if (hudTexture == null) {
+            hudTexture = new DynamicTexture(HUD_RES, HUD_RES, false);
+            hudTexId = mc.getTextureManager().register("academy_city_map_hud", hudTexture);
+        }
+        float bpp = blocksPerPixel();
+        fillMapTexture(hudTexture, HUD_RES, HUD_RES, mc.player.getX(), mc.player.getZ(), bpp, rotateWithPlayer, mc.player.getYRot());
+
+        TerminalSkin.draw(g, TerminalSkin.FRAME, x, y, w, h, -1);
+        g.drawString(mc.font, rotateWithPlayer ? "R" : "N", x + 5, y + 3, 0xffebece8, false);
+        String zoomStr = ZOOM_LABELS[zoomIndex];
+        g.drawString(mc.font, zoomStr, x + w - 5 - mc.font.width(zoomStr), y + 3, 0xff9ad6e8, false);
+
+        int mapX = x + 5, mapY = y + 13;
+        g.blit(hudTexId, mapX, mapY, HUD_RES, HUD_RES, 0, 0, HUD_RES, HUD_RES, HUD_RES, HUD_RES);
+        drawMarkers(g, mc, mapX, mapY, HUD_RES, HUD_RES, mc.player.getX(), mc.player.getZ(), bpp, rotateWithPlayer, 1.0f);
+
+        // Rotate-mode floating North badge on map border
+        if (rotateWithPlayer) {
+            double[] r = new double[2], f = new double[2];
+            basis(true, mc.player.getYRot(), r, f);
+            double nx = -r[1], ny = f[1];
+            int badgeX = mapX + HUD_RES / 2 + (int) Math.round(nx * (HUD_RES * 0.44)) - 2;
+            int badgeY = mapY + HUD_RES / 2 + (int) Math.round(ny * (HUD_RES * 0.44)) - 4;
+            g.drawString(mc.font, "N", badgeX, badgeY, 0xffffd166, true);
+        }
+
+        String posStr = mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
+        String timeStr = clockText(mc.level);
+        g.drawString(mc.font, posStr, x + 5, y + 104, 0xffe8ecea, false);
+        String bName = biomeName(mc.level, mc.player.blockPosition());
+        if (mc.font.width(bName) > 54) bName = mc.font.plainSubstrByWidth(bName, 50) + "..";
+        g.drawString(mc.font, bName, x + 5, y + 115, 0xffb3c0c2, false);
+        g.drawString(mc.font, timeStr, x + w - 5 - mc.font.width(timeStr), y + 115, 0xff9ec7d6, false);
+    }
+
     private static final class MapScreen extends Screen {
-        private final ClassicTerminalDrawing drawing=TerminalSkin.FONT;
-        private final long opened=TerminalClient.gameTime();
-        private static final int W=255,H=181;
-        MapScreen(){super(Component.translatable("ac.app.city_map.name"));}
-        private float fit(){return Math.min(1.5f,Math.min((width-10f)/W,(height-10f)/H));}
-        private int left(){return Math.round((width-W*fit())/2);}
-        private int top(){return Math.round((height-H*fit())/2);}
-        @Override protected void init() {
-            float s=fit();
-            addRenderableWidget(new Button(left()+Math.round(166*s),top()+Math.round(143*s),Math.round(79*s),Math.round(23*s),
-                    Component.translatable("academy.city_map.hide"),b->{enabled=false;onClose();},message -> message.get()){
-                @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt) {
-                    float a=(float)TerminalTimeline.appAlpha(TerminalClient.gameTime()-opened,2);
-                    if(a<=0)return;
-                    int color=(Math.round(a*255)<<24)|0xffffff;
-                    TerminalSkin.draw(g,isHoveredOrFocused()?TerminalSkin.SELECTED:TerminalSkin.FRAME,getX(),getY(),getWidth(),getHeight(),color);
-                    drawing.begin(g);
-                    try {drawing.text(getMessage().getString(),getX()+getWidth()*.5,getY()+getHeight()*.24,9*fit(),0xf1f1ec,a,1);}
-                    finally {drawing.end();}
+        private static final int W = 382, H = 248;
+        private static final int MAP_X = 9, MAP_Y = 21;
+        private final ClassicTerminalDrawing drawing = TerminalSkin.FONT;
+        private final long opened = TerminalClient.gameTime();
+
+        private DynamicTexture screenTex;
+        private ResourceLocation screenTexId;
+        private double panX, panZ;
+        private boolean followingPlayer = true;
+        private boolean dragging;
+        private double lastDragX, lastDragY;
+
+        private boolean pendingCreate;
+        private int pickX, pickY, pickZ;
+        private int pendingColorIdx;
+        private int wpPage;
+        private EditBox wpNameBox;
+
+        MapScreen() {
+            super(Component.translatable("ac.app.city_map.name"));
+        }
+
+        private float fit() {
+            return Math.min(1.5f, Math.min((width - 14f) / W, (height - 14f) / H));
+        }
+
+        private int left() { return Math.round((width - W * fit()) / 2); }
+        private int top() { return Math.round((height - H * fit()) / 2); }
+
+        @Override
+        protected void init() {
+            var mc = Minecraft.getInstance();
+            if (followingPlayer && mc.player != null) {
+                panX = mc.player.getX();
+                panZ = mc.player.getZ();
+            }
+            refreshWidgets();
+        }
+
+        private void refreshWidgets() {
+            clearWidgets();
+            float s = fit();
+            int L = left(), T = top();
+
+            // Zoom - / + / Center
+            addBtn(L, T, s, 256, 21, 32, 16, Component.literal("-"), b -> {
+                if (zoomIndex < ZOOM_BPP.length - 1) zoomIndex++;
+            });
+            addBtn(L, T, s, 290, 21, 32, 16, Component.literal("+"), b -> {
+                if (zoomIndex > 0) zoomIndex--;
+            });
+            addBtn(L, T, s, 324, 21, 49, 16, Component.translatable("academy.city_map.center"), b -> {
+                var player = Minecraft.getInstance().player;
+                if (player != null) {
+                    panX = player.getX();
+                    panZ = player.getZ();
+                    followingPlayer = true;
                 }
             });
+
+            // Layer toggles (Radar, Waypoints, Rotate, HUD)
+            addBtn(L, T, s, 256, 40, 57, 16,
+                    Component.translatable("academy.city_map.radar", showRadar ? "ON" : "OFF"),
+                    b -> { showRadar = !showRadar; refreshWidgets(); });
+            addBtn(L, T, s, 316, 40, 57, 16,
+                    Component.translatable("academy.city_map.waypoints", showWaypoints ? "ON" : "OFF"),
+                    b -> { showWaypoints = !showWaypoints; refreshWidgets(); });
+            addBtn(L, T, s, 256, 58, 57, 16,
+                    Component.translatable("academy.city_map.rotate", rotateWithPlayer ? "R" : "N"),
+                    b -> { rotateWithPlayer = !rotateWithPlayer; refreshWidgets(); });
+            addBtn(L, T, s, 316, 58, 57, 16,
+                    Component.translatable(enabled ? "academy.city_map.hud_on" : "academy.city_map.hud_off"),
+                    b -> { enabled = !enabled; refreshWidgets(); });
+
+            // Add waypoint at player + Page / Clear HUD hide
+            addBtn(L, T, s, 256, 128, 117, 16,
+                    Component.translatable("academy.city_map.add_wp"),
+                    b -> {
+                        var mc = Minecraft.getInstance();
+                        if (mc.player != null) {
+                            beginCreate(mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ());
+                        }
+                    });
+
+            if (pendingCreate) {
+                wpNameBox = new EditBox(font,
+                        L + Math.round(256 * s), T + Math.round(147 * s),
+                        Math.round(95 * s), Math.round(15 * s),
+                        Component.translatable("academy.city_map.wp_name"));
+                wpNameBox.setMaxLength(20);
+                wpNameBox.setValue("Marker " + pickX + "," + pickZ);
+                addRenderableWidget(wpNameBox);
+                addBtn(L, T, s, 353, 147, 20, 15, Component.empty(), b -> {
+                    pendingColorIdx = (pendingColorIdx + 1) % CityMapWaypoints.PALETTE.length;
+                });
+                addBtn(L, T, s, 256, 165, 57, 15, Component.translatable("academy.city_map.confirm"), b -> {
+                    var mc = Minecraft.getInstance();
+                    if (mc.level != null && wpNameBox != null) {
+                        WAYPOINTS.add(wpNameBox.getValue(), mc.level.dimension().location().toString(),
+                                pickX, pickY, pickZ, CityMapWaypoints.PALETTE[pendingColorIdx]);
+                    }
+                    pendingCreate = false;
+                    refreshWidgets();
+                });
+                addBtn(L, T, s, 316, 165, 57, 15, Component.translatable("academy.city_map.cancel"), b -> {
+                    pendingCreate = false;
+                    refreshWidgets();
+                });
+            } else {
+                var mc = Minecraft.getInstance();
+                if (mc.level != null) {
+                    List<CityMapWaypoints.Waypoint> list = WAYPOINTS.listForDimension(mc.level.dimension().location().toString());
+                    int maxPage = Math.max(0, (list.size() - 1) / 4);
+                    wpPage = Mth.clamp(wpPage, 0, maxPage);
+                    int start = wpPage * 4;
+                    for (int i = 0; i < 4 && start + i < list.size(); i++) {
+                        var wp = list.get(start + i);
+                        int rowY = 148 + i * 16;
+                        addBtn(L, T, s, 256, rowY, 96, 14, Component.literal(wp.name()), b -> {
+                            panX = wp.x() + 0.5;
+                            panZ = wp.z() + 0.5;
+                            followingPlayer = false;
+                        });
+                        addBtn(L, T, s, 354, rowY, 19, 14, Component.literal("×"), b -> {
+                            WAYPOINTS.remove(wp.id());
+                            refreshWidgets();
+                        });
+                    }
+                    if (maxPage > 0) {
+                        addBtn(L, T, s, 256, 213, 38, 14, Component.literal("<"), b -> {
+                            wpPage = Math.max(0, wpPage - 1);
+                            refreshWidgets();
+                        });
+                        addBtn(L, T, s, 297, 213, 38, 14, Component.literal(">"), b -> {
+                            wpPage = Math.min(maxPage, wpPage + 1);
+                            refreshWidgets();
+                        });
+                    }
+                }
+            }
+
+            addBtn(L, T, s, 256, 229, 117, 14, Component.translatable("academy.city_map.hide"), b -> {
+                enabled = false;
+                onClose();
+            });
         }
-        @Override public void render(GuiGraphics g,int mx,int my,float dt) {
-            renderBackground(g,mx,my,dt);
-            var mc=Minecraft.getInstance();if(mc.player==null)return;
-            long elapsed=TerminalClient.gameTime()-opened;
-            float frame=(float)TerminalTimeline.appAlpha(elapsed,0),map=(float)TerminalTimeline.appAlpha(elapsed,1),info=(float)TerminalTimeline.appAlpha(elapsed,2);
-            g.pose().pushPose();g.pose().translate(left(),top(),0);g.pose().scale(fit(),fit(),1);
-            TerminalSkin.draw(g,TerminalSkin.FRAME,0,0,W,H,(Math.round(255*frame)<<24)|0xffffff);
-            drawMap(g,mc,9,23,147,map);
+
+        private void beginCreate(int wx, int wy, int wz) {
+            pickX = wx;
+            pickY = wy;
+            pickZ = wz;
+            pendingColorIdx = (colorCycle++) % CityMapWaypoints.PALETTE.length;
+            pendingCreate = true;
+            refreshWidgets();
+        }
+
+        private void addBtn(int L, int T, float s, int x, int y, int w, int h, Component msg, Button.OnPress press) {
+            addRenderableWidget(new TerminalButton(
+                    L + Math.round(x * s), T + Math.round(y * s),
+                    Math.max(10, Math.round(w * s)), Math.max(10, Math.round(h * s)),
+                    msg, press, s, opened));
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (super.mouseClicked(mouseX, mouseY, button)) return true;
+            float s = fit();
+            double lx = (mouseX - left()) / s;
+            double ly = (mouseY - top()) / s;
+            if (lx >= MAP_X && lx < MAP_X + SCREEN_MAP_W && ly >= MAP_Y && ly < MAP_Y + SCREEN_MAP_H) {
+                if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                    dragging = true;
+                    lastDragX = mouseX;
+                    lastDragY = mouseY;
+                    return true;
+                }
+                if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                    var mc = Minecraft.getInstance();
+                    if (mc.player != null) {
+                        int[] picked = screenToWorld(lx - MAP_X, ly - MAP_Y, mc.player.getYRot());
+                        beginCreate(picked[0], STORE.getHeight(picked[0], picked[1]), picked[1]);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+            if (dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                float s = fit();
+                double sx = (mouseX - lastDragX) / s;
+                double sy = (mouseY - lastDragY) / s;
+                lastDragX = mouseX;
+                lastDragY = mouseY;
+                float bpp = blocksPerPixel();
+                double[] r = new double[2], f = new double[2];
+                var player = Minecraft.getInstance().player;
+                basis(rotateWithPlayer, player != null ? player.getYRot() : 180f, r, f);
+                panX -= (r[0] * sx - f[0] * sy) * bpp;
+                panZ -= (r[1] * sx - f[1] * sy) * bpp;
+                followingPlayer = false;
+                return true;
+            }
+            return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
+
+        @Override
+        public boolean mouseReleased(double mouseX, double mouseY, int button) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && dragging) {
+                dragging = false;
+                return true;
+            }
+            return super.mouseReleased(mouseX, mouseY, button);
+        }
+
+        @Override
+        public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+            if (scrollY > 0 && zoomIndex > 0) {
+                zoomIndex--;
+                return true;
+            }
+            if (scrollY < 0 && zoomIndex < ZOOM_BPP.length - 1) {
+                zoomIndex++;
+                return true;
+            }
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        }
+
+        private int[] screenToWorld(double sx, double sy, float yawDeg) {
+            float bpp = blocksPerPixel();
+            double[] r = new double[2], f = new double[2];
+            basis(rotateWithPlayer, yawDeg, r, f);
+            double rightSteps = (sx - SCREEN_MAP_W * 0.5) * bpp;
+            double upSteps = (SCREEN_MAP_H * 0.5 - sy) * bpp;
+            return new int[]{
+                    Mth.floor(panX + r[0] * rightSteps + f[0] * upSteps),
+                    Mth.floor(panZ + r[1] * rightSteps + f[1] * upSteps)
+            };
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mx, int my, float dt) {
+            renderBackground(g, mx, my, dt);
+            var mc = Minecraft.getInstance();
+            if (mc.player == null || mc.level == null) return;
+            if (followingPlayer) {
+                panX = mc.player.getX();
+                panZ = mc.player.getZ();
+            }
+
+            long elapsed = TerminalClient.gameTime() - opened;
+            float frame = (float) TerminalTimeline.appAlpha(elapsed, 0);
+            float mapA = (float) TerminalTimeline.appAlpha(elapsed, 1);
+            float info = (float) TerminalTimeline.appAlpha(elapsed, 2);
+
+            if (screenTex == null) {
+                screenTex = new DynamicTexture(SCREEN_MAP_W, SCREEN_MAP_H, false);
+                screenTexId = mc.getTextureManager().register("academy_city_map_screen", screenTex);
+            }
+            float bpp = blocksPerPixel();
+            fillMapTexture(screenTex, SCREEN_MAP_W, SCREEN_MAP_H, panX, panZ, bpp, rotateWithPlayer, mc.player.getYRot());
+
+            float s = fit();
+            g.pose().pushPose();
+            g.pose().translate(left(), top(), 0);
+            g.pose().scale(s, s, 1);
+
+            TerminalSkin.draw(g, TerminalSkin.FRAME, 0, 0, W, H, (Math.round(255 * frame) << 24) | 0xffffff);
+            if (mapA > 0.01f) {
+                g.setColor(1, 1, 1, mapA);
+                g.blit(screenTexId, MAP_X, MAP_Y, SCREEN_MAP_W, SCREEN_MAP_H, 0, 0, SCREEN_MAP_W, SCREEN_MAP_H, SCREEN_MAP_W, SCREEN_MAP_H);
+                g.setColor(1, 1, 1, 1);
+                drawMarkers(g, mc, MAP_X, MAP_Y, SCREEN_MAP_W, SCREEN_MAP_H, panX, panZ, bpp, rotateWithPlayer, mapA);
+            }
+
             drawing.begin(g);
             try {
-                drawing.text(title.getString(),9,4,11,0xf0efeb,frame,0);
-                drawing.text("N",151,7,8,0xc8cccb,map,2);
-                drawing.text(Component.translatable("academy.city_map.position").getString(),166,26,9,0xb5bab9,info,0);
-                drawing.text("X  "+mc.player.getBlockX(),166,44,10,0xf2f2ed,info,0);
-                drawing.text("Y  "+mc.player.getBlockY(),166,59,10,0xf2f2ed,info,0);
-                drawing.text("Z  "+mc.player.getBlockZ(),166,74,10,0xf2f2ed,info,0);
-                String facing=Component.translatable("academy.city_map."+mc.player.getDirection().getName()+"_heading").getString();
-                drawing.text(facing,166,96,10,0xd6d9d7,info,0);
-                drawing.fill(166,125,24.5,1,0xd5d7d3,info);drawing.fill(166,122,1,3,0xd5d7d3,info);
-                drawing.fill(190,122,1,3,0xd5d7d3,info);
-                drawing.text(Component.translatable("academy.city_map.scale").getString(),198,119,8,0xd5d7d3,info,0);
-            } finally {drawing.end();}
+                drawing.text(title.getString() + "  [" + ZOOM_LABELS[zoomIndex] + "]", 9, 5, 10, 0xf0efeb, frame, 0);
+                drawing.text(rotateWithPlayer ? "ROT" : "N↑", MAP_X + SCREEN_MAP_W - 2, 7, 8, 0xc8cccb, mapA, 2);
+
+                // Player telemetry block (right sidebar y = 78..124)
+                drawing.text("X " + mc.player.getBlockX() + "  Y " + mc.player.getBlockY() + "  Z " + mc.player.getBlockZ(),
+                        256, 78, 8.5, 0xf2f2ed, info, 0);
+                String facing = Component.translatable("academy.city_map." + mc.player.getDirection().getName() + "_heading").getString();
+                drawing.text(facing + " · " + clockText(mc.level) + " · " + biomeName(mc.level, mc.player.blockPosition()),
+                        256, 91, 8, 0xb7c6c9, info, 0);
+
+                // Scale bar (32 px = round(32 * bpp) blocks)
+                int scaleBlocks = Math.round(32 * bpp);
+                drawing.fill(256, 114, 32, 1, 0xd5d7d3, info);
+                drawing.fill(256, 111, 1, 3, 0xd5d7d3, info);
+                drawing.fill(287, 111, 1, 3, 0xd5d7d3, info);
+                drawing.text(scaleBlocks + "m", 294, 108, 8, 0xd5d7d3, info, 0);
+
+                // Hover cursor world coordinates & nearest entity/waypoint info at bottom bar (y=224..240)
+                double lx = (mx - left()) / s;
+                double ly = (my - top()) / s;
+                String statusLine;
+                if (lx >= MAP_X && lx < MAP_X + SCREEN_MAP_W && ly >= MAP_Y && ly < MAP_Y + SCREEN_MAP_H) {
+                    int[] wpos = screenToWorld(lx - MAP_X, ly - MAP_Y, mc.player.getYRot());
+                    int hy = STORE.getHeight(wpos[0], wpos[1]);
+                    String nearLabel = findNearestHover(mc, lx - MAP_X, ly - MAP_Y, bpp);
+                    statusLine = nearLabel != null
+                            ? nearLabel
+                            : String.format("X %d  Y %d  Z %d   (%s)", wpos[0], hy, wpos[1],
+                            Component.translatable("academy.city_map.rc_hint").getString());
+                } else {
+                    statusLine = Component.translatable("academy.city_map.surface").getString();
+                }
+                drawing.text(statusLine, 9, 224, 7.5, 0xd2d8da, info, 0);
+
+                if (pendingCreate) {
+                    int col = CityMapWaypoints.PALETTE[pendingColorIdx];
+                    drawing.fill(355, 149, 16, 11, col, 1.0f);
+                }
+            } finally {
+                drawing.end();
+            }
+
             g.pose().popPose();
-            for(var widget:renderables) widget.render(g,mx,my,dt);
+            for (var widget : renderables) {
+                widget.render(g, mx, my, dt);
+            }
         }
-        @Override public boolean isPauseScreen(){return false;}
+
+        private String findNearestHover(Minecraft mc, double sx, double sy, float bpp) {
+            double[] r = new double[2], f = new double[2];
+            basis(rotateWithPlayer, mc.player.getYRot(), r, f);
+            double bestDist = 7.5;
+            String bestText = null;
+            String dim = mc.level.dimension().location().toString();
+            if (showWaypoints) {
+                for (var wp : WAYPOINTS.listForDimension(dim)) {
+                    if (!wp.visible()) continue;
+                    double dx = (wp.x() + 0.5) - panX, dz = (wp.z() + 0.5) - panZ;
+                    double wx = SCREEN_MAP_W * 0.5 + (dx * r[0] + dz * r[1]) / bpp;
+                    double wy = SCREEN_MAP_H * 0.5 - (dx * f[0] + dz * f[1]) / bpp;
+                    double d = Math.hypot(wx - sx, wy - sy);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        int meters = (int) Math.round(Math.hypot(wp.x() - mc.player.getX(), wp.z() - mc.player.getZ()));
+                        bestText = wp.name() + " (" + wp.x() + ", " + wp.z() + " · " + meters + "m)";
+                    }
+                }
+            }
+            if (showRadar) {
+                for (Entity e : mc.level.entitiesForRendering()) {
+                    if (e == mc.player || !e.isAlive() || entityColor(e) == 0) continue;
+                    double dx = e.getX() - panX, dz = e.getZ() - panZ;
+                    double ex = SCREEN_MAP_W * 0.5 + (dx * r[0] + dz * r[1]) / bpp;
+                    double ey = SCREEN_MAP_H * 0.5 - (dx * f[0] + dz * f[1]) / bpp;
+                    double d = Math.hypot(ex - sx, ey - sy);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        int meters = (int) Math.round(mc.player.distanceTo(e));
+                        bestText = e.getDisplayName().getString() + " · " + meters + "m";
+                    }
+                }
+            }
+            return bestText;
+        }
+
+        @Override
+        public void removed() {
+            if (screenTexId != null) {
+                Minecraft.getInstance().getTextureManager().release(screenTexId);
+            }
+            screenTex = null;
+            screenTexId = null;
+            super.removed();
+        }
+
+        @Override
+        public boolean isPauseScreen() { return false; }
+    }
+
+    private static final class TerminalButton extends Button {
+        private final float scale;
+        private final long opened;
+
+        TerminalButton(int x, int y, int w, int h, Component msg, OnPress press, float scale, long opened) {
+            super(x, y, w, h, msg, press, message -> message.get());
+            this.scale = scale;
+            this.opened = opened;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {
+            float a = (float) TerminalTimeline.appAlpha(TerminalClient.gameTime() - opened, 2);
+            if (a <= 0) return;
+            int color = (Math.round(a * 255) << 24) | 0xffffff;
+            TerminalSkin.draw(g, isHoveredOrFocused() ? TerminalSkin.SELECTED : TerminalSkin.FRAME,
+                    getX(), getY(), getWidth(), getHeight(), color);
+            var d = TerminalSkin.FONT;
+            d.begin(g);
+            try {
+                String txt = getMessage().getString();
+                double fontSize = Math.max(6.5, 7.5 * scale);
+                d.text(txt, getX() + getWidth() * 0.5, getY() + getHeight() * 0.22, fontSize, 0xf1f1ec, a, 1);
+            } finally {
+                d.end();
+            }
+        }
     }
 }

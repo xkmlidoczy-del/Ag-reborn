@@ -1,5 +1,14 @@
 # 状态 / Status
 
+## 2026-12-11 终端都市地图（CityMap V2）现代重制（阶段 1，`feat/city-map-v2`）
+
+- **范围与约束**：仅升级客户端都市地图应用（`CityMapStore.java`、`CityMapWaypoints.java`、`CityMap.java`、`TerminalClient.java` 快捷键挂载及中英语言键），未修改 `TerminalHud`、`TerminalPointerInput` 等经典终端核心逻辑，严守 `serverClassloadingTest` 隔离约束。
+- **核心升级**：
+  - **1:1 分块高程缓存与持久化**：`CityMapStore` 按 `16×16` 区块 LRU（上限 1,024 区块）采样地表，加入北/西高程差坡度明暗、水深渐变与建筑/道路区分，探索记录与路标按世界+维度持久化至 `academy_city_map/`。
+  - **路标与自动死亡点**：`CityMapWaypoints` 支持右键点击大地图任意点打点、6 色切换、列表定位/删除及玩家死亡位置自动更新。
+  - **HUD 与大地图交互**：小地图升级至 `88×88` 分辨率，支持 `0.5× / 1× / 2× / 4×` 四档缩放、北向上/视角旋转切换、分层实体雷达（剧情角色/城市 NPC/玩家/敌对/友好）、边缘方向路标提示，以及坐标+生物群系+游戏时间显示；大地图支持左键拖拽漫游、滚轮缩放、光标悬停探测及快捷按键（`M` 开关、`N` 打点、`]` 缩放）。
+- **验证**：`./gradlew --offline classes testClasses test serverClassloadingTest terminalClientIntegrationTest terminalInputRegressionTest terminalAcceptanceProjectionTest respawnSoftlockTest cityMapLogicTest jarJar assemble` 通过（`BUILD SUCCESSFUL in 46s`），新增 `CityMapLogicTest` 11 checks PASS，全部既有 `terminal*` 校验与 `serverClassloadingTest`（2,374 类）零回归。
+
 ## 2026-12-11 V6.5 光线渲染与着色器架构精修（`feat/v6-grand-vfx-phase5`）
 
 - **范围与目标**：在 Phase 1–4 基础上继续仅针对客户端渲染管线与短板视觉开展精修，战斗伤害、领域恢复与死亡防卡死逻辑零改动。

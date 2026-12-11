@@ -3995,5 +3995,21 @@
   "menu.academy.fish_computer.analysis": "Analysis",
   "menu.academy.fish_computer.thinking": "Thinking",
   "key.academy.toggle_ability_vitals": "Toggle Academy health and shield HUD",
-  "death.attack.academy.erasure": "%1$s was erased by %2$s"
+  "death.attack.academy.erasure": "%1$s was erased by %2$s",
+  "key.academy.city_map.open": "Toggle City Map",
+  "key.academy.city_map.waypoint": "Quick Add Waypoint",
+  "key.academy.city_map.zoom": "Cycle Map Zoom",
+  "academy.city_map.center": "Center",
+  "academy.city_map.radar": "Radar %s",
+  "academy.city_map.waypoints": "Pins %s",
+  "academy.city_map.rotate": "Mode %s",
+  "academy.city_map.hud_on": "HUD On",
+  "academy.city_map.hud_off": "HUD Off",
+  "academy.city_map.add_wp": "+ Pin Here",
+  "academy.city_map.wp_name": "Waypoint Name",
+  "academy.city_map.confirm": "Save",
+  "academy.city_map.cancel": "Cancel",
+  "academy.city_map.death_point": "Last Death",
+  "academy.city_map.wp_added": "Added waypoint %s (%d, %d)",
+  "academy.city_map.rc_hint": "Drag to pan · Scroll to zoom · Right-click to pin"
 }

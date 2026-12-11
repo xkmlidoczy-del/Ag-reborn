@@ -33,7 +33,7 @@ public final class TerminalClient {
     private static ClassicTerminalDrawing installDrawing;
     private TerminalClient(){}
     public static void registerEvents(IEventBus bus){bus.addListener(TerminalClient::registerKeys);}
-    public static void registerKeys(RegisterKeyMappingsEvent event){event.register(OPEN);}
+    public static void registerKeys(RegisterKeyMappingsEvent event){event.register(OPEN);CityMap.registerKeys(event);}
     public static void receive(TerminalState snapshot,String effect){
         session();
         if(snapshot==null)return;state=snapshot;
@@ -77,6 +77,7 @@ public final class TerminalClient {
         session();Minecraft mc=Minecraft.getInstance();boolean allowed=mc.player!=null&&mc.level!=null&&mc.screen==null&&frequency==null;
         if(KEY.update(physicalDown(),allowed))openTerminal();while(OPEN.consumeClick()){}
         CityMap.tick(mc);
+        CityMap.handleHotkeys(mc, state.terminalInstalled()&&state.isInstalled("city_map"), ()->{if(terminal!=null){terminal.release();terminal=null;}});
         long now=gameTime();if(frequency!=null&&frequency.tick(now)){frequency.close();frequency=null;}
     }
     private static boolean physicalDown(){var mc=Minecraft.getInstance();var key=OPEN.getKey();if(key.getType()==com.mojang.blaze3d.platform.InputConstants.Type.MOUSE)return key.getValue()>=0&&GLFW.glfwGetMouseButton(mc.getWindow().getWindow(),key.getValue())==GLFW.GLFW_PRESS;if(key.getType()==com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM)return key.getValue()>=0&&com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow().getWindow(),key.getValue());return OPEN.isDown();}
