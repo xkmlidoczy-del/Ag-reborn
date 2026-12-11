@@ -162,15 +162,28 @@ public final class RosterGrandFx {
             }
             return true;
         }
-        if (cue.cue() == Payloads.Cue.FIELD) return false;
-        double radius = (.25 + .38 * t) * (heart ? 1.2 : .86);
-        Vec3 center = to.add(0, .22, 0);
+        if (cue.cue() == Payloads.Cue.FIELD) {
+            if (!mitsuari && !heart) {
+                BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.22, 0), new Vec3(0, 1, 0),
+                        1.45 + t * 1.1, BioFlipbookParticles.Atlas.SACRED_SIGIL, t, t * 2.2f, solid, alpha * 0.68f, true);
+                BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.3, 0), Vec3.ZERO, 1.15, t * 1.8f,
+                        BioFlipbookParticles.Atlas.STARDUST_GLOW, t, core, alpha * 0.74f, true);
+                return true;
+            }
+            return false;
+        }
+        double radius = (.36 + .52 * t) * (heart ? 1.2 : 1.0);
+        Vec3 center = to.add(0, .85, 0);
         Vec3 normal = from.distanceToSqr(to) > .012 ? from.subtract(to).normalize() : new Vec3(0, 1, 0);
-        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, normal, radius * .77, radius, .06,
-                heart ? 8 : 10, age * .028f, solid, core, false, alpha * .78f);
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, normal, radius * .72, radius, .07,
+                heart ? 8 : 14, age * .028f, solid, core, true, alpha * .84f);
+        if (!mitsuari && !heart) {
+            BioFlipbookParticles.ring(buffers, pose, center, new Vec3(0, 1, 0),
+                    1.25 + t * 1.2, BioFlipbookParticles.Atlas.SACRED_SIGIL, t, t * 2.6f, solid, alpha * 0.72f, true);
+        }
         drawOrbitDiamonds(buffers, pose, center, radius * .67, heart ? 2 : 4, age * .25, solid, core, alpha * .80f);
-        BioFlipbookParticles.billboard(buffers, pose, center, Vec3.ZERO, radius * 0.82, t * 1.4f,
-                BioFlipbookParticles.Atlas.STARDUST_GLOW, t, core, alpha * 0.54f * (1.0f - t * 0.4f), true);
+        BioFlipbookParticles.billboard(buffers, pose, center, Vec3.ZERO, Math.max(1.1, radius * 1.15), t * 1.4f,
+                BioFlipbookParticles.Atlas.STARDUST_GLOW, t, core, alpha * 0.68f * (1.0f - t * 0.35f), true);
         return true;
     }
 

@@ -158,27 +158,34 @@ public final class SplineRibbonMesh {
         for (int i = 0; i < m - 1; i++) {
             Vec3 mid = curve.get(i);
             Vec3 nTop = normalsTop[i];
+            boolean glow = BioGrandMaterial.glowEnabled();
             int cSolidTop = BioGrandMaterial.shadeAnalytical(nTop.x, nTop.y, nTop.z, mid, solidRgb, coreRgb, 2.2, 1.0f);
             int cSolidBot = BioGrandMaterial.shadeAnalytical(-nTop.x, -nTop.y, -nTop.z, mid, solidRgb, sheathRgb, 2.2, 1.0f);
-            // Narrow solid metallic/crystalline spine (always visible even with glow off)
-            Vec3 sL0 = curve.get(i).lerp(leftEdge[i], 0.24), sR0 = curve.get(i).lerp(rightEdge[i], 0.24);
-            Vec3 sL1 = curve.get(i + 1).lerp(leftEdge[i + 1], 0.24), sR1 = curve.get(i + 1).lerp(rightEdge[i + 1], 0.24);
+            // Narrow solid metallic/crystalline spine (compact when glow is enabled so soft bloom leads)
+            double spineSpan = glow ? 0.14 : 0.24;
+            Vec3 sL0 = curve.get(i).lerp(leftEdge[i], spineSpan), sR0 = curve.get(i).lerp(rightEdge[i], spineSpan);
+            Vec3 sL1 = curve.get(i + 1).lerp(leftEdge[i + 1], spineSpan), sR1 = curve.get(i + 1).lerp(rightEdge[i + 1], spineSpan);
             quad(solid, pose, sL0, topSpine[i], topSpine[i + 1], sL1, cSolidTop);
             quad(solid, pose, topSpine[i], sR0, sR1, topSpine[i + 1], cSolidTop);
             quad(solid, pose, sR0, botSpine[i], botSpine[i + 1], sR1, cSolidBot);
             quad(solid, pose, botSpine[i], sL0, sL1, botSpine[i + 1], cSolidBot);
 
-            // Outer Dark-Sheath diamond bevel
-            int cSheath = BioGrandMaterial.argb(sheathRgb, alpha * 0.76f, mid);
-            quad(sheath, pose, leftEdge[i], topSpine[i], topSpine[i + 1], leftEdge[i + 1], cSheath);
-            quad(sheath, pose, topSpine[i], rightEdge[i], rightEdge[i + 1], topSpine[i + 1], cSheath);
-            quad(sheath, pose, rightEdge[i], botSpine[i], botSpine[i + 1], rightEdge[i + 1], cSheath);
-            quad(sheath, pose, botSpine[i], leftEdge[i], leftEdge[i + 1], botSpine[i + 1], cSheath);
+            // Feathered Dark-Sheath diamond bevel (0 alpha at outer wings, translucent on central ridge)
+            int cSpine = BioGrandMaterial.argb(sheathRgb, alpha * 0.62f, mid);
+            int cEdge = BioGrandMaterial.argb(sheathRgb, 0.0f, mid);
+            quadGrad(sheath, pose, leftEdge[i], leftEdge[i + 1], topSpine[i + 1], topSpine[i], cEdge, cSpine);
+            quadGrad(sheath, pose, rightEdge[i], rightEdge[i + 1], topSpine[i + 1], topSpine[i], cEdge, cSpine);
+            quadGrad(sheath, pose, rightEdge[i], rightEdge[i + 1], botSpine[i + 1], botSpine[i], cEdge, cSpine);
+            quadGrad(sheath, pose, leftEdge[i], leftEdge[i + 1], botSpine[i + 1], botSpine[i], cEdge, cSpine);
 
-            // Inner HDR Bright-Core razor edge
+            // Feathered HDR Bright-Core razor edge (triggers Bloom & smoothly fades to edge = 0)
             if (core != null) {
-                int cCore = BioGrandMaterial.argb(coreRgb, alpha * 0.92f, mid);
-                quad(core, pose, coreLeft[i], coreRight[i], coreRight[i + 1], coreLeft[i + 1], cCore);
+                Vec3 coreCenter0 = topSpine[i].lerp(botSpine[i], 0.5);
+                Vec3 coreCenter1 = topSpine[i + 1].lerp(botSpine[i + 1], 0.5);
+                int cCoreCenter = BioGrandMaterial.emissiveArgb(coreRgb, alpha * 0.92f, mid);
+                int cCoreEdge = BioGrandMaterial.argb(coreRgb, 0.0f, mid);
+                quadGrad(core, pose, coreLeft[i], coreLeft[i + 1], coreCenter1, coreCenter0, cCoreEdge, cCoreCenter);
+                quadGrad(core, pose, coreRight[i], coreRight[i + 1], coreCenter1, coreCenter0, cCoreEdge, cCoreCenter);
             }
         }
     }
@@ -191,6 +198,17 @@ public final class SplineRibbonMesh {
         v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(col);
         v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(col);
         v.addVertex(pose, (float) d.x, (float) d.y, (float) d.z).setColor(col);
+    }
+
+    private static void quadGrad(VertexConsumer v, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
+                                 int colAB, int colCD) {
+        v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(colAB);
+        v.addVertex(pose, (float) b.x, (float) b.y, (float) b.z).setColor(colAB);
+        v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(colCD);
+
+        v.addVertex(pose, (float) a.x, (float) a.y, (float) a.z).setColor(colAB);
+        v.addVertex(pose, (float) c.x, (float) c.y, (float) c.z).setColor(colCD);
+        v.addVertex(pose, (float) d.x, (float) d.y, (float) d.z).setColor(colCD);
     }
 
     private SplineRibbonMesh() {}

@@ -1,5 +1,17 @@
 # 状态 / Status
 
+## 2026-12-11 V6.5 光线渲染与着色器架构精修（`feat/v6-grand-vfx-phase5`）
+
+- **范围与目标**：在 Phase 1–4 基础上继续仅针对客户端渲染管线与短板视觉开展精修，战斗伤害、领域恢复与死亡防卡死逻辑零改动。
+- **渲染管线与着色器升级**：
+  - `volumetric_plasma_flow.fsh` 重写径向羽化遮罩与白炽高热梯度，消除光束与能量面片的 45% 硬切边缘。
+  - `bio_kawase_blur.fsh`、`bio_kawase_blur.json`、`bio_bloom_composite.json` 与新增 `bio_cinema_grade.json`（由 `BioCosmicShaders.cinemaGradeShader()` 注册）将单层 Bloom 升级为 4 级 Dual-Kawase 金字塔（真彩 `after - before` 差异掩码 + 5-Tap 下采样 + 8-Tap Tent 上采样），并联动 `BioCinemaDirector.cinemaDim()` 在白昼为 T4–T7 技能增加电影压暗与暗角反差。
+  - `SplineRibbonMesh.drawVolumetricRibbon` 与 `GrandMeshKit.prismaticBeamTube` 完成横截面 0-alpha 羽化与交叉光晕强化。
+  - 重点补强 `OthinusSky`（`gungnir` 扩展 `IMPACT`/`FIELD` 贯天星神枪光柱、`othinus_sky_crossbow` 加粗）、`PrototypeGrandFx`（`railgun` 加粗与炮口焰）、`ApexGrandFx`（一方 `vector_guard`/`choker_calculate` 矢量偏转轨道环、垣根 6 片发光纯白羽翼、艾华斯 5 格黄金-铂白双翼、安娜 `rose_spell`）及 `RosterGrandFx`（食蜂锁定波纹）。
+- **验证与归档（JAR SHA-256 `62cc35c016c7e446b208ad8fcb4aa35efd45a7a76dde7c39bc1d9ef6df75c61c`）**：
+  - GL 4.1 Metal `compile_shaders` 校验 `bio_kawase_blur.fsh` 与 `volumetric_plasma_flow.fsh` 均 `LINK_OK`；Gradle 离线全套验证通过（`BUILD SUCCESSFUL in 1m 29s`）。
+  - 实机 12 项核心战斗规则回归 `edge-new-v65`（`confirmed: 12`、`process 0`）、`v65-low` 降级检验（`Exit 0`、`REVIEW_DONE`）及 29 项高清 `showcase`（`29/29`、`process 0`）全部通过，对比图已归档至 `/Volumes/Lenovo/animation/output/Ag重生_V6.5_光线与着色器精修验收_20261211/V6.5_前后实机对比.jpg`，交付包归档至 `/Volumes/Lenovo/ACA_0.81.2/delivery/Ag重生_a3.87-v6.5_光线与着色器精修_20261211/`。
+
 ## 2026-12-11 全角色特效与演出 V6 最高标准升级（Phase 1–4）
 
 - **分支栈与范围**：基于 `gemini/domain-remake-20261128`（`6d4b1ea2`）依次完成 `feat/v6-grand-vfx-phase1` → `phase2` → `phase3` → `phase4`；严格保持全部战斗伤害数值、领域恢复（`changed=0`）与死亡防卡死逻辑零改动。

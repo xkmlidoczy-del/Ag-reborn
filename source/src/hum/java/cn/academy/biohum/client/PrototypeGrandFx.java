@@ -263,10 +263,19 @@ public final class PrototypeGrandFx {
                     if (dist < 0.15) return true;
                     Vec3 dir = to.subtract(from).scale(1.0 / dist);
 
-                    double coreR = 0.095 * (1.0 - 0.42 * t) * envelope;
-                    double jacketR = 0.31 * (1.0 - 0.36 * t) * envelope;
+                    double coreR = 0.165 * (1.0 - 0.36 * t) * envelope;
+                    double jacketR = 0.54 * (1.0 - 0.32 * t) * envelope;
                     GrandMeshKit.prismaticBeamTube(buffers, pose, from, to,
-                            coreR, jacketR, 10, 0xffb347, 0x8f3908, 0xfff8dc, stepT, alpha * 0.92f);
+                            coreR, jacketR, 12, 0xffb347, 0x8f3908, 0xfff8dc, stepT, alpha * 0.94f);
+                    BioFlipbookParticles.billboard(buffers, pose, from.add(dir.scale(0.35)), from,
+                            (1.1 + 0.6 * t) * envelope, t * 2.2f, BioFlipbookParticles.Atlas.PLASMA_FLAME, t,
+                            0xffae42, alpha * 0.85f, true);
+                    BioFlipbookParticles.billboard(buffers, pose, from.add(dir.scale(0.35)), from,
+                            1.25 * envelope, -t * 1.6f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t,
+                            0xfff5d6, alpha * 0.88f, true);
+                    BioFlipbookParticles.ring(buffers, pose, from.add(dir.scale(0.45)), dir,
+                            (0.95 + t * 1.6) * envelope, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f,
+                            0xffc266, alpha * 0.82f, true);
 
                     if (highOutput) {
                         GrandMeshKit.railgunWakeFins(buffers, pose, from, dir, dist, t, alpha);
@@ -341,6 +350,8 @@ public final class PrototypeGrandFx {
             if (cue.cue() == Payloads.Cue.BEAM) {
                 GrandMeshKit.fractalLightningTree(buffers, pose, from, to, 0.36, cue.step() + 11,
                         0x7ccbff, 0x163f73, 0xf5fcff, stepT * 18.0f, alpha * 0.92f);
+                BioFlipbookParticles.axialQuad(buffers, pose, from, to, 0.34,
+                        BioFlipbookParticles.Atlas.CEL_ARC, t, 0x99dcff, alpha * 0.78f, true);
                 return true;
             }
             if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.WALL) {

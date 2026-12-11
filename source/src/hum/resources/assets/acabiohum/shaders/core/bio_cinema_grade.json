@@ -1,0 +1,29 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "dstcolor",
+        "dstrgb": "0",
+        "srcalpha": "0",
+        "dstalpha": "1"
+    },
+    "vertex": "acabiohum:bio_kawase_blur",
+    "fragment": "acabiohum:bio_kawase_blur",
+    "attributes": [
+        "Position",
+        "UV0",
+        "Color"
+    ],
+    "samplers": [
+        { "name": "SourceTex" },
+        { "name": "PreSceneTex" }
+    ],
+    "uniforms": [
+        { "name": "Texel", "type": "float", "count": 2, "values": [ 0.001, 0.001 ] },
+        { "name": "BlurOffset", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Mode", "type": "float", "count": 1, "values": [ 4.0 ] },
+        { "name": "Threshold", "type": "float", "count": 1, "values": [ 0.24 ] },
+        { "name": "BloomIntensity", "type": "float", "count": 1, "values": [ 0.72 ] },
+        { "name": "CinemaDim", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "CinemaTint", "type": "float", "count": 3, "values": [ 0.35, 0.35, 0.45 ] }
+    ]
+}

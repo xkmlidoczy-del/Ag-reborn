@@ -1085,6 +1085,8 @@ public final class GrandMeshKit {
 
         var solid = buffers.getBuffer(BioGrandMaterial.IRIS_SOLID_SCULPT);
         var sheath = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
+        boolean glow = BioGrandMaterial.glowEnabled();
+        double coreRad = (glow ? 0.68 : 1.0) * coreRadius * solidScale;
 
         int spanSlices = Math.max(1, Math.min(24, (int) Math.ceil(len / 4.0)));
         for (int s = 0; s < spanSlices; s++) {
@@ -1100,24 +1102,40 @@ public final class GrandMeshKit {
                 Vec3 r0 = u.scale(Math.cos(a0)).add(w.scale(Math.sin(a0)));
                 Vec3 r1 = u.scale(Math.cos(a1)).add(w.scale(Math.sin(a1)));
 
-                int colSolid = BioGrandMaterial.shadeAnalytical(r0.x, r0.y, r0.z, c0, solidRgb, coreRgb, 1.8, 1.0f);
-                quad(solid, pose, c0.add(r0.scale(coreRadius*solidScale)), c0.add(r1.scale(coreRadius*solidScale)),
-                        c1.add(r1.scale(coreRadius*solidScale)), c1.add(r0.scale(coreRadius*solidScale)), colSolid);
+                int colSolid = glow
+                        ? BioGrandMaterial.shadeAnalytical(r0.x, r0.y, r0.z, c0, coreRgb, 0xffffff, 1.4, 1.0f)
+                        : BioGrandMaterial.shadeAnalytical(r0.x, r0.y, r0.z, c0, solidRgb, coreRgb, 1.8, 1.0f);
+                quad(solid, pose, c0.add(r0.scale(coreRad)), c0.add(r1.scale(coreRad)),
+                        c1.add(r1.scale(coreRad)), c1.add(r0.scale(coreRad)), colSolid);
 
                 // The opaque core provides thickness. Only near-facing energy panels need blending.
                 if(r0.add(r1).dot(mid)>.05)continue;
-                int colSh0 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.46f, c0);
-                int colSh1 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.46f, c1);
+                int colSh0 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.28f, c0);
+                int colSh1 = BioGrandMaterial.argb(sheathRgb, sliceAlpha * 0.28f, c1);
                 quadGrad(sheath, pose, c0.add(r0.scale(jacketRadius)), c0.add(r1.scale(jacketRadius)),
                         c1.add(r1.scale(jacketRadius)), c1.add(r0.scale(jacketRadius)), colSh0, colSh1);
 
-                double hr = coreRadius * 1.48;
+                double hr = coreRadius * 1.55;
                 BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
                         c0.add(r0.scale(hr)), c1.add(r0.scale(hr)),
                         c1.add(r1.scale(hr)), c0.add(r1.scale(hr)),
                         (float) (q0 * 3.0), (float) i / facets, (float) (q1 * 3.0), (float) (i + 1) / facets,
-                        coreRgb, solidRgb, sliceAlpha * 0.72f);
+                        coreRgb, solidRgb, sliceAlpha * 0.78f);
             }
+        }
+        // Crossed volumetric plasma sheaths + camera-aligned soft glow spine so beams have smooth outer halo at any angle
+        if (glow) {
+            double haloR = jacketRadius * 1.42;
+            Vec3 pu = u.scale(haloR);
+            Vec3 pw = w.scale(haloR);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
+                    fromCamRel.subtract(pu), fromCamRel.add(pu), toCamRel.add(pu), toCamRel.subtract(pu),
+                    0f, 0f, (float) Math.max(1.0, len * 0.25), 1f, coreRgb, solidRgb, alpha * 0.64f);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
+                    fromCamRel.subtract(pw), fromCamRel.add(pw), toCamRel.add(pw), toCamRel.subtract(pw),
+                    0f, 0f, (float) Math.max(1.0, len * 0.25), 1f, coreRgb, solidRgb, alpha * 0.64f);
+            BioFlipbookParticles.axialQuad(buffers, pose, fromCamRel, toCamRel, jacketRadius * 1.35,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, (phase * 0.25f) % 1.0f, solidRgb, alpha * 0.42f, true);
         }
 
         int coilPts = Math.max(8, Math.min(40, (int) (len * 1.3)));

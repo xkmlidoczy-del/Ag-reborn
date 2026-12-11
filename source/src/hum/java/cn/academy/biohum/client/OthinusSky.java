@@ -209,63 +209,72 @@ public final class OthinusSky {
             return true;
         }
 
-        // 3. Sky Crossbow 10 Celestial Bolts
+        // 3. Sky Crossbow 10 Celestial Bolts (1.5x thicker crisp shafts)
         if (cue.skill().equals("othinus_sky_crossbow") && cue.step() >= 0
                 && (cue.cue() == Payloads.Cue.BEAM || cue.cue() == Payloads.Cue.REFLECT)) {
             boolean tenth = cue.step() == 9;
             GrandMeshKit.prismaticBeamTube(buffers, pose, from.lerp(to, time * 0.45), to,
-                    tenth ? 0.22 : 0.13, tenth ? 0.64 : 0.38, 8,
-                    tenth ? 0xffbe42 : 0xc8b6ff, 0x2d1e59, 0xffffff, time * 6f, alpha * 0.90f);
+                    tenth ? 0.34 : 0.20, tenth ? 0.96 : 0.58, 10,
+                    tenth ? 0xffbe42 : 0xc8b6ff, 0x2d1e59, 0xffffff, time * 6f, alpha * 0.92f);
             GrandMeshKit.machShockCone(buffers, pose, to, from.subtract(to).normalize(),
-                    tenth ? 3.8 : 2.1, 0.24, tenth ? 2.9 : 1.55, 16,
-                    0xffd166, 0x3b2366, 0xffffff, alpha * 0.82f);
+                    tenth ? 4.4 : 2.5, 0.28, tenth ? 3.4 : 1.9, 16,
+                    0xffd166, 0x3b2366, 0xffffff, alpha * 0.84f);
             BioFlipbookParticles.billboard(buffers, pose, to, to,
-                    tenth ? 2.8 : 1.5, time * 2.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, time,
-                    tenth ? 0xffe48f : 0xd8c8ff, alpha * 0.86f, true);
+                    tenth ? 3.2 : 1.8, time * 2.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, time,
+                    tenth ? 0xffe48f : 0xd8c8ff, alpha * 0.88f, true);
             return true;
         }
 
-        // 4. Spiral Golden Rune Spear Gungnir (V6 3-Act: Sky Sigils + True-Refraction Spiral Shroud + Impact Shockwave)
-        if (cue.skill().equals("gungnir") && (cue.cue() == Payloads.Cue.MOVE || cue.cue() == Payloads.Cue.BEAM)) {
-            Vec3 delta = to.subtract(from);
-            double dist = Math.max(2.0, delta.length());
+        // 4. Spiral Golden Rune Spear Gungnir (V6.5: Full MOVE/BEAM/IMPACT/FIELD + Heaven-Shattering Pillar & Sigils)
+        if (cue.skill().equals("gungnir") && (cue.cue() == Payloads.Cue.MOVE || cue.cue() == Payloads.Cue.BEAM
+                || cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.FIELD)) {
+            Vec3 origin = cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.FIELD
+                    ? to.add(0, 18.0, 0) : from;
+            Vec3 delta = to.subtract(origin);
+            double dist = Math.max(4.0, delta.length());
             Vec3 dir = delta.scale(1.0 / dist);
-            Vec3 tip = cue.cue() == Payloads.Cue.MOVE ? from.lerp(to, Math.min(1f, 0.12f + time * 0.88f)) : to;
-            Vec3 tail = tip.subtract(dir.scale(Math.min(16.0, dist * 0.82)));
+            Vec3 tip = cue.cue() == Payloads.Cue.MOVE ? origin.lerp(to, Math.min(1f, 0.18f + time * 0.82f)) : to;
+            Vec3 tail = tip.subtract(dir.scale(Math.min(20.0, dist * 0.88)));
 
-            // Act I: Counter-rotating celestial rune rings behind launch origin & overhead
-            BioFlipbookParticles.ring(buffers, pose, from.add(dir.scale(0.9)), dir,
-                    2.6 + time * 1.4, BioFlipbookParticles.Atlas.SACRED_SIGIL, time, time * 2.6f,
-                    0xffd166, alpha * 0.86f, true);
-            BioFlipbookParticles.ring(buffers, pose, from.add(0, 7.5, 0), new Vec3(0, 1, 0),
-                    5.2 + time * 2.2, BioFlipbookParticles.Atlas.SACRED_SIGIL, (time + 0.5f) % 1.0f, -time * 1.8f,
-                    0xc8b6ff, alpha * 0.72f, true);
+            // Act I: Triple counter-rotating celestial rune circles (caster, mid-sky & ground impact)
+            BioFlipbookParticles.ring(buffers, pose, origin.add(dir.scale(0.9)), dir,
+                    3.4 + time * 1.8, BioFlipbookParticles.Atlas.SACRED_SIGIL, time, time * 2.6f,
+                    0xffd166, alpha * 0.90f, true);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 11.5, 0), new Vec3(0, 1, 0),
+                    7.2 + time * 2.8, BioFlipbookParticles.Atlas.SACRED_SIGIL, (time + 0.5f) % 1.0f, -time * 1.8f,
+                    0xc8b6ff, alpha * 0.80f, true);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.20, 0), new Vec3(0, 1, 0),
+                    4.2 + time * 5.2, BioFlipbookParticles.Atlas.SACRED_SIGIL, time, time * 2.0f,
+                    0xffb703, alpha * 0.86f, true);
 
-            // Act II: Massive dual-core lance + true screen-space spatial distortion spiral sheath
-            GrandMeshKit.prismaticBeamTube(buffers, pose, tail, tip, 0.22, 0.64, 10,
-                    0xf4b942, 0x6e3b0c, 0xfffff0, time * 8f, alpha * 0.94f);
+            // Act II: Massive dual-core spear pillar + feathered volumetric plasma column + spatial tear sheath
+            GrandMeshKit.prismaticBeamTube(buffers, pose, tail, tip, 0.42, 1.25, 12,
+                    0xf4b942, 0x4b1d70, 0xfffff4, time * 8f, alpha * 0.95f);
             Vec3 perpA = GrandMeshKit.orthoA(dir);
             Vec3 perpB = dir.cross(perpA).normalize();
+            Vec3 pSpan = perpA.scale(1.55);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose, tail.subtract(pSpan), tail.add(pSpan),
+                    tip.add(pSpan), tip.subtract(pSpan), 0f, 0f, 2.5f, 1f, 0xfff3c2, 0xb87dff, alpha * 0.78f);
             for (int r = 0; r < 2; r++) {
                 double ang = time * 6.0 + r * Math.PI * 0.5;
-                Vec3 offset = perpA.scale(Math.cos(ang) * 0.95).add(perpB.scale(Math.sin(ang) * 0.95));
+                Vec3 offset = perpA.scale(Math.cos(ang) * 1.35).add(perpB.scale(Math.sin(ang) * 1.35));
                 BioCosmicShaders.quadRefraction(buffers, pose,
                         tail.subtract(offset), tail.add(offset),
                         tip.add(offset), tip.subtract(offset),
-                        0f, 0f, 1f, 1f, 0xe8d5ff, alpha * 0.74f);
+                        0f, 0f, 1f, 1f, 0xe8d5ff, alpha * 0.72f);
             }
             GrandMeshKit.machShockCone(buffers, pose, tip, dir.scale(-1.0),
-                    3.8, 0.18, 2.4 + time * 1.5, 16, 0xffd166, 0x5c2b12, 0xffffff, alpha * 0.86f);
-            GrandMeshKit.voronoiConceptShatter(buffers, pose, from.add(dir.scale(1.8)), 4.8 + time * 3.5, 12,
-                    0xffe699, time, alpha * 0.74f);
+                    5.2, 0.25, 3.4 + time * 2.2, 18, 0xffd166, 0x421963, 0xffffff, alpha * 0.88f);
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.4, 0), 5.6 + time * 4.2, 14,
+                    0xffe699, time, alpha * 0.80f);
 
-            // Act III: Expanding shockwave ring + stardust glints at impact tip
-            BioFlipbookParticles.ring(buffers, pose, tip, dir,
-                    1.8 + time * 4.6, BioFlipbookParticles.Atlas.SHOCK_RING, time, 0f,
-                    0xffe08a, alpha * 0.88f, true);
-            BioFlipbookParticles.billboard(buffers, pose, tip, tip,
-                    2.1 + time * 1.8, time * 1.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, time,
-                    0xffffff, alpha * 0.85f, true);
+            // Act III: Ground shockwaves & starburst flare
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.22, 0), new Vec3(0, 1, 0),
+                    2.6 + time * 7.8, BioFlipbookParticles.Atlas.SHOCK_RING, time, 0f,
+                    0xffe08a, alpha * 0.90f, true);
+            BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.2, 0), to,
+                    3.2 + time * 2.4, time * 1.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, time,
+                    0xffffff, alpha * 0.88f, true);
             return true;
         }
 

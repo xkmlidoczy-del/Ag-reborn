@@ -36,6 +36,7 @@ public final class BioCosmicShaders {
     private static ShaderInstance softParticleShader;
     private static ShaderInstance kawaseBlurShader;
     private static ShaderInstance bloomCompositeShader;
+    private static ShaderInstance cinemaGradeShader;
 
     private static Boolean irisPresent;
     private static Object irisApiInstance;
@@ -133,12 +134,14 @@ public final class BioCosmicShaders {
         register(event, "bio_soft_particle", shader -> softParticleShader = shader);
         register(event, "bio_kawase_blur", shader -> kawaseBlurShader = shader);
         register(event, "bio_bloom_composite", shader -> bloomCompositeShader = shader);
+        register(event, "bio_cinema_grade", shader -> cinemaGradeShader = shader);
     }
 
     static ShaderInstance refractionShader() { return gravitationalRefractionShader; }
     static ShaderInstance softParticleShader() { return softParticleShader; }
     static ShaderInstance kawaseBlurShader() { return kawaseBlurShader; }
     static ShaderInstance bloomCompositeShader() { return bloomCompositeShader; }
+    static ShaderInstance cinemaGradeShader() { return cinemaGradeShader; }
 
     private static void register(RegisterShadersEvent event, String name, Consumer<ShaderInstance> assign) {
         register(event, name, DefaultVertexFormat.POSITION_TEX_COLOR, assign);

@@ -27,6 +27,8 @@ public final class BioCinemaDirector {
     private static float fovImpulse;
     private static float skyIntensity;
     private static float skyR = 0.08f, skyG = 0.06f, skyB = 0.16f;
+    private static float cinemaDim;
+    private static float cinemaTintR = 0.25f, cinemaTintG = 0.25f, cinemaTintB = 0.38f;
     private static final Map<UUID, HitstopState> HITSTOPS = new HashMap<>();
     private static final Map<UUID, Long> HIGH_CAST_UNTIL = new HashMap<>();
 
@@ -63,12 +65,14 @@ public final class BioCinemaDirector {
                 trauma = Math.min(1.0f, trauma + 0.34f * tierGain * falloff);
                 fovImpulse = Math.min(5.0f, Math.max(fovImpulse, 3.2f * tierGain * falloff));
                 triggerSkyPulse(CastMotion.style(skill).tint(), 0.45f * tierGain * falloff);
+                triggerCinemaDim(CastMotion.style(skill).tint(), tierRank, falloff * 0.85f);
                 applyHitstop(cue.actor(), now, tierRank >= 6 ? 3 : 2, 0.14f);
             }
             case IMPACT -> {
                 trauma = Math.min(1.0f, trauma + 0.48f * tierGain * falloff);
                 fovImpulse = Math.min(5.5f, Math.max(fovImpulse, 3.8f * tierGain * falloff));
                 triggerSkyPulse(CastMotion.style(skill).core(), 0.36f * tierGain * falloff);
+                triggerCinemaDim(CastMotion.style(skill).tint(), tierRank, falloff);
                 applyHitstop(cue.actor(), now, tierRank >= 6 ? 3 : 2, 0.12f);
                 if (cue.subject() != null) {
                     applyHitstop(cue.subject(), now, tierRank >= 6 ? 4 : 2, 0.10f);
@@ -76,6 +80,7 @@ public final class BioCinemaDirector {
             }
             case FIELD -> {
                 triggerSkyPulse(CastMotion.style(skill).tint(), 0.52f * tierGain * falloff);
+                triggerCinemaDim(CastMotion.style(skill).tint(), tierRank, falloff * 0.90f);
                 trauma = Math.min(1.0f, trauma + 0.24f * tierGain * falloff);
             }
             default -> {}
@@ -92,6 +97,7 @@ public final class BioCinemaDirector {
         fovImpulse *= 0.72f;
         if (fovImpulse < 0.04f) fovImpulse = 0f;
         skyIntensity = Math.max(0f, skyIntensity - 0.032f);
+        cinemaDim = Math.max(0f, cinemaDim - 0.036f);
         long now = mc.level.getGameTime();
         if (!HITSTOPS.isEmpty()) {
             HITSTOPS.values().removeIf(st -> now - st.startTick > st.durationTicks + 2);
@@ -155,6 +161,29 @@ public final class BioCinemaDirector {
         skyIntensity = Math.min(1.0f, Math.max(skyIntensity, strength));
     }
 
+    private static void triggerCinemaDim(int rgb, int tierRank, float falloff) {
+        if (!PresentationConfig.skyAtmosphereFx() || tierRank < 4 || falloff <= 0.02f) return;
+        float cap = switch (tierRank) {
+            case 7 -> 0.50f;
+            case 6 -> 0.40f;
+            case 5 -> 0.30f;
+            default -> 0.20f;
+        };
+        float target = cap * Mth.clamp(falloff, 0f, 1f);
+        float r = ((rgb >> 16) & 0xFF) / 255f;
+        float g = ((rgb >> 8) & 0xFF) / 255f;
+        float b = (rgb & 0xFF) / 255f;
+        cinemaTintR = 0.14f + r * 0.36f;
+        cinemaTintG = 0.14f + g * 0.36f;
+        cinemaTintB = 0.18f + b * 0.38f;
+        cinemaDim = Math.max(cinemaDim, target);
+    }
+
+    public static float cinemaDim() { return cinemaDim; }
+    public static float cinemaTintR() { return cinemaTintR; }
+    public static float cinemaTintG() { return cinemaTintG; }
+    public static float cinemaTintB() { return cinemaTintB; }
+
     private static void applyHitstop(UUID id, long now, int duration, float factor) {
         HITSTOPS.put(id, new HitstopState(now, duration, factor));
     }
@@ -181,6 +210,7 @@ public final class BioCinemaDirector {
         trauma = 0f;
         fovImpulse = 0f;
         skyIntensity = 0f;
+        cinemaDim = 0f;
         HITSTOPS.clear();
         HIGH_CAST_UNTIL.clear();
     }

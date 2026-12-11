@@ -14,7 +14,9 @@
         { "name": "Texel", "type": "float", "count": 2, "values": [ 0.001, 0.001 ] },
         { "name": "BlurOffset", "type": "float", "count": 1, "values": [ 1.0 ] },
         { "name": "Mode", "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Threshold", "type": "float", "count": 1, "values": [ 0.14 ] },
-        { "name": "BloomIntensity", "type": "float", "count": 1, "values": [ 0.55 ] }
+        { "name": "Threshold", "type": "float", "count": 1, "values": [ 0.24 ] },
+        { "name": "BloomIntensity", "type": "float", "count": 1, "values": [ 0.72 ] },
+        { "name": "CinemaDim", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "CinemaTint", "type": "float", "count": 3, "values": [ 0.35, 0.35, 0.45 ] }
     ]
 }
