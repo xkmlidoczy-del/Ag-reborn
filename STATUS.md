@@ -1,5 +1,16 @@
 # 状态 / Status
 
+## 2026-12-12 50 种都市食物重绘、料理厨具、全合成配方与 CP 增益（阶段 3，`feat/city-foods-v2`）
+
+- **50 种都市食物现代 2D 图标重绘**：通过 `tools/generate_city_foods_v2.py` 将 `textures/items/city/` 下全部 50 种食物图标替换为 16×16 手工像素艺术（便当/盖饭/拉面乌冬/烤串/甜点/冰饮与特制瓶装饮料，含清晰外轮廓与色相渐变，保留 3D 手持 UV 模型兼容）。
+- **料理厨具新增（`cn.academy.port.agri`）**：
+  - **学园料理切配台（`prep_board`）**：低矮台面方块，空手右键提示，持收割谷穗、农作物或果实右键直接切配脱壳提取种子并概率副产成品食材（如稻穗→水稻种子+概率米饼，茶叶→茶种+概率冷泡绿茶）。
+  - **学园智能电磁灶台（`induction_cooker` + `InductionCookerBlockEntity`）**：对接 FE 与 ACA IF（`ImagFluxReceiver`），支持原版可食用熔炼配方及特产料理（如甜玉米→酱香烤玉米、紫薯→紫薯蒙布朗、咖啡豆→冰拿铁等），通电 40 tick 极速烹饪、断电 100 tick 被动烹饪，完成自动弹出食物。
+- **全系 50 项生存合成与差异化 CP 增益**：
+  - 生成全部 50 项都市食物合成配方（`data/academy/recipe/city_food_<id>.json`），深度联动阶段二 12 种伴生作物与 3 种果树产出。
+  - 新增 `CityFoodBuffs.java` 并更新 `CityGoods.java`，为 50 种料理分别配置药水效果与超能力者算力（CP）恢复（正餐 +200–260 CP、轻食 +115–150 CP、零食 +60–95 CP、特饮/茶饮专注 +150–240 CP 与 -35–65 过载缓解），物品悬浮提示直接展示恢复与冷却数值。
+- **验证**：`./gradlew --offline classes testClasses test serverClassloadingTest terminalClientIntegrationTest terminalInputRegressionTest terminalAcceptanceProjectionTest respawnSoftlockTest cityMapLogicTest agriCatalogTest cityFoodsOverhaulTest jarJar assemble` 通过（`BUILD SUCCESSFUL in 1m 28s`：`CityFoodsOverhaulTest` 340 checks PASS、`AgriCatalogTest` 452 checks PASS、`CityMapLogicTest` 11 checks PASS、`RespawnSoftlockRegressionTest` 18 checks PASS、`serverClassloadingTest` 2,394 类 PASS）。
+
 ## 2026-12-11 现代伴生作物、果树、水培箱与地图小修（阶段 2，`feat/city-crops-v1`）
 
 - **CityMap 小修**：将 `CityMap.MapScreen.render(...)` 中新建路标颜色预览矩形移至 widget 绘制之后以屏幕坐标绘制，修复按钮 `TerminalSkin.FRAME` 遮挡颜色块的问题。

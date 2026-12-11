@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "academy:rice_panicle"
+    },
+    {
+      "item": "minecraft:cooked_chicken"
+    },
+    {
+      "item": "academy:soybean"
+    },
+    {
+      "item": "minecraft:sugar"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "academy:teriyaki_chicken_bento"
+  }
+}

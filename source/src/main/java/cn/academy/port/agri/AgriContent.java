@@ -66,6 +66,28 @@ public final class AgriContent {
                     AgriCatalog.HYDROPONIC_PLANTER_ID,
                     () -> BlockEntityType.Builder.of(HydroponicPlanterBlockEntity::new, HYDROPONIC_PLANTER.get()).build(null));
 
+    public static final DeferredBlock<PrepBoardBlock> PREP_BOARD = BLOCKS.register(
+            "prep_board",
+            () -> new PrepBoardBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.2f, 2.0f)
+                    .sound(SoundType.WOOD)
+                    .noOcclusion()));
+    public static final DeferredItem<BlockItem> PREP_BOARD_ITEM = ITEMS.registerSimpleBlockItem(PREP_BOARD);
+
+    public static final DeferredBlock<InductionCookerBlock> INDUCTION_COOKER = BLOCKS.register(
+            "induction_cooker",
+            () -> new InductionCookerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.4f, 4.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> state.getValue(InductionCookerBlock.LIT) ? 9 : 0)));
+    public static final DeferredItem<BlockItem> INDUCTION_COOKER_ITEM = ITEMS.registerSimpleBlockItem(INDUCTION_COOKER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InductionCookerBlockEntity>> INDUCTION_COOKER_BE =
+            BLOCK_ENTITIES.register(
+                    "induction_cooker",
+                    () -> BlockEntityType.Builder.of(InductionCookerBlockEntity::new, INDUCTION_COOKER.get()).build(null));
+
     static {
         for (AgriCatalog.CropSpec spec : AgriCatalog.CROPS) {
             BlockBehaviour.Properties cropProps = BlockBehaviour.Properties.of()
@@ -189,6 +211,10 @@ public final class AgriContent {
                 (be, side) -> be.forgeEnergy());
         event.registerBlockEntity(MachineDevelopers.IMAG_FLUX, HYDROPONIC_PLANTER_BE.get(),
                 (be, side) -> be);
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, INDUCTION_COOKER_BE.get(),
+                (be, side) -> be.forgeEnergy());
+        event.registerBlockEntity(MachineDevelopers.IMAG_FLUX, INDUCTION_COOKER_BE.get(),
+                (be, side) -> be);
     }
 
     private static void creative(BuildCreativeModeTabContentsEvent event) {
@@ -199,6 +225,8 @@ public final class AgriContent {
             event.accept(HYDROPONIC_PLANTER_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(HYDROPONIC_PLANTER_ITEM);
+            event.accept(PREP_BOARD_ITEM);
+            event.accept(INDUCTION_COOKER_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) {
             for (AgriCatalog.CropSpec spec : AgriCatalog.CROPS) {
                 if (spec.edibleProduce() || !spec.seedIsProduce()) {

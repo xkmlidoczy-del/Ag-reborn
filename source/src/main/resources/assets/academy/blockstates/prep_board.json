@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "academy:block/prep_board"
+    },
+    "facing=east": {
+      "model": "academy:block/prep_board",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "academy:block/prep_board",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "academy:block/prep_board",
+      "y": 270
+    }
+  }
+}

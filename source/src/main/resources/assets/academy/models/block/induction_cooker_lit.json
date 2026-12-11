@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "academy:block/induction_cooker_top_lit",
+    "bottom": "academy:block/induction_cooker_bottom",
+    "side": "academy:block/induction_cooker_side",
+    "front": "academy:block/induction_cooker_front_lit"
+  }
+}

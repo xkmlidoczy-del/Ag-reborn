@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "academy:rice_panicle"
+    },
+    {
+      "item": "minecraft:cooked_cod"
+    },
+    {
+      "item": "academy:ginger"
+    },
+    {
+      "item": "minecraft:dried_kelp"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "academy:salted_mackerel_bento"
+  }
+}

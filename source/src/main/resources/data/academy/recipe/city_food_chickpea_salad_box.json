@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "academy:chickpea"
+    },
+    {
+      "item": "academy:tomato"
+    },
+    {
+      "item": "academy:corn"
+    },
+    {
+      "item": "academy:lemon"
+    },
+    {
+      "item": "minecraft:bowl"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "academy:chickpea_salad_box"
+  }
+}

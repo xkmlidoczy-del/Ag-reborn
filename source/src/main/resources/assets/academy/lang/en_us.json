@@ -4059,5 +4059,12 @@
   "item.academy.osmanthus_blossom": "Osmanthus Blossom",
   "block.academy.plum_sapling": "Plum Sapling",
   "block.academy.plum_leaves": "Plum Leaves",
-  "item.academy.plum": "Green Plum"
+  "item.academy.plum": "Green Plum",
+  "block.academy.prep_board": "Academy Prep Board",
+  "academy.prep_board.hint": "Right-click with harvested panicles, crops, or fruits to prep",
+  "block.academy.induction_cooker": "Academy Induction Cooker",
+  "academy.induction_cooker.cooking": "Cooking: %d / %d ticks (Energy: %d)",
+  "academy.induction_cooker.idle": "Induction Cooker Idle (%d / %d Energy — right-click with raw food to cook)",
+  "academy.city_food.tip.cp": "+%d CP Recovery",
+  "academy.city_food.tip.overload": "-%d Overload Relief"
 }

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:egg"
+    },
+    {
+      "item": "minecraft:ink_sac"
+    },
+    {
+      "item": "minecraft:dried_kelp"
+    },
+    {
+      "item": "academy:ginger"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "id": "academy:takoyaki"
+  }
+}

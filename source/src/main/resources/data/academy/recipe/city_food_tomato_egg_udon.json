@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "academy:tomato"
+    },
+    {
+      "item": "minecraft:egg"
+    },
+    {
+      "item": "academy:scallion"
+    },
+    {
+      "item": "minecraft:bowl"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "academy:tomato_egg_udon"
+  }
+}

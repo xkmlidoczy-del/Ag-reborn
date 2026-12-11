@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "academy:rice_panicle"
+    },
+    {
+      "item": "academy:soybean"
+    },
+    {
+      "item": "minecraft:carrot"
+    },
+    {
+      "item": "academy:scallion"
+    },
+    {
+      "item": "minecraft:bowl"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "academy:vegetable_tofu_rice"
+  }
+}

@@ -4054,5 +4054,12 @@
   "item.academy.osmanthus_blossom": "桂花",
   "block.academy.plum_sapling": "青梅树苗",
   "block.academy.plum_leaves": "青梅树叶",
-  "item.academy.plum": "青梅"
+  "item.academy.plum": "青梅",
+  "block.academy.prep_board": "学园料理切配台",
+  "academy.prep_board.hint": "手持刚收获的谷穗、作物或水果右键切配脱壳",
+  "block.academy.induction_cooker": "学园智能电磁灶台",
+  "academy.induction_cooker.cooking": "电磁灶台烹饪中：%d / %d tick（能量 %d）",
+  "academy.induction_cooker.idle": "电磁灶台待机中（%d / %d 能量，右键放入生食/特产烹饪）",
+  "academy.city_food.tip.cp": "回复 +%d CP 计算力",
+  "academy.city_food.tip.overload": "缓解 -%d 过载"
 }
