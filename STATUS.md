@@ -1,5 +1,15 @@
 # 状态 / Status
 
+## 2026-12-11 现代伴生作物、果树、水培箱与地图小修（阶段 2，`feat/city-crops-v1`）
+
+- **CityMap 小修**：将 `CityMap.MapScreen.render(...)` 中新建路标颜色预览矩形移至 widget 绘制之后以屏幕坐标绘制，修复按钮 `TerminalSkin.FRAME` 遮挡颜色块的问题。
+- **新增农业系统（`cn.academy.port.agri.*`，命名空间 `academy`）**：
+  - **12 种现代伴生作物**：`rice`（支持浅水淹水 `waterlogged` 水田种植与高植株形态）、`soybean`、`corn`（两格高植株）、`tomato`、`scallion`、`buckwheat`、`purple_sweet_potato`（块根兼作种子与食材）、`chickpea`、`strawberry`、`tea_bush`（多年生可重复采摘）、`coffee_bush`（多年生可重复采摘）、`ginger`。全系作物成熟后支持空手右键就地采摘并回退生长阶段。
+  - **3 种可采摘果树与树苗**：`citrus`（柑橘树：柑橘树苗、结果树叶，成熟掉/采 `yuzu`/`orange`/`lemon`）、`osmanthus`（桂花树：金色花簇落香粒子、产 `osmanthus_blossom`）、`plum`（青梅树：产 `plum`），树叶支持骨粉催熟与成熟右键采摘。
+  - **学园都市智能水培盆（`hydroponic_planter`）**：无土栽培方块 + `HydroponicPlanterBlockEntity`，同时对接 FE（Forge Energy）与 ACA IF（`ImagFluxReceiver`），通电加速（35 tick 推进一次 + 发光提示）且断电保持低速无土自循环（100 tick），附合成配方。
+  - **完整美术、数据与世界生成**：新增 `tools/generate_agri_assets.py` 生成 30 张物品 16×16 像素贴图、65 张方块贴图（4 阶段作物/3 阶段果叶/树苗/水培盆），以及全部方块状态、模型、战利品表、`c:` / `minecraft:` 物品与方块标签、主世界果树与野生作物 `worldgen` + `neoforge:biome_modifier` 与 `zh_cn`/`en_us` 词条。
+- **验证**：`./gradlew --offline classes testClasses test serverClassloadingTest terminalClientIntegrationTest terminalInputRegressionTest terminalAcceptanceProjectionTest respawnSoftlockTest cityMapLogicTest agriCatalogTest jarJar assemble` 通过（`BUILD SUCCESSFUL in 1m 8s`：`AgriCatalogTest` 452 checks PASS、`CityMapLogicTest` 11 checks PASS、`RespawnSoftlockRegressionTest` 18 checks PASS、`serverClassloadingTest` 2,387 类 PASS）。
+
 ## 2026-12-11 终端都市地图（CityMap V2）现代重制（阶段 1，`feat/city-map-v2`）
 
 - **范围与约束**：仅升级客户端都市地图应用（`CityMapStore.java`、`CityMapWaypoints.java`、`CityMap.java`、`TerminalClient.java` 快捷键挂载及中英语言键），未修改 `TerminalHud`、`TerminalPointerInput` 等经典终端核心逻辑，严守 `serverClassloadingTest` 隔离约束。

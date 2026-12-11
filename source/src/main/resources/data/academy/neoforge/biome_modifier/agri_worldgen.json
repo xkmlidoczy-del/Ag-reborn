@@ -1,0 +1,13 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "academy:citrus_tree",
+    "academy:osmanthus_tree",
+    "academy:plum_tree",
+    "academy:wild_temperate_crops",
+    "academy:wild_warm_crops",
+    "academy:wild_wetland_rice"
+  ],
+  "step": "vegetal_decoration"
+}

@@ -1824,5 +1824,11 @@ tasks.register('cityMapLogicTest', JavaExec) {
     mainClass='cn.academy.port.client.terminal.CityMapLogicTest'
     enableAssertions=true
 }
-tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest' }
-tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest' }
+tasks.register('agriCatalogTest', JavaExec) {
+    dependsOn testClasses
+    classpath=sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass='cn.academy.port.agri.AgriCatalogTest'
+    enableAssertions=true
+}
+tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest' }
+tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest' }

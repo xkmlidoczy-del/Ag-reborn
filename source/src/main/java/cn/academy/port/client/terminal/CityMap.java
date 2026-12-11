@@ -602,11 +602,6 @@ final class CityMap {
                     statusLine = Component.translatable("academy.city_map.surface").getString();
                 }
                 drawing.text(statusLine, 9, 224, 7.5, 0xd2d8da, info, 0);
-
-                if (pendingCreate) {
-                    int col = CityMapWaypoints.PALETTE[pendingColorIdx];
-                    drawing.fill(355, 149, 16, 11, col, 1.0f);
-                }
             } finally {
                 drawing.end();
             }
@@ -614,6 +609,14 @@ final class CityMap {
             g.pose().popPose();
             for (var widget : renderables) {
                 widget.render(g, mx, my, dt);
+            }
+            if (pendingCreate) {
+                int col = 0xff000000 | (CityMapWaypoints.PALETTE[pendingColorIdx] & 0x00ffffff);
+                int sx = left() + Math.round(355 * s);
+                int sy = top() + Math.round(149 * s);
+                int sw = Math.max(4, Math.round(16 * s));
+                int sh = Math.max(4, Math.round(11 * s));
+                g.fill(sx, sy, sx + sw, sy + sh, col);
             }
         }
 

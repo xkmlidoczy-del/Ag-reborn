@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "academy:block/hydroponic_planter"
+    },
+    "lit=true": {
+      "model": "academy:block/hydroponic_planter_lit"
+    }
+  }
+}

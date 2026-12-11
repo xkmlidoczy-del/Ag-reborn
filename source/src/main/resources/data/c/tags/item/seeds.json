@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "academy:rice_seeds",
+    "academy:soybean_seeds",
+    "academy:corn_seeds",
+    "academy:tomato_seeds",
+    "academy:scallion_seeds",
+    "academy:buckwheat_seeds",
+    "academy:purple_sweet_potato",
+    "academy:chickpea_seeds",
+    "academy:strawberry_seeds",
+    "academy:tea_seeds",
+    "academy:coffee_seeds",
+    "academy:ginger"
+  ]
+}

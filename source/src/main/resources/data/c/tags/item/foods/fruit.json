@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "academy:strawberry",
+    "academy:tomato",
+    "academy:yuzu",
+    "academy:orange",
+    "academy:lemon",
+    "academy:plum"
+  ]
+}

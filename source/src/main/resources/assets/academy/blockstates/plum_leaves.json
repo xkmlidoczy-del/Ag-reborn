@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "fruit_age=0": {
+      "model": "academy:block/plum_leaves_stage0"
+    },
+    "fruit_age=1": {
+      "model": "academy:block/plum_leaves_stage1"
+    },
+    "fruit_age=2": {
+      "model": "academy:block/plum_leaves_stage2"
+    }
+  }
+}

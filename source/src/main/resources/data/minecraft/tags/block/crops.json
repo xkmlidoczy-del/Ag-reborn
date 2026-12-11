@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "academy:rice_crop",
+    "academy:soybean_crop",
+    "academy:corn_crop",
+    "academy:tomato_crop",
+    "academy:scallion_crop",
+    "academy:buckwheat_crop",
+    "academy:purple_sweet_potato_crop",
+    "academy:chickpea_crop",
+    "academy:strawberry_crop",
+    "academy:tea_bush_crop",
+    "academy:coffee_bush_crop",
+    "academy:ginger_crop"
+  ]
+}

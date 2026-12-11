@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "academy:soybean",
+    "academy:corn",
+    "academy:scallion",
+    "academy:purple_sweet_potato",
+    "academy:chickpea",
+    "academy:ginger"
+  ]
+}

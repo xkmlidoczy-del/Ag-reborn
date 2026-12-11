@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "academy:rice_panicle",
+    "academy:soybean",
+    "academy:corn",
+    "academy:tomato",
+    "academy:scallion",
+    "academy:buckwheat",
+    "academy:purple_sweet_potato",
+    "academy:chickpea",
+    "academy:strawberry",
+    "academy:tea_leaf",
+    "academy:coffee_bean",
+    "academy:ginger"
+  ]
+}
