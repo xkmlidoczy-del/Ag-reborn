@@ -165,6 +165,16 @@ public final class OthinusSky {
 
             GrandMeshKit.sculptedSphere(buffers, pose, at, radius, 14, 28,
                     0x110b22, 0xe8b454, true, false, 0.94f * alpha);
+            // V6: Gravitational lens refraction halo around the descending Black Moon + ground pressure wave
+            Vec3 lensSide = new Vec3(radius * 1.15, 0, 0);
+            Vec3 lensUp = new Vec3(0, radius * 1.15, 0);
+            BioCosmicShaders.quadRefraction(buffers, pose,
+                    at.subtract(lensSide).subtract(lensUp), at.add(lensSide).subtract(lensUp),
+                    at.add(lensSide).add(lensUp), at.subtract(lensSide).add(lensUp),
+                    0f, 0f, 1f, 1f, 0xc8b6ff, 0.62f * alpha);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                    radius * (0.75 + drop * 0.65), BioFlipbookParticles.Atlas.SHOCK_RING, drop, 0f,
+                    0xd4a238, 0.80f * alpha, true);
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, at, new Vec3(0.22, 1.0, -0.16),
                     radius * 1.08, radius * 1.38, 0.65, 28, time * 3.0f, 0xc98e24, 0xfff2c2, true, 0.85f * alpha);
             GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, radius * 1.05, false, null,
@@ -193,6 +203,9 @@ public final class OthinusSky {
             }
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, new Vec3(0, 1, 0),
                     wingSpan * 0.35, wingSpan * 0.46, 0.7, 24, time * 2.5f, 0xd4a238, 0xfff8dc, true, alpha * 0.88f);
+            BioFlipbookParticles.ring(buffers, pose, center.add(0, 0.5, 0), new Vec3(0, 1, 0),
+                    wingSpan * 0.48, BioFlipbookParticles.Atlas.SACRED_SIGIL, time, -time * 1.5f,
+                    0xffe082, alpha * 0.76f, true);
             return true;
         }
 
@@ -206,6 +219,9 @@ public final class OthinusSky {
             GrandMeshKit.machShockCone(buffers, pose, to, from.subtract(to).normalize(),
                     tenth ? 3.8 : 2.1, 0.24, tenth ? 2.9 : 1.55, 16,
                     0xffd166, 0x3b2366, 0xffffff, alpha * 0.82f);
+            BioFlipbookParticles.billboard(buffers, pose, to, to,
+                    tenth ? 2.8 : 1.5, time * 2.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, time,
+                    tenth ? 0xffe48f : 0xd8c8ff, alpha * 0.86f, true);
             return true;
         }
 

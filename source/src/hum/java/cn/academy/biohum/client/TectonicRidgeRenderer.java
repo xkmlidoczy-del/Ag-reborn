@@ -221,10 +221,34 @@ public final class TectonicRidgeRenderer {
             var dustBuf = buffers.getBuffer(DUST_PLUME);
             renderUpliftedFaultDust(dustBuf, pose, growth.values(), ox - camera.x, oy - camera.y, oz - camera.z,
                     gameTime + (double) partial);
+            // V6: Floating rock shards, tectonic dust mist & subtle fault-line glints along uplifted crest/growth cells
+            int fxIdx = 0;
+            double now = gameTime + (double) partial;
+            for (var g : growth.values()) {
+                if ((fxIdx++ & 3) != 0) continue;
+                double age = now - g.start();
+                if (age < 0 || age > 42.0) continue;
+                float u = (float) Mth.clamp(age / 42.0, 0.0, 1.0);
+                double gx = ox + Payloads.DomainState.cellDx(g.cell()) + 0.5 - camera.x;
+                double gy = oy + Payloads.DomainState.cellHalfSteps(g.cell()) * 0.5 + 0.45 - camera.y;
+                double gz = oz + Payloads.DomainState.cellDz(g.cell()) + 0.5 - camera.z;
+                Vec3 at = new Vec3(gx, gy + u * 1.4, gz);
+                BioFlipbookParticles.billboard(buffers, pose, at, camera, 1.2 + u * 0.9, u * 1.6f,
+                        BioFlipbookParticles.Atlas.MIST_SPLASH, u, 0xc2a882, (1f - u) * 0.58f, false);
+                if ((fxIdx & 7) == 1) {
+                    BioFlipbookParticles.billboard(buffers, pose, at.add(0, 0.55 + u * 1.2, 0), camera,
+                            0.72, (float) (fxIdx + now * 0.05), BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, u,
+                            0xa68963, (1f - u) * 0.72f, false);
+                    BioFlipbookParticles.billboard(buffers, pose, at.add(0, 0.35, 0), camera,
+                            0.55, (float) (now * 0.08), BioFlipbookParticles.Atlas.STARDUST_GLOW, u,
+                            0xffe094, (1f - u) * 0.62f, true);
+                }
+            }
             drewAny = true;
         }
         if (drewAny) {
             buffers.endBatch(DUST_PLUME);
+            BioCosmicShaders.endCosmicBatches(buffers);
         }
     }
 

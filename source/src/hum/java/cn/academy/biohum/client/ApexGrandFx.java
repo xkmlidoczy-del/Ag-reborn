@@ -145,9 +145,10 @@ public final class ApexGrandFx {
             case "triple_loading", "aradia_aid", "lunar_sickle_bolt", "witch_moonfall_judgment",
                  "steward_cane", "steward_spatial_tray", "hermes_cutlery_volley", "thrice_great_constellation" ->
                     drawConditionalTranscendent(cue, buffers, pose, from, to, t, alpha);
+            case "elementary_unravel", "theosophy_earth_cradle", "elemental_triad_bolt", "astral_lotus_ward", "hermetic_pillar_bind" ->
+                    drawAnnaKingsfordCue(cue, buffers, pose, from, to, t, alpha);
             case "secret_chief_command", "artificial_halo_suppression", "aim_prism_volley", "fuse_wings",
                  "sample_shoggoth_wave", "cyborg_vector_shift", "wind_hammer_tempest", "flour_bastion_shift",
-                 "theosophy_earth_cradle", "elementary_unravel", "elemental_triad_bolt", "astral_lotus_ward", "hermetic_pillar_bind",
                  "succubus_tail_parry", "cold_mistress", "succubus_lash_snap", "carnival_chain_tempest",
                  "bain_marie_transmute", "alchemist_rescue", "mercury_alembic_drop", "philosopher_elixir_surge",
                  "shadow_swallow_counter", "shadow_intake", "vulture_shadow_thorn", "theban_eclipse_maelstrom",
@@ -171,6 +172,12 @@ public final class ApexGrandFx {
                 32.0, 38.0, 1.8, 28, -age * 0.017f, 0xc97b28, 0xffefad, true, 0.92f);
         GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, ground, st.radius(), false, null,
                 age * 0.5f, 0xd99b26, 0x4a2e10, 0xfff3b8, 0.68f);
+        float spin = (age * 0.02f) % 1.0f;
+        BioFlipbookParticles.ring(buffers, pose, skyWheel.add(0, -1.6, 0), new Vec3(0.20, 1.0, -0.14),
+                44.0, BioFlipbookParticles.Atlas.SACRED_SIGIL, spin, -age * 0.014f, 0xffe082, 0.72f, true);
+        BioFlipbookParticles.ring(buffers, pose, ground.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                Math.max(4.5, st.radius() * 0.88), BioFlipbookParticles.Atlas.SACRED_SIGIL, spin, age * 0.024f,
+                0xffcf70, 0.68f, true);
     }
 
     /**
@@ -186,13 +193,24 @@ public final class ApexGrandFx {
             Vec3 skySea = target.add(0, 52.0, 0);
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, skySea, new Vec3(0.06, 1.0, 0.08),
                     24.0, 33.0, 0.40, 24, -age * 0.016f, 0x143348, 0x5a8ea1, false, 0.24f);
+            BioFlipbookParticles.ring(buffers, pose, skySea.add(0, -1.2, 0), new Vec3(0.06, 1.0, 0.08),
+                    28.0, BioFlipbookParticles.Atlas.SACRED_SIGIL, (age * 0.025f) % 1.0f, age * 0.018f,
+                    0x7de2f0, 0.64f, true);
             for (int d = 0; d < 6; d++) {
                 double ang = d * (Math.PI / 3.0) + age * 0.028;
                 double r = 5.5 + (d % 3) * 6.5;
                 double rise = (age * 0.35 + d * 6.0) % 44.0;
                 Vec3 drop = target.add(Math.cos(ang) * r, 1.4 + rise, Math.sin(ang) * r);
                 GrandMeshKit.sculptedSphere(buffers, pose, drop, 0.22, 4, 6, 0x5cafc3, 0xabdddf, false, false, 0.64f);
+                if ((d & 1) == 0) {
+                    BioFlipbookParticles.billboard(buffers, pose, drop, cam, 0.72, (float) (age * 0.06 + d),
+                            BioFlipbookParticles.Atlas.STARDUST_GLOW, ((age * 0.04f) + d * 0.2f) % 1.0f, 0xb8f3ff, 0.68f, true);
+                }
             }
+            float mistF = (age * 0.035f) % 1.0f;
+            BioFlipbookParticles.ring(buffers, pose, target.add(0, 0.32, 0), new Vec3(0, 1, 0),
+                    4.2 + mistF * 3.0, BioFlipbookParticles.Atlas.MIST_SPLASH, mistF, age * 0.02f,
+                    0x7fd8e8, 0.48f, false);
         } else if (age < 22f) {
             float dropFall = Mth.clamp(age / 14f, 0f, 1f);
             GrandMeshKit.sculptedSphere(buffers, pose, finger.add(0, -dropFall * 0.65, 0),
@@ -268,6 +286,9 @@ public final class ApexGrandFx {
                 58.0, 74.0, 2.2, 28, age * 0.009f, 0x3a1c5e, 0xffd166, false, 0.80f);
         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, skyCompass.add(0, -1.8, 0), new Vec3(0, 1, 0),
                 34.0, 39.5, 1.4, 28, -age * 0.015f, 0xd4a238, 0xfff6cc, true, 0.92f);
+        BioFlipbookParticles.ring(buffers, pose, skyCompass.add(0, -0.8, 0), new Vec3(0, 1, 0),
+                48.0, BioFlipbookParticles.Atlas.SACRED_SIGIL, (age * 0.02f) % 1.0f, age * 0.012f,
+                0xffe082, 0.66f, true);
 
         float enter = Mth.clamp(age / 14f, 0f, 1f);
         boolean shieldHit = (st.auxData() & 0xF) > 0;
@@ -310,8 +331,31 @@ public final class ApexGrandFx {
     private static void renderNiangQiankunFurnace(Payloads.ApexState st, MultiBufferSource buffers, PoseStack.Pose pose,
                                                   Vec3 cam, float age) {
         Vec3 center = st.secondary().subtract(cam);
-        GrandMeshKit.sculptedBaguaFurnace(buffers, pose, center, st.radius(), age, 0.92f);
-        ApexDomainMeshes.furnaceHeat(buffers, pose, center, st.radius(), age);
+        double rad = st.radius();
+        GrandMeshKit.sculptedBaguaFurnace(buffers, pose, center, rad, age, 0.92f);
+        ApexDomainMeshes.furnaceHeat(buffers, pose, center, rad, age);
+        // V6: Counter-rotating overhead Bagua sigil + subtle heat-shimmer refraction & rising golden-jade embers
+        float pulse = (age * 0.03f) % 1.0f;
+        BioFlipbookParticles.ring(buffers, pose, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                Math.max(4.5, rad * 0.95), BioFlipbookParticles.Atlas.SACRED_SIGIL, pulse, age * 0.018f,
+                0x7fe8b8, 0.42f, true);
+        BioFlipbookParticles.ring(buffers, pose, center.add(0, Math.min(18.0, rad * 0.85), 0), new Vec3(0, 1, 0),
+                Math.max(5.5, rad * 0.72), BioFlipbookParticles.Atlas.SACRED_SIGIL, (pulse + 0.5f) % 1.0f, -age * 0.022f,
+                0xffcf70, 0.44f, true);
+        double wallR = Math.max(3.6, rad * 0.52);
+        for (int k = 0; k < 4; k++) {
+            double ang = k * (Math.PI * 0.5) + age * 0.012;
+            Vec3 mid = center.add(Math.cos(ang) * wallR, 2.2, Math.sin(ang) * wallR);
+            Vec3 tang = new Vec3(-Math.sin(ang) * 1.4, 0, Math.cos(ang) * 1.4);
+            BioCosmicShaders.quadRefraction(buffers, pose,
+                    mid.subtract(tang).add(0, -1.5, 0), mid.add(tang).add(0, -1.5, 0),
+                    mid.add(tang).add(0, 2.2, 0), mid.subtract(tang).add(0, 2.2, 0),
+                    0f, 0f, 1f, 1f, 0xffaa44, 0.28f);
+            float ef = ((age * 0.055f) + k * 0.25f) % 1.0f;
+            BioFlipbookParticles.billboard(buffers, pose, mid.add(0, ef * 3.8, 0), cam,
+                    1.15, 0f, BioFlipbookParticles.Atlas.PLASMA_FLAME, ef,
+                    k % 2 == 0 ? 0xffa838 : 0x62f5b4, 0.48f, true);
+        }
     }
 
     /** CRC 7-Walled Planetary Tomb with wide viewing gaps & reduced glare so CRC remains clearly visible. */
@@ -347,9 +391,13 @@ public final class ApexGrandFx {
                 BioCosmicShaders.quadRefraction(buffers, pose,
                         p0.subtract(upOff.scale(1.15)), p1.subtract(upOff.scale(1.15)),
                         p1.add(upOff.scale(1.15)), p0.add(upOff.scale(1.15)),
-                        0f, 0f, 1f, 1f, cRgb, 0.36f * fade);
+                        0f, 0f, 1f, 1f, cRgb, 0.44f * fade);
             }
         }
+        // V6: Large ground alchemical Rose-Cross array underneath the Seven-Walled Tomb
+        BioFlipbookParticles.ring(buffers, pose, st.primary().subtract(cam).add(0, 0.16, 0), new Vec3(0, 1, 0),
+                6.2, BioFlipbookParticles.Atlas.SACRED_SIGIL, (age * 0.025f) % 1.0f, age * 0.02f,
+                0xffc8dd, 0.70f * fade, true);
     }
 
     /**
@@ -413,6 +461,23 @@ public final class ApexGrandFx {
         ApexDomainMeshes.doorFootprints(buffers, pose, b, a.subtract(b), bClear && transferWindow, !bClear, age, 0x84cbff);
 
         double span = a.distanceTo(b);
+        // V6: Deep cosmic wonderland portals inside open doorframes + mirror refraction corridor + floating shards
+        if (aClear && transferWindow) {
+            Vec3 dirAB = b.subtract(a).multiply(1, 0, 1);
+            Vec3 sideA = dirAB.lengthSqr() > 1e-4 ? GrandMeshKit.orthoA(dirAB.normalize()).scale(0.65) : new Vec3(0.65, 0, 0);
+            BioCosmicShaders.quadCosmicPortal(buffers, pose,
+                    a.subtract(sideA).add(0, 0.25, 0), a.add(sideA).add(0, 0.25, 0),
+                    a.add(sideA).add(0, 2.35, 0), a.subtract(sideA).add(0, 2.35, 0),
+                    0f, 0f, 1f, 1f, 0xff4d6d, 0xffe699, 0.78f * open);
+        }
+        if (bClear && transferWindow) {
+            Vec3 dirBA = a.subtract(b).multiply(1, 0, 1);
+            Vec3 sideB = dirBA.lengthSqr() > 1e-4 ? GrandMeshKit.orthoA(dirBA.normalize()).scale(0.65) : new Vec3(0.65, 0, 0);
+            BioCosmicShaders.quadCosmicPortal(buffers, pose,
+                    b.subtract(sideB).add(0, 0.25, 0), b.add(sideB).add(0, 0.25, 0),
+                    b.add(sideB).add(0, 2.35, 0), b.subtract(sideB).add(0, 2.35, 0),
+                    0f, 0f, 1f, 1f, 0x61b8ff, 0x7209b7, 0.78f * open);
+        }
         if (span > 1.5 && transferWindow && (aClear || bClear)) {
             var bridgePts = new ArrayList<Vec3>(13);
             for (int i = 0; i <= 12; i++) {
@@ -423,6 +488,18 @@ public final class ApexGrandFx {
             // A narrow architectural seam identifies the link without suggesting a walkable bridge.
             SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, bridgePts, .16, .055,
                     0xf2d179, 0x3f2c66, 0xfff7d6, .36f * open);
+            Vec3 mid = a.lerp(b, 0.5).add(0, 2.85 + Math.min(8.5, 2.5 + span * 0.20), 0);
+            Vec3 linkDir = b.subtract(a).normalize();
+            Vec3 linkSide = GrandMeshKit.orthoA(linkDir).scale(0.85);
+            BioCosmicShaders.quadRefraction(buffers, pose,
+                    a.add(0, 2.2, 0).subtract(linkSide), a.add(0, 2.2, 0).add(linkSide),
+                    b.add(0, 2.2, 0).add(linkSide), b.add(0, 2.2, 0).subtract(linkSide),
+                    0f, 0f, 1f, 1f, 0xef789c, 0.45f * open);
+            float shardF = (age * 0.04f) % 1.0f;
+            BioFlipbookParticles.billboard(buffers, pose, mid, cam, 2.2, age * 0.04f,
+                    BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, shardF, 0xffc6ca, 0.68f * open, true);
+            BioFlipbookParticles.billboard(buffers, pose, mid.add(0, 0.4, 0), cam, 1.8, -age * 0.03f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, shardF, 0xffe699, 0.65f * open, true);
         }
     }
 
@@ -433,6 +510,24 @@ public final class ApexGrandFx {
                 3.98, 4.4, 0.24, 24, age * 0.04f, 0x93918d, 0xd6d4c8, true, 0.92f);
         GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, st.primary().subtract(cam), Math.min(22.0, st.radius() * 0.48),
                 false, null, age * 0.6f, 0xe6dec8, 0x4f4a3d, 0xfffff0, 0.66f);
+        // V6: Multi-layered platinum-gold angelic wings + Aeon spatial refraction shell + solar eclipse sigil
+        float wingF = (age * 0.035f) % 1.0f;
+        for (int s : new int[]{-1, 1}) {
+            Vec3 root = center.add(s * 0.55, 0.1, 0);
+            Vec3 tip = center.add(s * 5.2, 2.6 + Math.sin(age * 0.09) * 0.45, -1.2);
+            Vec3 lowTip = center.add(s * 3.8, -0.8, -0.9);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose, root, tip, tip.add(0, -1.5, 0), root.add(0, -0.8, 0),
+                    0f, 0f, 1f, 1f, 0xfff5d6, 0xcab892, 0.80f);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose, root, lowTip, lowTip.add(0, -1.0, 0), root.add(0, -0.6, 0),
+                    0f, 0f, 1f, 1f, 0xf2ebd9, 0x9e9278, 0.68f);
+        }
+        BioFlipbookParticles.ring(buffers, pose, center.add(0, 3.8, 0), new Vec3(0.15, 1.0, -0.1),
+                5.6, BioFlipbookParticles.Atlas.SACRED_SIGIL, wingF, age * 0.025f, 0xffefba, 0.78f, true);
+        Vec3 shellSide = new Vec3(2.4, 0, 0);
+        BioCosmicShaders.quadRefraction(buffers, pose,
+                center.subtract(shellSide).add(0, -1.8, 0), center.add(shellSide).add(0, -1.8, 0),
+                center.add(shellSide).add(0, 2.2, 0), center.subtract(shellSide).add(0, 2.2, 0),
+                0f, 0f, 1f, 1f, 0xfff8dc, 0.46f);
     }
 
     // ===================== INSTANTANEOUS COSMIC & GRAND CUES =====================
@@ -448,17 +543,23 @@ public final class ApexGrandFx {
         }
         if (cue.skill().equals("comet_mudra_crash")) {
             if (cue.cue() == Payloads.Cue.BEAM) {
-                // The server resolves the impact on release. Keep the palm at the contact pose
-                // while the target reacts, then lift it back along the same vector.
                 Vec3 axis = ContactFx.direction(from, to);
                 Vec3 palm = to.subtract(axis.scale(4.35 + 17.0 * t * t));
                 double scale = 5.1 * (1.0 - 0.59 * t * t);
                 GrandMeshKit.sculptedBuddhaPalm(buffers, pose, palm, axis, scale, 0xad7b27, 0xffd58a);
+                BioFlipbookParticles.billboard(buffers, pose, palm.subtract(axis.scale(2.2)), palm,
+                        4.2, t * 2.0f, BioFlipbookParticles.Atlas.PLASMA_FLAME, t, 0xffb347, alpha * 0.76f, true);
             } else if (cue.cue() == Payloads.Cue.IMPACT) {
                 GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, Math.max(1.0, cue.size() * t),
                         false, null, t * 24f, 0xd8a24d, 0x5c2b12, 0xffe8ba, alpha * 0.62f);
                 ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to,
                         new Vec3(0, 1, 0), 11, 2.4, cue.started(), t, alpha * .81f, 0x654628, 0xffcf7d);
+                BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.20, 0), new Vec3(0, 1, 0),
+                        2.8 + t * 8.2, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0xffc66b, alpha * 0.88f, true);
+                BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.4 + t * 2.2, 0), to,
+                        3.6 + t * 2.4, t * 1.4f, BioFlipbookParticles.Atlas.MIST_SPLASH, t, 0xc7a77b, alpha * 0.72f, false);
+                BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.2, 0), to,
+                        2.8, t * 2.6f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xfff0b3, alpha * 0.84f, true);
             }
             return true;
         }
@@ -491,10 +592,21 @@ public final class ApexGrandFx {
             GrandMeshKit.sculptedPharaonicCoffin(buffers, pose, to, facing, Mth.clamp(t * 2.4f, 0f, 1f), alpha);
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, to.add(0, 0.12, 0), new Vec3(0, 1, 0),
                     0.95, 2.15, 0.20, 16, t * 3f, 0xd4a238, 0x89c2d9, true, alpha * 0.86f);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                    1.6 + t * 3.4, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0x8adce8, alpha * 0.84f, true);
             return true;
         }
         if (cue.skill().equals("inverted_styx_deluge")) {
-            // The persistent state owns all three real channels and their individual cut states.
+            // Add water-lens refraction & deluge surge mist around the confluence basin
+            Vec3 span = new Vec3(2.8, 0, 0);
+            BioCosmicShaders.quadRefraction(buffers, pose,
+                    to.subtract(span).add(0, 0.4, 0), to.add(span).add(0, 0.4, 0),
+                    to.add(span).add(0, 3.2, 0), to.subtract(span).add(0, 3.2, 0),
+                    0f, 0f, 1f, 1f, 0x7fd8e8, alpha * 0.52f);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.22, 0), new Vec3(0, 1, 0),
+                    2.6 + t * 6.4, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0x5ce2ee, alpha * 0.78f, true);
+            BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.4, 0), to,
+                    3.2 + t * 1.8, t * 1.2f, BioFlipbookParticles.Atlas.MIST_SPLASH, t, 0x9cecf5, alpha * 0.62f, false);
             return true;
         }
         if (cue.skill().equals("linen_lash_cadence")) {
@@ -542,11 +654,17 @@ public final class ApexGrandFx {
                     8, 0xc77dff, 0x3c096c, 0xfff3b0, t * 8f, alpha * 0.88f);
             GrandMeshKit.fractalLightningTree(buffers, pose, to.add(0, 30.0, 0), to, 1.05, 41,
                     0xe0aaff, 0x3c096c, 0xffffff, t * 16f, alpha * 0.88f);
+            BioFlipbookParticles.axialQuad(buffers, pose, to.add(0, 28.0, 0), to, 1.4,
+                    BioFlipbookParticles.Atlas.CEL_ARC, (t * 2.0f) % 1.0f, 0xe0aaff, alpha * 0.82f, true);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.22, 0), new Vec3(0, 1, 0),
+                    2.0 + t * 5.2, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0xffe082, alpha * 0.85f, true);
             return true;
         }
         if (cue.cue() == Payloads.Cue.BEAM || cue.skill().equals("sleeve_talisman_dart")) {
             GrandMeshKit.prismaticBeamTube(buffers, pose, from, to, 0.11, 0.32, 6,
                     0xffd166, 0x5a189a, 0xffffff, t * 6f, alpha * 0.90f);
+            BioFlipbookParticles.billboard(buffers, pose, to, to, 1.5, t * 2.2f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xffe699, alpha * 0.82f, true);
             return true;
         }
         // Offset openwork jade disc overhead (`y + 2.6m`) so character & hit stay clear
@@ -554,6 +672,8 @@ public final class ApexGrandFx {
                 0x38b87c, 0xffd166);
         GrandMeshKit.sanctuaryRingAndChevrons(buffers, pose, to, 2.2 + t * 1.4, false, null,
                 t * 22f, 0x4cd98c, 0x5a189a, 0xfff5c2, alpha * 0.78f);
+        BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.2, 0), to, 2.1, t * 1.8f,
+                BioFlipbookParticles.Atlas.PLASMA_FLAME, t, 0x62f5b4, alpha * 0.68f, true);
         return true;
     }
 
@@ -587,6 +707,11 @@ public final class ApexGrandFx {
         if (cue.cue() == Payloads.Cue.BEAM && from.distanceToSqr(to) > 0.5) {
             GrandMeshKit.prismaticBeamTube(buffers, pose, from, to, 0.16 * (1 - 0.35 * t), 0.50 * (1 - 0.3 * t), 10,
                     0xf2ebd9, 0x575142, 0xfffff8, t * 5f, alpha * 0.88f);
+            Vec3 perp = GrandMeshKit.orthoA(to.subtract(from).normalize()).scale(0.85);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose, from.subtract(perp), from.add(perp),
+                    to.add(perp), to.subtract(perp), 0f, 0f, 1f, 1f, 0xfff8dc, 0xcab892, alpha * 0.72f);
+            BioFlipbookParticles.billboard(buffers, pose, to, to, 2.2 + t * 1.4, t * 2.5f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xfffff0, alpha * 0.88f, true);
             return true;
         }
         if (cue.cue() == Payloads.Cue.FIELD && cue.skill().equals("aiwass_manifest")) return true;
@@ -597,9 +722,15 @@ public final class ApexGrandFx {
             Vec3 tilt = new Vec3(0.18, 1, -0.12);
             GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center, tilt,
                     Math.max(2.9, radius - 0.44), radius, 0.20, 24, t * 3f, 0x97968c, 0xe1dbbf, true, alpha * 0.82f);
+            BioFlipbookParticles.ring(buffers, pose, center.add(0, 0.8, 0), tilt,
+                    radius * 1.15, BioFlipbookParticles.Atlas.SACRED_SIGIL, t, -t * 2.2f, 0xfff2c6, alpha * 0.76f, true);
+            BioFlipbookParticles.billboard(buffers, pose, center, center, 2.4, t * 1.8f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xfffff0, alpha * 0.80f, true);
         } else if (cue.cue() == Payloads.Cue.IMPACT) {
             ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to,
                     ContactFx.direction(from, to), 6, 0.64, cue.started(), t, alpha, 0x7f7b67, 0xfff3cd);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                    2.0 + t * 4.5, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0xfff5d6, alpha * 0.86f, true);
         }
         return true;
     }
@@ -682,19 +813,33 @@ public final class ApexGrandFx {
     private static boolean drawCrcCue(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
                                       Vec3 from, Vec3 to, float t, float alpha) {
         if (cue.skill().equals("rotary_diamond_prism")) {
-            GrandMeshKit.sculptedSphere(buffers, pose, to.add(0, 3.1, 0), 1.65, 4, 6,
+            Vec3 prismAt = to.add(0, 3.1, 0);
+            GrandMeshKit.sculptedSphere(buffers, pose, prismAt, 1.65, 4, 6,
                     0xe2eafc, 0xffffff, false, true, alpha * 0.90f);
+            BioFlipbookParticles.billboard(buffers, pose, prismAt, prismAt, 2.8 + t * 1.2, t * 2.4f,
+                    BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, t, 0xe8f0ff, alpha * 0.84f, true);
+            BioFlipbookParticles.billboard(buffers, pose, prismAt, prismAt, 2.4, -t * 1.8f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xffffff, alpha * 0.88f, true);
         }
         if (cue.skill().equals("seven_walled_tomb") && cue.cue() == Payloads.Cue.PARRY) {
             GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.0, 0), cue.size() * (0.7 + t * 0.5), 10, 0xdbe8ff, t, alpha * 0.78f);
+            BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.2, 0), new Vec3(0, 1, 0),
+                    2.5 + t * 4.2, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0xdbe8ff, alpha * 0.82f, true);
             return true;
         }
         if (cue.cue() == Payloads.Cue.BEAM && from.distanceToSqr(to) > 0.5) {
             GrandMeshKit.prismaticBeamTube(buffers, pose, from, to, 0.15 * (1 - 0.35 * t), 0.48 * (1 - 0.3 * t),
                     10, 0xf5c8dc, 0x5c1f4a, 0xffffff, t * 6f, alpha * 0.90f);
+            Vec3 perp = GrandMeshKit.orthoA(to.subtract(from).normalize()).scale(0.65);
+            BioCosmicShaders.quadVolumetricPlasma(buffers, pose, from.subtract(perp), from.add(perp),
+                    to.add(perp), to.subtract(perp), 0f, 0f, 1f, 1f, 0xffd1e6, 0xf5b864, alpha * 0.72f);
+            BioFlipbookParticles.billboard(buffers, pose, to, to, 2.0, t * 2.2f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xffd6eb, alpha * 0.84f, true);
             return true;
         }
         GrandMeshKit.voronoiConceptShatter(buffers, pose, to.add(0, 1.1, 0), Math.max(3.2, cue.size() * 0.42), 10, 0xffc8dd, t, alpha * 0.78f);
+        BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                2.8 + t * 4.8, BioFlipbookParticles.Atlas.SACRED_SIGIL, t, t * 2.0f, 0xffc8dd, alpha * 0.78f, true);
         return true;
     }
 
@@ -760,6 +905,12 @@ public final class ApexGrandFx {
                 ContactFx.spray(ink, pose, to, axis, 7, .84, cue.time(), t, alpha, 0x4f6db6, 0xc8edff);
                 ApexDomainMeshes.doorTransit(buffers, pose, from, axis, false, t, alpha);
                 ApexDomainMeshes.doorTransit(buffers, pose, to, axis, true, t, alpha);
+                BioFlipbookParticles.ring(buffers, pose, from.add(0, 0.25, 0), axis, 1.8 + t * 2.4,
+                        BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0xffdca6, alpha * 0.82f, true);
+                BioFlipbookParticles.ring(buffers, pose, to.add(0, 0.25, 0), axis, 1.8 + t * 2.4,
+                        BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0x84cbff, alpha * 0.82f, true);
+                BioFlipbookParticles.billboard(buffers, pose, to.add(0, 1.2, 0), to, 2.1, t * 2.0f,
+                        BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, t, 0xffc6ca, alpha * 0.80f, true);
             }
             return true;
         }
@@ -967,6 +1118,45 @@ public final class ApexGrandFx {
                     0.14 * (1 - 0.35 * t), 0.42 * (1 - 0.3 * t), 8,
                     0x88ccff, 0x214478, 0xffffff, t * 6f + k, alpha * 0.85f);
         }
+        return true;
+    }
+
+    private static boolean drawAnnaKingsfordCue(Payloads.SkillCue cue, MultiBufferSource buffers, PoseStack.Pose pose,
+                                                Vec3 from, Vec3 to, float t, float alpha) {
+        Vec3 center = cue.cue() == Payloads.Cue.FIELD ? to : (from.distanceToSqr(to) > 1.0 ? to : from);
+        double r = Math.max(4.4, Math.min(20.0, cue.size())) * (0.45 + 0.55 * Math.min(1.0, Math.sqrt(t * 2.2)));
+
+        // Stereo Rose-Cross orbital sigils & ground seal
+        BioFlipbookParticles.ring(buffers, pose, center.add(0, 0.16, 0), new Vec3(0, 1, 0),
+                r * 0.72, BioFlipbookParticles.Atlas.SACRED_SIGIL, t, t * 2.2f, 0x80ed99, alpha * 0.82f, true);
+        BioFlipbookParticles.ring(buffers, pose, center.add(0, 4.6, 0), new Vec3(0.18, 1.0, -0.15),
+                r * 0.52, BioFlipbookParticles.Atlas.SACRED_SIGIL, (t + 0.35f) % 1.0f, -t * 2.8f, 0xffe082, alpha * 0.78f, true);
+        GrandMeshKit.cosmicPlanetaryRing(buffers, pose, center.add(0, 0.22, 0), new Vec3(0, 1, 0),
+                Math.max(1.8, r * 0.48), r * 0.64, 0.24, 24, t * 2.5f, 0x57cc99, 0xfff5c2, true, alpha * 0.86f);
+
+        if (cue.skill().equals("hermetic_pillar_bind") || cue.skill().equals("theosophy_earth_cradle")) {
+            for (int k = 0; k < 4; k++) {
+                double a = k * (Math.PI * 0.5) + t * 0.8;
+                Vec3 base = center.add(Math.cos(a) * Math.max(2.6, r * 0.42), 0.1, Math.sin(a) * Math.max(2.6, r * 0.42));
+                Vec3 top = base.add(0, 14.0, 0);
+                Vec3 side = new Vec3(-Math.sin(a), 0, Math.cos(a)).scale(0.45);
+                BioCosmicShaders.quadVolumetricPlasma(buffers, pose,
+                        base.subtract(side), base.add(side), top.add(side), top.subtract(side),
+                        0f, 0f, 1f, 1f, 0x80ed99, 0xffd166, alpha * 0.74f);
+            }
+        }
+
+        if (cue.cue() == Payloads.Cue.BEAM && from.distanceToSqr(to) > 0.5) {
+            GrandMeshKit.prismaticBeamTube(buffers, pose, from, to, 0.15, 0.46, 8,
+                    0x80ed99, 0x1e4d3a, 0xfff8d6, t * 5f, alpha * 0.90f);
+            BioFlipbookParticles.billboard(buffers, pose, to.add(0, 0.9, 0), to, 2.2, t * 2.0f,
+                    BioFlipbookParticles.Atlas.STARDUST_GLOW, t, 0xfff5c2, alpha * 0.86f, true);
+        }
+
+        BioFlipbookParticles.billboard(buffers, pose, center.add(0, 1.4, 0), center,
+                2.4 + t * 1.4, t * 1.4f, BioFlipbookParticles.Atlas.MIST_SPLASH, t, 0x9ef0b8, alpha * 0.56f, false);
+        BioFlipbookParticles.ring(buffers, pose, center.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                2.2 + t * 4.8, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f, 0xffe082, alpha * 0.80f, true);
         return true;
     }
 
