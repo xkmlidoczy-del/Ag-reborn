@@ -1812,4 +1812,11 @@ tasks.register('hitVolumesTest', JavaExec) {
     mainClass='cn.academy.port.macro.HitVolumesRegressionTest'
     enableAssertions=true
 }
-tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest' }
+tasks.register('respawnSoftlockTest', JavaExec) {
+    dependsOn testClasses
+    classpath=sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass='cn.academy.port.highpower.RespawnSoftlockRegressionTest'
+    enableAssertions=true
+}
+tasks.named('test') { dependsOn 'respawnSoftlockTest' }
+tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest' }

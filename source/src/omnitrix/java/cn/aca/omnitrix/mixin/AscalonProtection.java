@@ -43,8 +43,10 @@ abstract class AscalonProtection {
     @Inject(method = "getHealth", at = @At("RETURN"), cancellable = true)
     private void omnitrix$ascalonGetHealth(CallbackInfoReturnable<Float> cir) {
         if ((Object) this instanceof Player p && AscalonService.isProtected(p) && !cn.aca.omnitrix.AcademyInterop.nativeCapacity(p)) {
+            float cur = cir.getReturnValueF();
+            if (cur <= 0f && p.deathTime > 0) return;
             float max = getMaxHealth();
-            if (max > 0f && (Float.isNaN(cir.getReturnValueF()) || cir.getReturnValueF() < max)) {
+            if (max > 0f && (Float.isNaN(cur) || cur < max)) {
                 cir.setReturnValue(max);
             }
         }

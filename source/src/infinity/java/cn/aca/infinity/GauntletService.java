@@ -28,7 +28,7 @@ public final class GauntletService {
     }
 
     public static void handleAction(ServerPlayer player, InfinityNetwork.ActionPayload msg) {
-        if (player.isSpectator()) return;
+        if (player.isSpectator() || !player.isAlive() || player.isDeadOrDying()) return;
         WearerState w = AcaInfinity.wearer(player);
         switch (msg.action()) {
             case InfinityNetwork.ACT_OPEN_WHEEL -> {

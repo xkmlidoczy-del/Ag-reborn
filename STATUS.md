@@ -1,5 +1,26 @@
 # 状态 / Status
 
+## 2026-12-11 死亡卡重生界面（死挡）修复与兼容加固
+
+- **修改范围与设计前提**：仅修改主模组仓库（`/Volumes/Lenovo/ACA_0.81.2/work/gemini_domain_remake_20261128/repo`）；完整保留玩家免疫代码秒杀/强制 `die()`、免疫 `/kill`、无百分比伤害、护盾霸体以及 `Ascalon` 存活期保护等全部原有设计。
+- **问题定位与修复清单**：
+  1. **纯 ACA 内部死后跨 tick 回血源头（`aca_infinity` / `aca_domain67`）**：
+     - `GauntletService.handleAction` 与 `StoneAbilities.castSkill`/`castSnap` 增加 `!player.isAlive() || player.isDeadOrDying()` 守卫，阻止已死亡玩家仍可通过输入缓冲触发 `castTimeRewind` 的 `player.setHealth(...)`。
+     - `InfinityClient.onClientTick` 在 `!mc.player.isAlive() || mc.player.isDeadOrDying()` 时清空输入缓冲 `bufferedActionId`/`bufferedArg0` 并吞空按键；`Domain67Manager.handlePlayerAction` 同步补全存活校验。
+  2. **正生命强制死亡与抹除保护（`CombatErasure` / `EsperDamageGuard`）**：
+     - `CombatErasure.erase` 在 `player.setHealth(0F)` 后补 `if (player.getHealth() > 0F) return false;` 校验，防止外部只拦截扣血不拦截 `die()` 时配合 `CombatEventMixin` 在正生命强发击杀包。
+     - `EsperDamageGuard.death` 新增未入册玩家的全局正生命 `die()` 拦截（`policy.enabled() && policy.blockForcedDeath() && player.getHealth() > 0.0F && !CombatErasure.committing(...)`），同时保持 `EsperDamageRules` 与 `EsperDamageGuard.guard` 原逻辑不变。
+  3. **`Ascalon` 死亡态兼容（`aca_omnitrix`）**：
+     - `AscalonProtection.omnitrix$ascalonGetHealth` 在 `cur <= 0f && p.deathTime > 0` 时不再伪装返回满血；`AscalonService.blockForcedRemoval` 增加 `sp.deathTime <= 0`，存活期继续拦截强制移除，真实死亡后放行 `PlayerList.respawn(..., RemovalReason.KILLED)`。
+  4. **双端重生兜底与诊断日志**：
+     - 新增纯服务端 `RespawnSoftlockGuard`（`WeakHashMap<Object, WeakReference<Object>>` 按精确对象引用记录已执行到 `ServerPlayer.die` 尾部的玩家，并在 `Clone` / `PlayerRespawnEvent` / `PlayerLoggedOutEvent` 清理）与 `RespawnSoftlockMixin`（挂接 `ServerGamePacketListenerImpl.handleClientCommand`，在确认本次死亡实例已发击杀包但血量回正时打 `WARN` 日志并放行 `PERFORM_RESPAWN`），在 `ControlledPlayerHitMixin` 的 `die` `TAIL` 打点，并注册到 `academy.combat-attributes.mixins.json`。
+     - 新增客户端 `RespawnSoftlockClientGuard`：若 `DeathScreen` 打开期间本地玩家 `getHealth() > 0.0F && !isDeadOrDying()`，记 `WARN` 日志并自动 `mc.setScreen(null)`。
+- **验证与构建**：
+  - 新增回归测试 `RespawnSoftlockRegressionTest`（注册为 Gradle `respawnSoftlockTest` 并接入 `test`/`check`），实测 `PASS 18 checks`。
+  - Gradle 离线全套验证 `classes infinityClasses domain67Classes omnitrixClasses testClasses test serverClassloadingTest macroRulesTest canonIntegrationDefaultTest canonFormalReleaseGate jarJar assemble` 通过（`BUILD SUCCESSFUL in 22s`，`serverClassloadingTest` 通过 `2,374` 个公共类，未发生客户端命名空间泄漏）。
+  - 独立运行 `EsperDamageRulesRegressionTest`：`PASS 20845 esper damage rules`。
+  - 另按 `runHighPowerGameTest -PhighPowerTestNamespaces=academy_esper_guard` 实跑 NeoForge 启动全部 11 个模组与 Mixin 注入（无 Mixin 加载异常；其中 14 项预存高能/兼容配置边界断言失败属既有现状）。
+
 ## 2026-12-07 全模块音效重构与零音效子模组 SoundEvent 补齐
 
 - **范围与约束**：仅修改主模组集成仓库（`/Volumes/Lenovo/ACA_0.81.2/work/gemini_domain_remake_20261128/repo`）；独立子模组仓库（`ACA-mech`、`aca-domain67-standalone`、`aca-omnitrix-standalone`、`infinity-gauntlet-forge1201`）保持未改动。仅优化和补充 SFX（新增与重构音轨统一为 48 kHz 单声道 `.ogg`），未向模组加入语音或背景音乐。

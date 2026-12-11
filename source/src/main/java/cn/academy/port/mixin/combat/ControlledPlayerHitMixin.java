@@ -26,4 +26,9 @@ abstract class ControlledPlayerHitMixin {
         if (!cn.academy.port.api.CombatErasure.committing(player, source)
                 && ControlRelations.blocksWrite(player)) ci.cancel();
     }
+
+    @Inject(method = "die", at = @At("TAIL"))
+    private void academy$markCommittedDeath(DamageSource source, CallbackInfo ci) {
+        cn.academy.port.highpower.RespawnSoftlockGuard.markCommittedDeath((ServerPlayer) (Object) this);
+    }
 }

@@ -137,6 +137,7 @@ public final class Domain67Manager {
     }
 
     public static void handlePlayerAction(ServerPlayer player, int actionId, int arg0) {
+        if (player.isSpectator() || !player.isAlive() || player.isDeadOrDying()) return;
         if (!CircusMegaphoneItem.hasMegaphone(player)) {
             sendThrottledHint(player, "msg.aca_domain67.need_megaphone", 0L);
             return;

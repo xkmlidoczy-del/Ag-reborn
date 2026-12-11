@@ -41,6 +41,7 @@ public final class CombatErasure {
             player.getCombatTracker().recordDamage(source, player.getHealth());
             player.setLastHurtByMob(caster);
             player.setHealth(0F);
+            if (player.getHealth() > 0F) return false;
             player.die(source);
             return player.isDeadOrDying();
         } finally {

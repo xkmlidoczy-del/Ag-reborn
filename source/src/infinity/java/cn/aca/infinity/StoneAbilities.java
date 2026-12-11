@@ -117,7 +117,7 @@ public final class StoneAbilities {
     }
 
     private static void castSkill(ServerPlayer player, boolean primary, boolean shiftMod) {
-        if (AcademyCompat.held(player)) return;
+        if (!player.isAlive() || player.isDeadOrDying() || AcademyCompat.held(player)) return;
         WearerState w = AcaInfinity.wearer(player);
         if (!w.equipped()) return;
         GauntletData data = w.data();
@@ -913,7 +913,7 @@ public final class StoneAbilities {
 
     // ==================== 7. ONE-KEY SIX-STONE SNAP ====================
     public static void castSnap(ServerPlayer player) {
-        if (AcademyCompat.held(player)) return;
+        if (!player.isAlive() || player.isDeadOrDying() || AcademyCompat.held(player)) return;
         WearerState w = AcaInfinity.wearer(player);
         if (!w.equipped()) return;
         GauntletData data = w.data();

@@ -268,7 +268,9 @@ public final class InfinityClient {
             return;
         }
 
-        if (mc.screen != null || !canUseGauntletHotkeys(mc.player)) {
+        if (mc.screen != null || !mc.player.isAlive() || mc.player.isDeadOrDying() || !canUseGauntletHotkeys(mc.player)) {
+            bufferedActionId = -1;
+            bufferedArg0 = 0;
             drainKeys();
             return;
         }

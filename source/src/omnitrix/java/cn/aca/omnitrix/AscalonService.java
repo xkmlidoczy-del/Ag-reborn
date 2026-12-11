@@ -294,7 +294,7 @@ public final class AscalonService {
     }
 
     public static boolean blockForcedRemoval(ServerPlayer sp) {
-        return sp.server != null && sp.server.isRunning() && isProtected(sp);
+        return sp.server != null && sp.server.isRunning() && sp.deathTime <= 0 && isProtected(sp);
     }
 
     public static void onInterceptedHurt(Player player, DamageSource source, float amount) {

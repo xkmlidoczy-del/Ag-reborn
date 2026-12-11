@@ -39,9 +39,14 @@ public final class EsperDamageGuard {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void death(LivingDeathEvent event) {
         if (EsperLegacyBypass.standAside() || !(event.getEntity() instanceof ServerPlayer player) || !player.server.isSameThread() || event.isCanceled()) return;
+        var policy = EsperProtectionConfig.policy();
         var ledger = HighPowerCombat.exactState(player);
-        if (EsperDamageRules.forcedDeath(EsperProtectionConfig.policy(), ledger.isPresent(), ledger.map(state -> state.isDead()).orElse(true))) {
+        boolean positiveHealthForcedDie = policy.enabled() && policy.blockForcedDeath()
+                && player.getHealth() > 0.0F
+                && !cn.academy.port.api.CombatErasure.committing(player, event.getSource());
+        if (positiveHealthForcedDie || EsperDamageRules.forcedDeath(policy, ledger.isPresent(), ledger.map(state -> state.isDead()).orElse(true))) {
             event.setCanceled(true);
+            player.deathTime = 0;
             HighPowerCombat.resynchronizeExact(player);
         }
     }
