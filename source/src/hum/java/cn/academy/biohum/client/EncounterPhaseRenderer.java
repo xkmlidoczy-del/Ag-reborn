@@ -16,6 +16,7 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
@@ -223,7 +224,7 @@ public final class EncounterPhaseRenderer {
                 }
                 if (terrain != null && !terrain.columns().isEmpty()) {
                     renderRouteAccents(mc.level, trans, pose, d, terrain, camera, glow);
-                    renderRewriteFold(mc.level, trans, pose, d, terrain, camera, now + (double) partial);
+                    renderRewriteFold(mc.level, buffers, trans, pose, d, terrain, camera, now + (double) partial);
                     renderReferenceStripes(trans, pose, d, terrain, camera, age);
                     drewTransPhase = true;
                 }
@@ -238,6 +239,7 @@ public final class EncounterPhaseRenderer {
         }
         if (drewTransPhase) {
             buffers.endBatch(PHASE_TRANSLUCENT);
+            BioCosmicShaders.endCosmicBatches(buffers);
         }
     }
 
@@ -379,11 +381,12 @@ public final class EncounterPhaseRenderer {
         }
     }
 
-    private static void renderRewriteFold(ClientLevel level, VertexConsumer ink, PoseStack.Pose pose,
+    private static void renderRewriteFold(ClientLevel level, MultiBufferSource buffers, VertexConsumer ink, PoseStack.Pose pose,
                                           Payloads.DomainState state, PhaseSurface terrain, Vec3 camera, double now) {
         double idle = now - terrain.lastCut();
         if (idle > 14 || terrain.front().isEmpty()) return;
         float strength = (float) Mth.clamp(1 - idle / 14, 0, 1);
+        int shardIndex = 0;
         for (var edge : terrain.front()) {
             var cell = edge.column();
             BlockPos pos = state.origin().offset(cell.x(), 0, cell.z());
@@ -414,6 +417,23 @@ public final class EncounterPhaseRenderer {
             GrandMeshKit.quadGrad(ink, pose, lip.subtract(trace), lip.add(trace),
                     lip.add(trace).add(normal.scale(.10)), lip.subtract(trace).add(normal.scale(.10)),
                     oldShade, BioGrandMaterial.argb(0x8495cd, 0f, lip));
+
+            // V6: True screen-space spatial tear refraction ribbon + peeling crystal shards along rewritten frontier
+            if (PresentationConfig.quality() != PresentationConfig.Quality.LOW) {
+                Vec3 tearTop = lip.add(0, 0.85, 0);
+                BioCosmicShaders.quadRefraction(buffers, pose,
+                        lower.subtract(spread), lower.add(spread),
+                        tearTop.add(spread), tearTop.subtract(spread),
+                        0f, 0f, 1f, 1f, 0x999ae8, fade * 0.72f);
+                if ((shardIndex++ & 1) == 0) {
+                    float frame = (float) ((now * 0.08 + shardIndex * 0.17) % 1.0);
+                    BioFlipbookParticles.billboard(buffers, pose,
+                            shoulder.add(0, 0.35 + frame * 0.6, 0), camera,
+                            0.55 + 0.25 * frame, (float) (shardIndex * 0.7 + now * 0.06),
+                            BioFlipbookParticles.Atlas.CRYSTAL_SHATTER, frame,
+                            0xdad5ff, fade * 0.78f, true);
+                }
+            }
         }
     }
 

@@ -26,7 +26,7 @@ public final class BioClient {
   }
  }
  public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post e){
-  var mc=Minecraft.getInstance();CombatAudio.tick(mc);
+  var mc=Minecraft.getInstance();CombatAudio.tick(mc);BioCinemaDirector.tick(mc);
   if(mc.level==null||mc.player==null){selected=-1;selectedAction=null;return;}
   while(CAST_KEY.consumeClick())castSelected(mc);
  }
@@ -36,7 +36,7 @@ public final class BioClient {
           ||!CAST_KEY.isActiveAndMatches(com.mojang.blaze3d.platform.InputConstants.getKey(event.getKey(),event.getScanCode())))return;
   castSelected(Minecraft.getInstance());
  }
- @SubscribeEvent public static void setup(FMLClientSetupEvent e){e.enqueueWork(()->{BioGrandMaterial.warmup();Payloads.openClient=id->{var mc=Minecraft.getInstance();if(mc.level!=null&&mc.level.getEntity(id) instanceof HumNpc a)mc.setScreen(new NpcScreen(a));};Payloads.cueClient=((java.util.function.Consumer<Payloads.SkillCue>)SkillFx::receive).andThen(CombatAudio::receive);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(BioClient::tick);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(BioClient::castKey);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SkillFx::render);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SkillFx::illusion);if(Boolean.getBoolean("biohum.qa.client"))try{Class.forName("cn.academy.biohum.qa.ClientQa").getMethod("register").invoke(null);}catch(Exception ex){throw new IllegalStateException(ex);}});}
+ @SubscribeEvent public static void setup(FMLClientSetupEvent e){e.enqueueWork(()->{BioGrandMaterial.warmup();Payloads.openClient=id->{var mc=Minecraft.getInstance();if(mc.level!=null&&mc.level.getEntity(id) instanceof HumNpc a)mc.setScreen(new NpcScreen(a));};Payloads.cueClient=((java.util.function.Consumer<Payloads.SkillCue>)SkillFx::receive).andThen(BioCinemaDirector::receiveCue).andThen(CombatAudio::receive);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(BioClient::tick);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(BioClient::castKey);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SkillFx::render);net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SkillFx::illusion);if(Boolean.getBoolean("biohum.qa.client"))try{Class.forName("cn.academy.biohum.qa.ClientQa").getMethod("register").invoke(null);}catch(Exception ex){throw new IllegalStateException(ex);}});}
  @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
   for(var p:Profiles.ALL.values())e.registerEntityRenderer(BioHum.NPCS.get(p.id()).get(),ctx->new NpcRenderer(ctx,p));
   e.registerEntityRenderer(BioHum.BOLT.get(),ctx->new SpriteRenderer<>(ctx,"bolt",.18f));
@@ -76,6 +76,10 @@ public final class BioClient {
  }
  @SubscribeEvent public static void storyAppearances(RegisterClientReloadListenersEvent event) {
   event.registerReloadListener(StoryYsmAssets.INSTANCE);
+  event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) rm -> {
+   BioFlipbookParticles.preloadTextures();
+   BioPostEffects.destroyBuffers();
+  });
  }
  @SubscribeEvent public static void cosmicShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
   BioCosmicShaders.registerShaders(event);
@@ -102,6 +106,12 @@ public final class BioClient {
    bus.addListener(OthinusSky::render);
    bus.addListener(EncounterPhaseRenderer::render);
    bus.addListener(ApexGrandFx::renderPersistent);
+   bus.addListener(BioCinemaDirector::fogColor);
+   bus.addListener(BioCinemaDirector::cameraAngles);
+   bus.addListener(BioCinemaDirector::fov);
+   bus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, BioPostEffects::captureScene);
+   bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BioPostEffects::renderKawaseBloom);
+   bus.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> BioPostEffects.destroyBuffers());
   });
  }
 }

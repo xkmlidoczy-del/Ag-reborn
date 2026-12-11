@@ -19,11 +19,23 @@ public final class PresentationConfig {
 
     private static final ModConfigSpec SPEC;
     private static final ModConfigSpec.EnumValue<Quality> QUALITY;
+    private static final ModConfigSpec.DoubleValue CAMERA_SHAKE_SCALE;
+    private static final ModConfigSpec.BooleanValue SKY_ATMOSPHERE_FX;
+    private static final ModConfigSpec.BooleanValue POST_BLOOM;
+    private static final ModConfigSpec.BooleanValue SCREEN_REFRACTION;
 
     static {
         var builder = new ModConfigSpec.Builder();
         QUALITY = builder.comment("Visual detail. Hit tests, world changes and sound cues are identical.")
                 .defineEnum("effectQuality", Quality.STANDARD);
+        CAMERA_SHAKE_SCALE = builder.comment("Camera trauma shake scale for high-tier skills (0.0 disables shake).")
+                .defineInRange("cameraShakeScale", 0.75, 0.0, 1.0);
+        SKY_ATMOSPHERE_FX = builder.comment("Enable temporary local sky dimming and tint pulses during T4-T7 ultimates.")
+                .define("skyAtmosphereFx", true);
+        POST_BLOOM = builder.comment("Enable HDR Kawase emissive bloom when Iris is inactive and quality != LOW.")
+                .define("postBloom", true);
+        SCREEN_REFRACTION = builder.comment("Enable true screen-space spatial refraction when Iris is inactive and quality != LOW.")
+                .define("screenRefraction", true);
         SPEC = builder.build();
     }
 
@@ -33,6 +45,22 @@ public final class PresentationConfig {
 
     public static Quality quality() {
         return SPEC.isLoaded() ? QUALITY.get() : Quality.STANDARD;
+    }
+
+    public static float cameraShakeScale() {
+        return SPEC.isLoaded() ? CAMERA_SHAKE_SCALE.get().floatValue() : 0.75f;
+    }
+
+    public static boolean skyAtmosphereFx() {
+        return !SPEC.isLoaded() || SKY_ATMOSPHERE_FX.get();
+    }
+
+    public static boolean postBloom() {
+        return !SPEC.isLoaded() || POST_BLOOM.get();
+    }
+
+    public static boolean screenRefraction() {
+        return !SPEC.isLoaded() || SCREEN_REFRACTION.get();
     }
 
     private PresentationConfig() {}

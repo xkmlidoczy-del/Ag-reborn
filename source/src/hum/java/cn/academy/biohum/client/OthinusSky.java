@@ -209,7 +209,7 @@ public final class OthinusSky {
             return true;
         }
 
-        // 4. Spiral Golden Rune Spear Gungnir (offset shatter behind release so Othinus's throw posture stays crisp)
+        // 4. Spiral Golden Rune Spear Gungnir (V6 3-Act: Sky Sigils + True-Refraction Spiral Shroud + Impact Shockwave)
         if (cue.skill().equals("gungnir") && (cue.cue() == Payloads.Cue.MOVE || cue.cue() == Payloads.Cue.BEAM)) {
             Vec3 delta = to.subtract(from);
             double dist = Math.max(2.0, delta.length());
@@ -217,12 +217,39 @@ public final class OthinusSky {
             Vec3 tip = cue.cue() == Payloads.Cue.MOVE ? from.lerp(to, Math.min(1f, 0.12f + time * 0.88f)) : to;
             Vec3 tail = tip.subtract(dir.scale(Math.min(16.0, dist * 0.82)));
 
-            GrandMeshKit.prismaticBeamTube(buffers, pose, tail, tip, 0.20, 0.58, 10,
-                    0xf4b942, 0x6e3b0c, 0xfffff0, time * 8f, alpha * 0.92f);
+            // Act I: Counter-rotating celestial rune rings behind launch origin & overhead
+            BioFlipbookParticles.ring(buffers, pose, from.add(dir.scale(0.9)), dir,
+                    2.6 + time * 1.4, BioFlipbookParticles.Atlas.SACRED_SIGIL, time, time * 2.6f,
+                    0xffd166, alpha * 0.86f, true);
+            BioFlipbookParticles.ring(buffers, pose, from.add(0, 7.5, 0), new Vec3(0, 1, 0),
+                    5.2 + time * 2.2, BioFlipbookParticles.Atlas.SACRED_SIGIL, (time + 0.5f) % 1.0f, -time * 1.8f,
+                    0xc8b6ff, alpha * 0.72f, true);
+
+            // Act II: Massive dual-core lance + true screen-space spatial distortion spiral sheath
+            GrandMeshKit.prismaticBeamTube(buffers, pose, tail, tip, 0.22, 0.64, 10,
+                    0xf4b942, 0x6e3b0c, 0xfffff0, time * 8f, alpha * 0.94f);
+            Vec3 perpA = GrandMeshKit.orthoA(dir);
+            Vec3 perpB = dir.cross(perpA).normalize();
+            for (int r = 0; r < 2; r++) {
+                double ang = time * 6.0 + r * Math.PI * 0.5;
+                Vec3 offset = perpA.scale(Math.cos(ang) * 0.95).add(perpB.scale(Math.sin(ang) * 0.95));
+                BioCosmicShaders.quadRefraction(buffers, pose,
+                        tail.subtract(offset), tail.add(offset),
+                        tip.add(offset), tip.subtract(offset),
+                        0f, 0f, 1f, 1f, 0xe8d5ff, alpha * 0.74f);
+            }
             GrandMeshKit.machShockCone(buffers, pose, tip, dir.scale(-1.0),
-                    3.6, 0.16, 2.2 + time * 1.4, 16, 0xffd166, 0x5c2b12, 0xffffff, alpha * 0.84f);
-            GrandMeshKit.voronoiConceptShatter(buffers, pose, from.add(dir.scale(1.8)), 4.5 + time * 3.5, 12,
-                    0xffe699, time, alpha * 0.72f);
+                    3.8, 0.18, 2.4 + time * 1.5, 16, 0xffd166, 0x5c2b12, 0xffffff, alpha * 0.86f);
+            GrandMeshKit.voronoiConceptShatter(buffers, pose, from.add(dir.scale(1.8)), 4.8 + time * 3.5, 12,
+                    0xffe699, time, alpha * 0.74f);
+
+            // Act III: Expanding shockwave ring + stardust glints at impact tip
+            BioFlipbookParticles.ring(buffers, pose, tip, dir,
+                    1.8 + time * 4.6, BioFlipbookParticles.Atlas.SHOCK_RING, time, 0f,
+                    0xffe08a, alpha * 0.88f, true);
+            BioFlipbookParticles.billboard(buffers, pose, tip, tip,
+                    2.1 + time * 1.8, time * 1.4f, BioFlipbookParticles.Atlas.STARDUST_GLOW, time,
+                    0xffffff, alpha * 0.85f, true);
             return true;
         }
 

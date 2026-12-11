@@ -252,6 +252,9 @@ public final class PrototypeGrandFx {
                             .066 + charge * .075, 73, 0x7ec8ff, 0x18437a, 0xf2fbff, charge * 15f, .56f);
                     if (highOutput) {
                         GrandMeshKit.railgunFocusCoils(buffers, pose, hand, forward, npc.phaseScale(), charge, castAge);
+                        BioFlipbookParticles.ring(buffers, pose, hand.add(forward.scale(0.35)), forward,
+                                (0.7 + charge * 0.9) * npc.phaseScale(), BioFlipbookParticles.Atlas.CEL_ARC,
+                                charge, castAge * 0.18f, 0x8ad4ff, 0.72f * charge, true);
                     }
                     return true;
                 }
@@ -267,6 +270,14 @@ public final class PrototypeGrandFx {
 
                     if (highOutput) {
                         GrandMeshKit.railgunWakeFins(buffers, pose, from, dir, dist, t, alpha);
+                        // V6: High-frequency cel-arc streaks & heat-haze true refraction sheath along beam
+                        Vec3 perp = GrandMeshKit.orthoA(dir).scale(0.55);
+                        BioCosmicShaders.quadRefraction(buffers, pose,
+                                from.subtract(perp), from.add(perp),
+                                to.add(perp), to.subtract(perp),
+                                0f, 0f, 1f, 1f, 0x8cd3ff, alpha * 0.62f);
+                        BioFlipbookParticles.axialQuad(buffers, pose, from, to, 0.62,
+                                BioFlipbookParticles.Atlas.CEL_ARC, (t * 2.2f) % 1.0f, 0x7ec8ff, alpha * 0.85f, true);
                     }
                     int coneCount = highOutput ? Math.min(6, Math.max(2, (int) (dist / 12.0))) : 1;
                     for (int i = 0; i < coneCount; i++) {
@@ -298,6 +309,12 @@ public final class PrototypeGrandFx {
                         GrandMeshKit.fractalLightningTree(buffers, pose, to.add(surfNormal.scale(0.08)), sparkEnd,
                                 0.22, k * 19, 0xffb85c, 0x6e2c08, 0xffffff, stepT * 12.0f, alpha * 0.80f);
                     }
+                    BioFlipbookParticles.ring(buffers, pose, to.add(surfNormal.scale(0.10)), surfNormal,
+                            (1.4 + t * 3.4) * envelope, BioFlipbookParticles.Atlas.SHOCK_RING, t, 0f,
+                            0xffa94d, alpha * 0.88f, true);
+                    BioFlipbookParticles.billboard(buffers, pose, to.add(surfNormal.scale(0.45)), to,
+                            1.5 * envelope, t * 3.0f, BioFlipbookParticles.Atlas.CEL_ARC, (t * 1.8f) % 1.0f,
+                            0x99d9ff, alpha * 0.82f, true);
                     return true;
                 }
                 case RELEASE -> {
@@ -309,6 +326,9 @@ public final class PrototypeGrandFx {
                         double gate = .61 + t * .53;
                         GrandMeshKit.cosmicPlanetaryRing(buffers, pose, from, dir, gate - .16, gate,
                                 .08, 20, t * 1.5f, 0x276dde, 0xd7f5ff, false, alpha * .82f);
+                        BioFlipbookParticles.ring(buffers, pose, from.add(dir.scale(0.45)), dir,
+                                1.1 + t * 1.4, BioFlipbookParticles.Atlas.SACRED_SIGIL, t, t * 3.2f,
+                                0x66c2ff, alpha * 0.78f, true);
                     }
                     return true;
                 }
@@ -390,6 +410,9 @@ public final class PrototypeGrandFx {
                 SplineRibbonMesh.drawVolumetricRibbon(buffers, pose,
                         List.of(passThrough.subtract(cutDir.scale(0.55)), passThrough.add(cutDir.scale(0.75))),
                         0.11 * (1.0 - t * 0.5), 0.05, 0xf0f6ff, 0x2c4a78, 0xffffff, alpha * 0.88f);
+                BioFlipbookParticles.billboard(buffers, pose, passThrough, passThrough,
+                        0.95, idx * 0.9f + t * 2.0f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t,
+                        0xeef6ff, alpha * 0.86f, true);
                 return true;
             }
             return false;
@@ -418,6 +441,10 @@ public final class PrototypeGrandFx {
             if (cue.cue() == Payloads.Cue.RELEASE) {
                 SplineRibbonMesh.drawVolumetricRibbon(buffers, pose, List.of(from, from.lerp(to, 0.55), to),
                         0.066, 0.030, 0xe8eff7, 0x2b4570, 0xffffff, alpha * 0.93f);
+                Vec3 fwd = ContactFx.direction(from, to);
+                BioFlipbookParticles.ring(buffers, pose, from.add(0, 0.9, 0), new Vec3(0.18, 1.0, 0.12),
+                        2.1 + t * 1.2, BioFlipbookParticles.Atlas.SLASH_SWEEP, t, (float) Math.atan2(fwd.z, fwd.x),
+                        0xe6f2ff, alpha * 0.88f, true);
                 return true;
             }
             if (cue.cue() == Payloads.Cue.BEAM) {
@@ -432,12 +459,20 @@ public final class PrototypeGrandFx {
                         List.of(wave.add(side.scale(-width)).add(0, -0.23, 0),
                                 wave.add(0, 0.12, 0), wave.add(side.scale(width)).add(0, 0.40, 0)),
                         0.14 * (1.0 - t * 0.5), 0.048, 0xe6edf7, 0x2c4a78, 0xfffdf2, alpha * 0.8f);
+                BioFlipbookParticles.ring(buffers, pose, wave.add(0, 0.12, 0), new Vec3(-0.22, 1.0, 0.15),
+                        1.6 + width * 1.4, BioFlipbookParticles.Atlas.SLASH_SWEEP, t, t * 4.5f,
+                        0xf0f6ff, alpha * 0.90f, true);
+                BioFlipbookParticles.axialQuad(buffers, pose, from, wave, 0.35,
+                        BioFlipbookParticles.Atlas.SLASH_SWEEP, (t * 1.5f) % 1.0f, 0xdcebff, alpha * 0.72f, true);
                 return true;
             }
             if (cue.cue() == Payloads.Cue.IMPACT || cue.cue() == Payloads.Cue.WALL) {
                 Vec3 axis = ContactFx.direction(from, to);
                 ContactFx.spray(buffers.getBuffer(BioGrandMaterial.DARK_SHEATH), pose, to, axis,
                         6, 0.54, cue.started(), t, alpha, 0x65748a, 0xf5fbff);
+                BioFlipbookParticles.billboard(buffers, pose, to, to,
+                        1.7 + t * 0.9, t * 2.2f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t,
+                        0xffffff, alpha * 0.92f, true);
             }
             return true;
         }

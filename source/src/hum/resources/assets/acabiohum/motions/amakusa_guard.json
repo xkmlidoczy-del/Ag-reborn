@@ -13,6 +13,14 @@
     "trails": 3,
     "quiet": false
   },
+  "joints": [
+    "right_arm",
+    "left_arm",
+    "body",
+    "head",
+    "right_leg",
+    "left_leg"
+  ],
   "keys": [
     {
       "time": 0.0,

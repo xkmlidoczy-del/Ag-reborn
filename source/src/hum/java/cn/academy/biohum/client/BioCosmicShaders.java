@@ -33,6 +33,9 @@ public final class BioCosmicShaders {
     private static ShaderInstance volumetricPlasmaShader;
     private static ShaderInstance celestialGoldShader;
     private static ShaderInstance ridgeStrataShader;
+    private static ShaderInstance softParticleShader;
+    private static ShaderInstance kawaseBlurShader;
+    private static ShaderInstance bloomCompositeShader;
 
     private static Boolean irisPresent;
     private static Object irisApiInstance;
@@ -127,7 +130,15 @@ public final class BioCosmicShaders {
         register(event, "volumetric_plasma_flow", shader -> volumetricPlasmaShader = shader);
         register(event, "celestial_gold_relief", shader -> celestialGoldShader = shader);
         register(event, "ridge_strata", DefaultVertexFormat.POSITION_COLOR, shader -> ridgeStrataShader = shader);
+        register(event, "bio_soft_particle", shader -> softParticleShader = shader);
+        register(event, "bio_kawase_blur", shader -> kawaseBlurShader = shader);
+        register(event, "bio_bloom_composite", shader -> bloomCompositeShader = shader);
     }
+
+    static ShaderInstance refractionShader() { return gravitationalRefractionShader; }
+    static ShaderInstance softParticleShader() { return softParticleShader; }
+    static ShaderInstance kawaseBlurShader() { return kawaseBlurShader; }
+    static ShaderInstance bloomCompositeShader() { return bloomCompositeShader; }
 
     private static void register(RegisterShadersEvent event, String name, Consumer<ShaderInstance> assign) {
         register(event, name, DefaultVertexFormat.POSITION_TEX_COLOR, assign);
@@ -187,6 +198,7 @@ public final class BioCosmicShaders {
         buffers.endBatch(CELESTIAL_GOLD_VEIL);
         buffers.endBatch(GRAVITATIONAL_REFRACTION);
         buffers.endBatch(VOLUMETRIC_PLASMA_FLOW);
+        BioFlipbookParticles.endBatches(buffers);
     }
 
     /**
@@ -198,6 +210,7 @@ public final class BioCosmicShaders {
                                         float u0, float v0, float u1, float v1,
                                         int primaryRgb, int accentRgb, float alpha) {
         if (cosmicAbyssShader != null && !isIrisShaderPackActive()) {
+            BioPostEffects.markEmissiveActivity();
             var vc = buffers.getBuffer(COSMIC_ABYSS_PORTAL);
             int colA = BioGrandMaterial.argb(primaryRgb, alpha, a);
             int colC = BioGrandMaterial.argb(accentRgb, alpha, c);
@@ -230,6 +243,7 @@ public final class BioCosmicShaders {
                                             float u0, float v0, float u1, float v1,
                                             int coreRgb, int coronaRgb, float alpha) {
         if (volumetricPlasmaShader != null && !isIrisShaderPackActive() && BioGrandMaterial.glowEnabled()) {
+            BioPostEffects.markEmissiveActivity();
             var vc = buffers.getBuffer(VOLUMETRIC_PLASMA_FLOW);
             int col0 = BioGrandMaterial.argb(coreRgb, alpha, a);
             int col1 = BioGrandMaterial.argb(coronaRgb, alpha, c);

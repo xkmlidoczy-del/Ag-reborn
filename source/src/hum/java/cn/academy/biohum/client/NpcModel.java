@@ -59,7 +59,8 @@ final class NpcModel extends PlayerModel<HumNpc> {
         var skill = Skills.get(npc.technique());
         if (skill == null) return;
         float partial=Mth.clamp(age-npc.tickCount,0,1);
-        float tick=npc.signatureAge()+partial;
+        float hitstop=BioCinemaDirector.hitstopFactor(npc.getUUID(),partial);
+        float tick=npc.signatureAge()+partial*hitstop;
         boolean aborted=npc.abortAge()>=0;
         float poseAt=npc.motionTick(aborted?Math.max(0,npc.abortFrame()):tick);
         float blend=CastMotion.blend(skill,poseAt);
@@ -85,6 +86,14 @@ final class NpcModel extends PlayerModel<HumNpc> {
             angles[i*3+2]=joint.zRot;
         }
         CastMotion.fitStance(angles,blend,npc.onGround());
+        float surge=BioCinemaDirector.highCastWeight(npc.getUUID())*blend;
+        if(surge>0.01f){
+            float pulse=Mth.sin(age*.35f)*.035f*surge;
+            body.xRot-=0.07f*surge+pulse;
+            head.xRot+=0.03f*surge;
+            rightArm.xRot-=0.06f*surge;
+            leftArm.xRot-=0.05f*surge;
+        }
         activeAngles=angles;
         SkillFx.recordPose(npc,body.zRot);
         move(rightArm,CastMotion.shoulder(angles,slim,true));

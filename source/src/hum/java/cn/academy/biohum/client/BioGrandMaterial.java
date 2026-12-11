@@ -152,6 +152,7 @@ public final class BioGrandMaterial {
         float opacity=Mth.clamp(alpha,0,1);
         opacity*=1-.40f*opacity;
         int a=(int)(opacity*nearCameraFade(camRelPos)*255);
+        if (a > 0) BioPostEffects.markEmissiveActivity();
         return (a<<24)|((int)(r*scale)<<16)|((int)(g*scale)<<8)|(int)(b*scale);
     }
 
