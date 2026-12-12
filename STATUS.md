@@ -1,5 +1,13 @@
 # 状态 / Status
 
+## 2026-12-12 全套食物与作物 Jappa / 农夫乐事级质感精修（`feat/jappa-texture-overhaul`）
+
+- **色彩与像素工艺重构（`tools/jappa_pixel_engine.py` + `tools/regenerate_all_jappa_art.py`）**：
+  - 按材质物理属性引入 **HSV 色相偏移（Hue Shifting）**（植物暗部偏青绿/高光偏暖黄绿、肉类/烤物暗部偏酒红紫褐、米饭奶油高光禁纯白）与 **固定左上角 45° 定向光影**，全面消除枕头阴影与均质塑料感。
+  - 实施 **Jappa 选择性轮廓（Sel-Out）**：作物 48 张与果树叶 9 张方块贴图彻底取消死黑外边、以蓬松叶簇（`leaf_puff`）与内部 AO 孔隙融入地形；物品图标受光上边缘柔化、背光下底边保留饱和暗调，不规则破框细节（拉面竹筷、海苔、鸡肉块、蛋糕草莓、鲷鱼尾、风车饼等）重塑 50 种都市食物辨识度。
+  - **3D 手持美食图集精修**：在保持 `textures/items/city/physical/*.png` 全部 50 份 `128×128` 4×4 UV 布局不变的前提下，针对米饭、酥炸肉排、蔬菜、黑漆瓷盘进行单遍 2×2 像素微纹理增强。
+- **验证**：`./gradlew --offline classes testClasses test serverClassloadingTest terminalClientIntegrationTest terminalInputRegressionTest terminalAcceptanceProjectionTest respawnSoftlockTest cityMapLogicTest agriCatalogTest cityFoodsOverhaulTest jarJar assemble` 通过（`BUILD SUCCESSFUL in 1m 39s`）；离屏实机三阶段联合验收 `Exit 0`（`crops/trees/hydro/prep/cook/food` 6 项交互全 `true`），更新演示视频 `/Volumes/Lenovo/animation/output/Ag重生_地图作物美食全三阶段_实机验收_20261212/Ag重生_三阶段全功能_实机演示.mp4`。
+
 ## 2026-12-12 50 种都市食物重绘、料理厨具、全合成配方与 CP 增益（阶段 3，`feat/city-foods-v2`）
 
 - **50 种都市食物现代 2D 图标重绘**：通过 `tools/generate_city_foods_v2.py` 将 `textures/items/city/` 下全部 50 种食物图标替换为 16×16 手工像素艺术（便当/盖饭/拉面乌冬/烤串/甜点/冰饮与特制瓶装饮料，含清晰外轮廓与色相渐变，保留 3D 手持 UV 模型兼容）。
