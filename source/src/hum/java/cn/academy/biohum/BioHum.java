@@ -73,6 +73,10 @@ public final class BioHum {
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,WorldEffects::drops);
   NeoForge.EVENT_BUS.addListener(EncounterDomainManager::tick);
   NeoForge.EVENT_BUS.addListener(ApexArtsManager::tick);
+  NeoForge.EVENT_BUS.addListener(WorldPresenceManager::tick);
+  NeoForge.EVENT_BUS.addListener(WorldPresenceManager::onMobSpawnCheck);
+  NeoForge.EVENT_BUS.addListener(WorldPresenceManager::onEntityJoin);
+  NeoForge.EVENT_BUS.addListener(WorldPresenceManager::onEntityLeave);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onPlayerPlace);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onPlayerBreak);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onDrops);

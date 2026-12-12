@@ -236,6 +236,8 @@ public final class ApexArtsManager {
                 caster.position(), center, 36.0f, level.getGameTime(), Math.max(180, duration), 1, 0);
         active.put(id, phen);
         Payloads.broadcastApex(level, phen.toPayload());
+        WorldPresenceManager.emitAftermathScar(level, "dharma_fissure", center,
+                new Vec3(0, 1, 0), 14.0f, 200, 0xd49b27, 0x8c281c);
     }
 
     public static void startNiangTreasures(ServerLevel level, HumNpc caster, LivingEntity enemy) {
@@ -339,6 +341,15 @@ public final class ApexArtsManager {
                 if (attacker instanceof LivingEntity foe && crc.validTarget(foe) && foe.distanceTo(crc) <= 28.0) {
                     foe.hurt(crc.damageSources().indirectMagic(crc, crc), RosterBalance.skillPower(crc, 14.0));
                 }
+                for (var foe : level.getEntitiesOfClass(LivingEntity.class, crc.getBoundingBox().inflate(10.0),
+                        e -> e != crc && crc.validTarget(e))) {
+                    Vec3 push = foe.position().subtract(crc.position()).multiply(1, 0, 1);
+                    Vec3 dir = push.lengthSqr() > 1e-4 ? push.normalize() : new Vec3(0, 0, 1);
+                    foe.push(dir.x * 0.65, 0.24, dir.z * 0.65);
+                    foe.hurtMarked = true;
+                }
+                WorldPresenceManager.emitAftermathScar(level, "prism_shards", crc.position(),
+                        new Vec3(0, 1, 0), 8.5f, 200, 0xfff0b3, 0x73b9ff);
                 return true;
             }
         }
@@ -538,6 +549,10 @@ public final class ApexArtsManager {
                     Vec3 v = foe.getDeltaMovement();
                     foe.setDeltaMovement(v.x * 0.62, Math.min(v.y - 0.38, -0.55), v.z * 0.62);
                     foe.hurtMarked = true;
+                    if (age % 20 == 0) {
+                        WorldPresenceManager.emitAftermathScar(level, "dharma_fissure", foe.position(),
+                                new Vec3(0, 1, 0), 6.5f, 160, 0xd49b27, 0x8c281c);
+                    }
                 }
             }
         }
@@ -587,6 +602,28 @@ public final class ApexArtsManager {
                     Payloads.cue(caster, "qiankun_furnace_dome", Payloads.Cue.PARRY,
                             foe.getBoundingBox().getCenter(), phen.secondary.add(0, 1.0, 0), 1.6f);
                 }
+            }
+        }
+        AABB projBox = new AABB(center.x - (r + 1.5), center.y - 0.5, center.z - (r + 1.5),
+                center.x + (r + 1.5), center.y + FURNACE_HEIGHT + 1.5, center.z + (r + 1.5));
+        for (var pr : level.getEntitiesOfClass(Projectile.class, projBox,
+                p -> p.isAlive() && !p.onGround() && !p.getTags().contains("BioHumFurnaceReflected")
+                        && p.getOwner() != caster && (p.getOwner() == null || !caster.ally(p.getOwner())))) {
+            Vec3 d = pr.position().subtract(center).multiply(1, 0, 1);
+            double dist = d.length();
+            if (dist >= r - FURNACE_WALL_THICKNESS && dist <= r + 1.5) {
+                Entity shooter = pr.getOwner();
+                Vec3 aim = shooter instanceof LivingEntity l && l.isAlive()
+                        ? l.getBoundingBox().getCenter().subtract(pr.position())
+                        : center.add(0, 1.0, 0).subtract(pr.position());
+                double spd = Math.max(0.85, pr.getDeltaMovement().length() * 1.8);
+                Vec3 dir = aim.lengthSqr() > 1e-4 ? aim.normalize() : new Vec3(0, 0.2, 1);
+                pr.setDeltaMovement(dir.scale(spd));
+                pr.setOwner(caster);
+                pr.addTag("BioHumFurnaceReflected");
+                pr.hasImpulse = true;
+                Payloads.cue(caster, "qiankun_furnace_dome", Payloads.Cue.REFLECT,
+                        pr.position(), pr.position().add(dir.scale(3.0)), 1.5f);
             }
         }
     }
@@ -857,6 +894,8 @@ public final class ApexArtsManager {
             cooldowns.put(entity.getUUID(), now + 22L);
             Payloads.cue(caster, "alice_door_bridge", Payloads.Cue.MOVE, from,
                     entity.getBoundingBox().getCenter(), 1.2f, -1, entity.getUUID());
+            WorldPresenceManager.emitAftermathScar(level, "portal_shimmer", exit,
+                    outDir, 3.8f, 120, 0xe88bc2, 0x80d4ff);
         }
     }
 

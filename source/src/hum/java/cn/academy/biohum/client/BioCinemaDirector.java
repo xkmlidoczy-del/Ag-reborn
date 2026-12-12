@@ -59,6 +59,14 @@ public final class BioCinemaDirector {
             case WINDUP -> {
                 HIGH_CAST_UNTIL.put(cue.actor(), now + Math.max(8, skill.windup() + 4));
                 triggerSkyPulse(CastMotion.style(skill).accent(), 0.28f * tierGain * falloff);
+                if (tierRank >= 5 && (skill.signature() || cue.size() >= 2.0f)) {
+                    float anticipationDim = switch (tierRank) {
+                        case 7 -> 0.62f;
+                        case 6 -> 0.48f;
+                        default -> 0.35f;
+                    };
+                    triggerCinemaDim(CastMotion.style(skill).tint(), tierRank, falloff * (anticipationDim / 0.50f));
+                }
             }
             case RELEASE, BEAM -> {
                 HIGH_CAST_UNTIL.put(cue.actor(), now + 10);
@@ -177,6 +185,15 @@ public final class BioCinemaDirector {
         cinemaTintG = 0.14f + g * 0.36f;
         cinemaTintB = 0.18f + b * 0.38f;
         cinemaDim = Math.max(cinemaDim, target);
+    }
+
+    public static void triggerArrivalPulse(int rgb, int tierRank) {
+        if (!PresentationConfig.skyAtmosphereFx()) return;
+        float gain = tierRank >= 7 ? 0.55f : tierRank == 6 ? 0.42f : 0.28f;
+        trauma = Math.min(1.0f, Math.max(trauma, gain * 0.45f));
+        fovImpulse = Math.min(4.2f, Math.max(fovImpulse, gain * 4.0f));
+        triggerSkyPulse(rgb, gain);
+        triggerCinemaDim(rgb, Math.max(4, tierRank), 0.72f);
     }
 
     public static float cinemaDim() { return cinemaDim; }

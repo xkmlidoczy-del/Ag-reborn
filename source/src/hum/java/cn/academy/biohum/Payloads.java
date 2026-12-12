@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.function.IntConsumer;
 import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +21,9 @@ public final class Payloads {
  public static Consumer<PhaseState> phaseClient=state->{};
  public static Consumer<DomainState> domainClient=state->{};
  public static Consumer<ApexState> apexClient=state->{};
+ public static Consumer<WorldPresenceState> worldPresenceClient=state->{};
+ public static Consumer<PresenceArrival> presenceArrivalClient=arrival->{};
+ public static Consumer<AftermathScar> aftermathScarClient=scar->{};
 
  public record Open(int entity) implements CustomPacketPayload {
   public static final Type<Open> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"open"));
@@ -109,6 +114,73 @@ public final class Payloads {
   @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
  }
 
+ public record PresenceEntry(UUID entityId, String actor, String phase, int tierRank,
+                             double x, double y, double z, float visualRadius, float lawRadius,
+                             int lawFlags, long seenTick) {}
+
+ public record ClashPair(UUID a, UUID b, double midX, double midY, double midZ,
+                         float dirX, float dirZ, int rgbA, int rgbB, float intensity) {}
+
+ public record WorldPresenceState(List<PresenceEntry> entries, List<ClashPair> clashes) implements CustomPacketPayload {
+  public static final Type<WorldPresenceState> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"world_presence"));
+  public static final StreamCodec<RegistryFriendlyByteBuf,WorldPresenceState> CODEC=StreamCodec.of((b,p)->{
+   b.writeVarInt(p.entries.size());
+   for(var e:p.entries){
+    b.writeUUID(e.entityId);b.writeUtf(e.actor,32);b.writeUtf(e.phase,48);b.writeVarInt(e.tierRank);
+    b.writeDouble(e.x);b.writeDouble(e.y);b.writeDouble(e.z);
+    b.writeFloat(e.visualRadius);b.writeFloat(e.lawRadius);b.writeVarInt(e.lawFlags);b.writeVarLong(e.seenTick);
+   }
+   b.writeVarInt(p.clashes.size());
+   for(var c:p.clashes){
+    b.writeUUID(c.a);b.writeUUID(c.b);
+    b.writeDouble(c.midX);b.writeDouble(c.midY);b.writeDouble(c.midZ);
+    b.writeFloat(c.dirX);b.writeFloat(c.dirZ);b.writeInt(c.rgbA);b.writeInt(c.rgbB);b.writeFloat(c.intensity);
+   }
+  },b->{
+   int n=Math.min(64,b.readVarInt());
+   List<PresenceEntry> entries=new ArrayList<>(n);
+   for(int i=0;i<n;i++){
+    entries.add(new PresenceEntry(b.readUUID(),b.readUtf(32),b.readUtf(48),b.readVarInt(),
+      b.readDouble(),b.readDouble(),b.readDouble(),b.readFloat(),b.readFloat(),b.readVarInt(),b.readVarLong()));
+   }
+   int m=Math.min(32,b.readVarInt());
+   List<ClashPair> clashes=new ArrayList<>(m);
+   for(int i=0;i<m;i++){
+    clashes.add(new ClashPair(b.readUUID(),b.readUUID(),b.readDouble(),b.readDouble(),b.readDouble(),
+      b.readFloat(),b.readFloat(),b.readInt(),b.readInt(),b.readFloat()));
+   }
+   return new WorldPresenceState(entries,clashes);
+  });
+  public static WorldPresenceState empty(){return new WorldPresenceState(List.of(),List.of());}
+  @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ }
+
+ public record PresenceArrival(UUID entityId, String actor, String phase, int tierRank, Vec3 pos,
+                               int primaryRgb, int accentRgb, String subtitle) implements CustomPacketPayload {
+  public static final Type<PresenceArrival> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"presence_arrival"));
+  public static final StreamCodec<RegistryFriendlyByteBuf,PresenceArrival> CODEC=StreamCodec.of((b,p)->{
+   b.writeUUID(p.entityId);b.writeUtf(p.actor,32);b.writeUtf(p.phase,48);b.writeVarInt(p.tierRank);
+   writeVec(b,p.pos);b.writeInt(p.primaryRgb);b.writeInt(p.accentRgb);b.writeUtf(p.subtitle==null?"":p.subtitle,96);
+  },b->new PresenceArrival(b.readUUID(),b.readUtf(32),b.readUtf(48),b.readVarInt(),
+    readVec(b),b.readInt(),b.readInt(),b.readUtf(96)));
+  @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ }
+
+ public record AftermathScar(UUID id, String kind, Vec3 center, Vec3 axis, float radius,
+                             long started, int duration, int primaryRgb, int accentRgb) implements CustomPacketPayload {
+  public static final Type<AftermathScar> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(BioHum.ID,"aftermath_scar"));
+  public static final StreamCodec<RegistryFriendlyByteBuf,AftermathScar> CODEC=StreamCodec.of((b,p)->{
+   b.writeUUID(p.id);b.writeUtf(p.kind,32);writeVec(b,p.center);writeVec(b,p.axis);
+   b.writeFloat(p.radius);b.writeVarLong(p.started);b.writeVarInt(p.duration);
+   b.writeInt(p.primaryRgb);b.writeInt(p.accentRgb);
+  },b->new AftermathScar(b.readUUID(),b.readUtf(32),readVec(b),readVec(b),
+    b.readFloat(),b.readVarLong(),b.readVarInt(),b.readInt(),b.readInt()));
+  @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
+ }
+
+ private static void writeVec(RegistryFriendlyByteBuf b, Vec3 p){b.writeDouble(p.x);b.writeDouble(p.y);b.writeDouble(p.z);}
+ private static Vec3 readVec(RegistryFriendlyByteBuf b){return new Vec3(b.readDouble(),b.readDouble(),b.readDouble());}
+
  public record Cast(UUID actor, String skill, long started) {}
  public record SkillCue(UUID actor, String skill, long started, long time, Cue cue, Vec3 from, Vec3 to,
                         float size, int step, UUID subject, int tier) implements CustomPacketPayload {
@@ -146,6 +218,7 @@ public final class Payloads {
    double t=delta.lengthSqr()==0?0:Math.clamp(p.position().subtract(from).dot(delta)/delta.lengthSqr(),0,1);
    if(p.position().distanceToSqr(from.add(delta.scale(t)))<=view*view)PacketDistributor.sendToPlayer(p,payload);
   }
+  WorldPresenceManager.onSkillCue(level, actor, skill, started, cue, from, to, size, tier);
  }
  public static void broadcastApex(ServerLevel level, ApexState state) {
   for(var p:level.players()){
@@ -155,18 +228,38 @@ public final class Payloads {
    }
   }
  }
+ public static void broadcastWorldPresence(ServerLevel level, WorldPresenceState state){
+  for(var p:level.players()){
+   PacketDistributor.sendToPlayer(p,state);
+  }
+ }
+ public static void broadcastArrival(ServerLevel level, PresenceArrival arrival, float visualRadius){
+  double maxSq=Math.max(96.0,visualRadius)*Math.max(96.0,visualRadius);
+  for(var p:level.players()){
+   if(p.position().distanceToSqr(arrival.pos)<=maxSq)PacketDistributor.sendToPlayer(p,arrival);
+  }
+ }
+ public static void broadcastScar(ServerLevel level, AftermathScar scar){
+  double maxSq=160.0*160.0;
+  for(var p:level.players()){
+   if(p.position().distanceToSqr(scar.center)<=maxSq)PacketDistributor.sendToPlayer(p,scar);
+  }
+ }
  static void privateCue(HumNpc actor,ServerPlayer player,String skill,Cue cue,Vec3 at){
   if(player.level()!=actor.level())return;
   PacketDistributor.sendToPlayer(player,new SkillCue(actor.getUUID(),skill,actor.techniqueStarted(),
           actor.level().getGameTime(),cue,at,at,1,-1,player.getUUID(),actor.visualTier(skill)));
  }
  public static void register(RegisterPayloadHandlersEvent e){
-  var r=e.registrar("12");
+  var r=e.registrar("13");
   r.playToClient(Open.TYPE,Open.CODEC,(p,c)->c.enqueueWork(()->openClient.accept(p.entity)));
   r.playToClient(SkillCue.TYPE,SkillCue.CODEC,(p,c)->c.enqueueWork(()->cueClient.accept(p)));
   r.playToClient(PhaseState.TYPE,PhaseState.CODEC,(p,c)->c.enqueueWork(()->phaseClient.accept(p)));
   r.playToClient(DomainState.TYPE,DomainState.CODEC,(p,c)->c.enqueueWork(()->domainClient.accept(p)));
   r.playToClient(ApexState.TYPE,ApexState.CODEC,(p,c)->c.enqueueWork(()->apexClient.accept(p)));
+  r.playToClient(WorldPresenceState.TYPE,WorldPresenceState.CODEC,(p,c)->c.enqueueWork(()->worldPresenceClient.accept(p)));
+  r.playToClient(PresenceArrival.TYPE,PresenceArrival.CODEC,(p,c)->c.enqueueWork(()->presenceArrivalClient.accept(p)));
+  r.playToClient(AftermathScar.TYPE,AftermathScar.CODEC,(p,c)->c.enqueueWork(()->aftermathScarClient.accept(p)));
   r.playToServer(Action.TYPE,Action.CODEC,(p,c)->c.enqueueWork(()->{
    if(c.player() instanceof net.minecraft.server.level.ServerPlayer sp&&sp.level().getEntity(p.entity) instanceof HumNpc a)
     a.request(sp,p.action);

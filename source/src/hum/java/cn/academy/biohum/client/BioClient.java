@@ -26,7 +26,7 @@ public final class BioClient {
   }
  }
  public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post e){
-  var mc=Minecraft.getInstance();CombatAudio.tick(mc);BioCinemaDirector.tick(mc);
+  var mc=Minecraft.getInstance();CombatAudio.tick(mc);BioCinemaDirector.tick(mc);WorldPresenceSky.tick(mc);
   if(mc.level==null||mc.player==null){selected=-1;selectedAction=null;return;}
   while(CAST_KEY.consumeClick())castSelected(mc);
  }
@@ -100,10 +100,17 @@ public final class BioClient {
    Payloads.phaseClient=OthinusSky::receive;
    Payloads.domainClient=EncounterPhaseRenderer::receive;
    Payloads.apexClient=ApexGrandFx::receive;
+   Payloads.worldPresenceClient=WorldPresenceSky::receive;
+   Payloads.presenceArrivalClient=WorldPresenceSky::receiveArrival;
+   Payloads.aftermathScarClient=AftermathScarFx::receive;
    var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
    bus.addListener(OthinusSky::color);
    bus.addListener(OthinusSky::fog);
    bus.addListener(OthinusSky::render);
+   bus.addListener(WorldPresenceSky::fogColor);
+   bus.addListener(WorldPresenceSky::renderFog);
+   bus.addListener(WorldPresenceSky::render);
+   bus.addListener(AftermathScarFx::render);
    bus.addListener(EncounterPhaseRenderer::render);
    bus.addListener(ApexGrandFx::renderPersistent);
    bus.addListener(BioCinemaDirector::fogColor);
@@ -111,7 +118,11 @@ public final class BioClient {
    bus.addListener(BioCinemaDirector::fov);
    bus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, BioPostEffects::captureScene);
    bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BioPostEffects::renderKawaseBloom);
-   bus.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> BioPostEffects.destroyBuffers());
+   bus.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+    BioPostEffects.destroyBuffers();
+    WorldPresenceSky.clear();
+    AftermathScarFx.clear();
+   });
   });
  }
 }

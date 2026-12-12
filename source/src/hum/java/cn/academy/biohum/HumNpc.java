@@ -360,6 +360,7 @@ public class HumNpc extends PathfinderMob {
   float mult=1.0f;
   if(level() instanceof ServerLevel sl){
    mult*=ApexArtsManager.enemyWindupMultiplier(sl,this);
+   mult*=WorldPresenceManager.windupMultiplier(sl,this);
    if(!profile().esper()&&getPersistentData().getLong(Rc9CosmicArts.NBT_FUSE_SLOW_UNTIL)>sl.getGameTime())mult*=1.40f;
   }
   int effTicks=Math.max(1,Math.round(ticks*mult));

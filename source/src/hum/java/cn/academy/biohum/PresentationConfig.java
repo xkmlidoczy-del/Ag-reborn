@@ -17,12 +17,20 @@ public final class PresentationConfig {
         }
     }
 
+    public enum WorldPresenceMode {
+        FULL, VISUAL_ONLY, OFF
+    }
+
     private static final ModConfigSpec SPEC;
     private static final ModConfigSpec.EnumValue<Quality> QUALITY;
     private static final ModConfigSpec.DoubleValue CAMERA_SHAKE_SCALE;
     private static final ModConfigSpec.BooleanValue SKY_ATMOSPHERE_FX;
     private static final ModConfigSpec.BooleanValue POST_BLOOM;
     private static final ModConfigSpec.BooleanValue SCREEN_REFRACTION;
+
+    private static final ModConfigSpec COMMON_SPEC;
+    private static final ModConfigSpec.EnumValue<WorldPresenceMode> WORLD_PRESENCE_MODE;
+    private static volatile WorldPresenceMode worldPresenceOverride;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -37,10 +45,16 @@ public final class PresentationConfig {
         SCREEN_REFRACTION = builder.comment("Enable true screen-space spatial refraction when Iris is inactive and quality != LOW.")
                 .define("screenRefraction", true);
         SPEC = builder.build();
+
+        var common = new ModConfigSpec.Builder();
+        WORLD_PRESENCE_MODE = common.comment("World presence mode for T4-T7 characters: FULL (sky + passive laws), VISUAL_ONLY (sky/auras only), OFF.")
+                .defineEnum("worldPresenceMode", WorldPresenceMode.FULL);
+        COMMON_SPEC = common.build();
     }
 
     static void register(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, SPEC);
+        container.registerConfig(ModConfig.Type.COMMON, COMMON_SPEC);
     }
 
     public static Quality quality() {
@@ -61,6 +75,15 @@ public final class PresentationConfig {
 
     public static boolean screenRefraction() {
         return !SPEC.isLoaded() || SCREEN_REFRACTION.get();
+    }
+
+    public static WorldPresenceMode worldPresenceMode() {
+        if (worldPresenceOverride != null) return worldPresenceOverride;
+        return COMMON_SPEC.isLoaded() ? WORLD_PRESENCE_MODE.get() : WorldPresenceMode.FULL;
+    }
+
+    public static void setWorldPresenceModeOverride(WorldPresenceMode mode) {
+        worldPresenceOverride = mode;
     }
 
     private PresentationConfig() {}

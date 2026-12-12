@@ -44,6 +44,8 @@ public final class RosterBalanceAndO5RegressionTest {
             var phases = root.getAsJsonArray("phases");
             int t0Count = 0, t3Count = 0, t4PlusCount = 0;
             double minT4Ehp = Double.MAX_VALUE, minT4D = Double.MAX_VALUE;
+            Class<?> wpCls = Class.forName("cn.academy.biohum.WorldPresenceProfile");
+            var wpResolve = wpCls.getMethod("resolve", String.class, String.class);
 
             for (var el : phases) {
                 var obj = el.getAsJsonObject();
@@ -69,12 +71,15 @@ public final class RosterBalanceAndO5RegressionTest {
                     t4PlusCount++;
                     minT4Ehp = Math.min(minT4Ehp, ehp);
                     minT4D = Math.min(minT4D, d);
+                    Object wpEntry = wpResolve.invoke(null, actor, phase);
+                    check(wpEntry != null, "Every T4-T7 phase must have a WorldPresenceProfile: " + actor + ":" + phase);
                 }
             }
             check(t0Count == 10, "expected 10 T0 phases, got " + t0Count);
             check(t3Count == 23, "expected 23 T3 phases, got " + t3Count);
-            check(t4PlusCount > 0 && minT4Ehp >= 15000.0 && minT4D >= 900.0,
-                    "T4-T7 must remain unbeatable for LV5 players: minEHP=" + minT4Ehp + ", minD=" + minT4D);
+            check(t4PlusCount == 46 && minT4Ehp >= 15000.0 && minT4D >= 900.0,
+                    "T4-T7 must remain unbeatable for LV5 players and cover all 46 phases: count=" + t4PlusCount
+                            + ", minEHP=" + minT4Ehp + ", minD=" + minT4D);
         }
 
         // Check multi-dimensional archetypes & distinct physical/melee stats

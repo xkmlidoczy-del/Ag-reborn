@@ -330,4 +330,106 @@ public final class BioHumCombatRuntimeTests {
             throw error;
         }
     }
+
+    @GameTest(template = TEMPLATE, batch = "hum06", timeoutTicks = 120)
+    public static void world_presence_t7_laws_and_automatic_cleanup(GameTestHelper h) {
+        RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
+        PresentationConfig.setWorldPresenceModeOverride(PresentationConfig.WorldPresenceMode.FULL);
+        var scene = new TrackedScene(h);
+        try {
+            HumNpc priest = scene.npc("high_priest", "nt13_magic_god", -6, 0);
+            HumNpc nephthys = scene.npc("nephthys", "nt13_magic_god", 6, 0);
+            HumNpc niang = scene.npc("niang_niang", "nt13_magic_god", 0, -6);
+            HumNpc crc = scene.npc("crc", "gt09_rosenkreutz", 0, 6);
+            HumNpc mikoto = scene.npc("mikoto", "ot03", 0, 0);
+
+            WorldPresenceManager.forceRefresh(scene.world);
+            var entries = WorldPresenceManager.activeEntries(scene.world);
+            h.assertTrue(entries.size() >= 4, "expected at least 4 high-tier presence entries, got " + entries.size());
+            h.assertTrue(WorldPresenceManager.isSpawnSuppressed(scene.world, scene.origin),
+                    "T6/T7 world presence must suppress natural hostile spawns");
+            float windupMult = WorldPresenceManager.windupMultiplier(scene.world, mikoto);
+            h.assertTrue(windupMult > 1.10f, "Niang-Niang presence must increase non-ally windup: " + windupMult);
+
+            Husk flyingHusk = scene.husk(-6, 3, 200f);
+            flyingHusk.setPos(priest.getX(), priest.getY() + 10.0, priest.getZ() + 3.0);
+            flyingHusk.setDeltaMovement(0.0, 0.0, 0.0);
+
+            Husk undeadHusk = scene.husk(6, 3, 200f);
+
+            Arrow crcArrow = new Arrow(scene.world, mikoto,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+            crcArrow.setPos(crc.getX() + 4.0, crc.getY() + 2.5, crc.getZ());
+            crcArrow.setDeltaMovement(1.6, 0.0, 0.0);
+            scene.world.addFreshEntity(crcArrow);
+            scene.track(crcArrow);
+
+            h.runAfterDelay(8, () -> {
+                try {
+                    h.assertTrue(flyingHusk.getDeltaMovement().y < -0.20,
+                            "High Priest strong gravity must pull airborne foe down, vy=" + flyingHusk.getDeltaMovement().y);
+                    h.assertTrue(undeadHusk.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN),
+                            "Nephthys Styx presence must freeze/slow nearby undead");
+                    double arrowSpeed = crcArrow.getDeltaMovement().length();
+                    h.assertTrue(arrowSpeed < 1.15,
+                            "CRC seven-halo presence must decelerate non-conceptual projectiles, spd=" + arrowSpeed);
+
+                    priest.discard();
+                    nephthys.discard();
+                    niang.discard();
+                    crc.discard();
+                    mikoto.discard();
+                    WorldPresenceManager.forceRefresh(scene.world);
+                    h.assertTrue(WorldPresenceManager.activeEntries(scene.world).isEmpty(),
+                            "WorldPresence entries must clear cleanly after high-tier NPC removal");
+                    h.assertTrue(!WorldPresenceManager.isSpawnSuppressed(scene.world, scene.origin),
+                            "spawn suppression must cease cleanly after removal");
+                    h.succeed();
+                } finally {
+                    PresentationConfig.setWorldPresenceModeOverride(null);
+                    scene.close();
+                }
+            });
+        } catch (Throwable error) {
+            PresentationConfig.setWorldPresenceModeOverride(null);
+            scene.close();
+            throw error;
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum07", timeoutTicks = 100)
+    public static void world_presence_phase_clash_and_config_modes(GameTestHelper h) {
+        RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
+        PresentationConfig.setWorldPresenceModeOverride(PresentationConfig.WorldPresenceMode.FULL);
+        try (var scene = new TrackedScene(h)) {
+            HumNpc othinus = scene.npc("othinus", "nt09_magic_god", -18, 0);
+            HumNpc priest = scene.npc("high_priest", "nt13_magic_god", 18, 0);
+            HumNpc niang = scene.npc("niang_niang", "nt13_magic_god", 0, 12);
+            HumNpc mikoto = scene.npc("mikoto", "ot03", 0, 0);
+
+            WorldPresenceManager.forceRefresh(scene.world);
+            h.assertTrue(!WorldPresenceManager.activeClashes(scene.world).isEmpty(),
+                    "Hostile T7/T6 entities within 128m must register a Phase Clash pair");
+            h.assertTrue(othinus.isAlive() && priest.isAlive() && niang.isAlive(), "actors alive");
+
+            PresentationConfig.setWorldPresenceModeOverride(PresentationConfig.WorldPresenceMode.VISUAL_ONLY);
+            WorldPresenceManager.forceRefresh(scene.world);
+            h.assertTrue(!WorldPresenceManager.activeEntries(scene.world).isEmpty(),
+                    "VISUAL_ONLY must still track visual presence entries");
+            h.assertTrue(Math.abs(WorldPresenceManager.windupMultiplier(scene.world, mikoto) - 1.0f) < 1e-4f,
+                    "VISUAL_ONLY must disable gameplay windup slowdown");
+            h.assertTrue(!WorldPresenceManager.isSpawnSuppressed(scene.world, scene.origin),
+                    "VISUAL_ONLY must disable spawn suppression");
+
+            PresentationConfig.setWorldPresenceModeOverride(PresentationConfig.WorldPresenceMode.OFF);
+            WorldPresenceManager.forceRefresh(scene.world);
+            h.assertTrue(WorldPresenceManager.activeEntries(scene.world).isEmpty(),
+                    "OFF mode must clear active presence entries");
+            h.assertTrue(WorldPresenceManager.activeClashes(scene.world).isEmpty(),
+                    "OFF mode must clear active phase clashes");
+            h.succeed();
+        } finally {
+            PresentationConfig.setWorldPresenceModeOverride(null);
+        }
+    }
 }
