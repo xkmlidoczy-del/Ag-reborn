@@ -33,7 +33,9 @@ public final class CapacityProfile {
     }
     public static WristShield wristShield(ServerPlayer player) { return wrist.apply(player); }
     static boolean protectedFor(LivingEntity entity) {
-        return entity instanceof O5OperativeEntity || entity instanceof ServerPlayer p && protectedGear.test(p);
+        return entity instanceof O5OperativeEntity
+                || entity instanceof ServerPlayer p
+                && (cn.academy.port.city.defense.armor.DefenseArmor.full(p, true) || protectedGear.test(p));
     }
     static ContinuousHighPowerGrowth.Snapshot sample(LivingEntity entity, BigDecimal q) {
         return protectedFor(entity) ? ContinuousHighPowerGrowth.protectedCapacity(q) : ContinuousHighPowerGrowth.sample(q);

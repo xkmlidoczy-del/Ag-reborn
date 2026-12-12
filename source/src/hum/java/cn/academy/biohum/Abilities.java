@@ -122,7 +122,7 @@ public final class Abilities {
   }
   switch(id){
    case "rose_spell" -> {if(target(a,t,36)&&a.validTarget(t))bolt(a,t,"magic",8,1);}
-   case "yuisen" -> {if(target(a,t,36)&&a.validTarget(t)){a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);flash(a,t,RosterBalance.skillPower(a,27));}}
+   case "yuisen" -> {if(target(a,t,36)&&a.validTarget(t)){a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);flash(a,t,RosterBalance.skillPower(a,24));}}
    case "rune_summon" -> {if(!summon(a,t)){a.clearSignature();return;}}
   }
   if(skill!=null){a.resolved(id);cue(a,skill,t);}
@@ -177,7 +177,7 @@ public final class Abilities {
   if(!a.getOffhandItem().is(BioHum.RUNE_CARD.get())||a.getOffhandItem().getCount()<spots.size())return false;
   a.getOffhandItem().shrink(spots.size());
   a.runes.clear();for(Vec3 p:spots){var r=BioHum.RUNE.get().create(s);r.bind(a,"rune_summon");r.expires=s.getGameTime()+600;r.setPos(p);s.addFreshEntity(r);a.runes.add(r.getUUID());Payloads.cue(a,"rune_summon",Payloads.Cue.FIELD,p,p,1,a.runes.size()-1,r.getUUID());}
-  var f=BioHum.FLAME.get().create(s);f.creator=a.getUUID();f.anchors.addAll(a.runes);
+  var f=BioHum.FLAME.get().create(s);f.creator=a.getUUID();f.anchors.addAll(a.runes);f.scaleToCreator(a);
   Vec3 forward=target!=null?target.position().subtract(a.position()).multiply(1,0,1).normalize()
          :Vec3.directionFromRotation(0,a.castYaw());
   Vec3 side=new Vec3(forward.z,0,-forward.x);
@@ -191,6 +191,23 @@ public final class Abilities {
       spots.get(i).add(0,.12,0),f.getBoundingBox().getCenter(),.52f,i,f.getUUID());
   return true;
  }
+ private static boolean consumeVectorReflectionCost(HumNpc defender, float incomingAmount, long now) {
+  int defRank = defender.balanceStats().tier().rank;
+  if (defRank <= 4) {
+   if (defender.shield() <= 0f) return false;
+   float cost = Math.max(defender.maxShield() * 0.04f, Math.max(0f, incomingAmount) * 0.25f);
+   float remaining = Math.max(0f, defender.shield() - cost);
+   defender.setShield(remaining);
+   defender.lastHurtGameTime = now;
+   if (remaining <= 0f) {
+    defender.getPersistentData().putLong(HumNpc.NBT_SHIELD_BROKEN_UNTIL, now + 160L);
+    defender.guardUntil = 0L;
+    Vec3 at = defender.getBoundingBox().getCenter();
+    Payloads.cue(defender, "choker_calculate", Payloads.Cue.CANCEL, at, at, 1.5f);
+   }
+  }
+  return true;
+ }
  private static final ThreadLocal<Boolean> REFLECTING=ThreadLocal.withInitial(()->false);
  public static void arrowImpact(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e){
   if(e.isCanceled()||!(e.getProjectile() instanceof AbstractArrow arrow)
@@ -202,6 +219,12 @@ public final class Abilities {
    e.setCanceled(true);return;
   }
   if(!CombatSkills.reflects(npc)||arrow.getOwner()==npc)return;
+  int defRank=npc.balanceStats().tier().rank;
+  if(arrow.getOwner() instanceof HumNpc atkNpc && atkNpc.balanceStats().tier().rank >= defRank + 2){
+   Payloads.cue(npc,"vector_guard",Payloads.Cue.CANCEL,hit.getLocation(),hit.getLocation(),1.1f);
+   return;
+  }
+  if(!consumeVectorReflectionCost(npc,48f,level.getGameTime()))return;
   var incoming=arrow.getDeltaMovement();var owner=arrow.getOwner();
   var from=hit.getLocation();
   var reverse=owner!=null&&owner.isAlive()?owner.getBoundingBox().getCenter().subtract(from).normalize():incoming.reverse().normalize();
@@ -225,6 +248,7 @@ public final class Abilities {
   }
   if(CombatSkills.protect(e))return;
   if(e.getEntity() instanceof HumNpc defender && defender.level() instanceof ServerLevel srvLevel){
+   long now=srvLevel.getGameTime();
    if(defender.characterId.equals("accelerator")
      && (WorldEffects.inside(srvLevel,defender.position(),WorldEffects.RegionKind.MANIFEST)
          || ApexArtsManager.insideAiwassRefraction(srvLevel,defender.position()))
@@ -235,19 +259,26 @@ public final class Abilities {
    boolean conceptBreakerHit = direct0 instanceof HumNpc brk
      && (brk.characterId.equals("touma") || brk.characterId.equals("kamizato") || brk.characterId.equals("aiwass"));
    if(!conceptBreakerHit && !REFLECTING.get() && CombatSkills.reflects(defender) && !src0.is(RosterMove.FEINT)){
-    if(direct0 instanceof AbilityBolt b && b.reflectable()){e.setCanceled(true);return;}
-    if(direct0 instanceof LivingEntity attacker && attacker!=defender
+    int attackerRank=ApexShieldPhenomenon.sourceRank(src0);
+    int defRank=defender.balanceStats().tier().rank;
+    if(attackerRank >= defRank + 2){
+     Payloads.cue(defender,"vector_guard",Payloads.Cue.CANCEL,defender.getEyePosition(),defender.getEyePosition(),1.2f);
+    }else if(direct0 instanceof AbilityBolt b && b.reflectable()){
+     if(consumeVectorReflectionCost(defender,b.power,now)){e.setCanceled(true);return;}
+    }else if(direct0 instanceof LivingEntity attacker && attacker!=defender
       && !src0.is(net.minecraft.tags.DamageTypeTags.WITCH_RESISTANT_TO)){
-     float reflected = e.getAmount();
-     e.setCanceled(true);
-     if(!(attacker instanceof HumNpc other && other.characterId.equals("accelerator"))){
-      try{
-       REFLECTING.set(true);
-       attacker.hurt(defender.damageSources().mobAttack(defender), reflected);
-       Payloads.cue(defender,"vector_guard",Payloads.Cue.REFLECT,defender.getEyePosition(),attacker.getEyePosition(),1);
-      }finally{REFLECTING.set(false);}
+     if(consumeVectorReflectionCost(defender,e.getAmount(),now)){
+      float reflected = e.getAmount();
+      e.setCanceled(true);
+      if(!(attacker instanceof HumNpc other && other.characterId.equals("accelerator"))){
+       try{
+        REFLECTING.set(true);
+        attacker.hurt(defender.damageSources().mobAttack(defender), reflected);
+        Payloads.cue(defender,"vector_guard",Payloads.Cue.REFLECT,defender.getEyePosition(),attacker.getEyePosition(),1);
+       }finally{REFLECTING.set(false);}
+      }
+      return;
      }
-     return;
     }
    }
    if(ApexShieldPhenomenon.interceptIncoming(e))return;

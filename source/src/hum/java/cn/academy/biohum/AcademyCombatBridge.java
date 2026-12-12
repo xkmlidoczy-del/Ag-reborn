@@ -2,6 +2,7 @@ package cn.academy.biohum;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,6 +36,11 @@ final class AcademyCombatBridge {
         if (!available()) return 0.0;
         Object damage = invoke(Parent.SKILL_POWER, null, player);
         return damage instanceof Number number ? number.doubleValue() : 0.0;
+    }
+
+    static void installSkillPower(LivingEntity entity, double base) {
+        if (!available() || entity == null || !Double.isFinite(base) || base < 0.0) return;
+        invoke(Parent.INSTALL_SKILL_POWER, null, entity, BigDecimal.valueOf(base));
     }
 
     static Skills.Skill observedCharge(ServerPlayer player) {
@@ -96,6 +102,7 @@ final class AcademyCombatBridge {
         private static final Method GET_ABILITY = method("AbilityStorage", "peek", ServerPlayer.class);
         private static final Field ABILITY_LEVEL = publicLevel(GET_ABILITY);
         private static final Method SKILL_POWER = method("highpower.CombatAttributes", "skillPower", LivingEntity.class);
+        private static final Method INSTALL_SKILL_POWER = method("highpower.CombatAttributes", "installSkillPower", LivingEntity.class, BigDecimal.class);
         private static final Method SCATTER_BALLS = method("skill.ScatterBomb", "ballCount", ServerPlayer.class);
         private static final Charge[] CHARGES = {
                 new Charge("Meltdowner", "meltdowner"),

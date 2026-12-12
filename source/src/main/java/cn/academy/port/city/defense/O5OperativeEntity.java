@@ -23,8 +23,7 @@ public final class O5OperativeEntity extends GuardianEntity {
     private static final EntityDataAccessor<Long> CONTACT=SynchedEntityData.defineId(O5OperativeEntity.class,EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> LAND=SynchedEntityData.defineId(O5OperativeEntity.class,EntityDataSerializers.LONG);
     private Vec3 landing;private UUID locked;private int sequence;private long hits,nextBlink,nextAttack;private boolean resolved;
-    private static final BigInteger[] FACTORIALS=new BigInteger[50];
-    static {FACTORIALS[0]=BigInteger.ONE;for(int i=1;i<50;i++)FACTORIALS[i]=FACTORIALS[i-1].multiply(BigInteger.valueOf(i));}
+    public static float factorialDamage(int ordinal){return O5Moves.factorialDamage(ordinal);}
     public O5OperativeEntity(EntityType<? extends O5OperativeEntity> type,Level level){super(type,level);}
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(DESCENDING,false);b.define(MOVE,-1);b.define(START,-1L);b.define(CONTACT,-100L);b.define(LAND,-100L);}
     public boolean descending(){return entityData.get(DESCENDING);}public int move(){return entityData.get(MOVE);}public long actionStart(){return entityData.get(START);}
@@ -93,7 +92,7 @@ public final class O5OperativeEntity extends GuardianEntity {
         var t=response()==null?null:CityDefenseData.get(world).team(response());if(t==null||!t.active(world.getGameTime())||!t.threats.contains(enemy.getUUID()))return false;
         long ordinal=hits+1;boolean accepted;
         if(ordinal>=50&&!(enemy instanceof net.minecraft.world.entity.player.Player)){enemy.discard();accepted=true;}
-        else{float amount=ordinal>=50?Float.MAX_VALUE:FACTORIALS[(int)ordinal].floatValue();if(!Float.isFinite(amount))amount=Float.MAX_VALUE;accepted=enemy.hurt(damageSources().mobAttack(this),amount);}
+        else{float amount=factorialDamage((int)Math.min(50L,ordinal));accepted=enemy.hurt(damageSources().mobAttack(this),amount);}
         if(!accepted)return false;
         hits=Math.min(50,ordinal);entityData.set(CONTACT,world.getGameTime());
         Vec3 hit=enemy.getBoundingBox().getCenter();O5Effect.emit(this,1,Math.max(0,move()),1,position(),hit);

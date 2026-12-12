@@ -155,7 +155,7 @@ public enum SignatureMove implements NpcMove {
             case VENUS_REFLECTION -> {
                 SignatureEffects.beam(level, hand, at, color);
                 Abilities.particles(level, hand, ParticleTypes.ENCHANT, 12);
-                target.hurt(npc.damageSources().indirectMagic(null, npc), 6);
+                target.hurt(npc.damageSources().indirectMagic(null, npc), RosterBalance.skillPower(npc, 11.0));
             }
             case MELTDOWNER -> {
                 SignatureEffects.beam(level, hand, at, color);

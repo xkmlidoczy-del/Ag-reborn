@@ -6,6 +6,8 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -279,13 +281,13 @@ public final class ApexShieldPhenomenon {
                 }
                 case "alice" -> {
                     // Wonderland Red-Hearts Mirror Door Swallows Projectile -> Black-Spades Door Behind Attacker Fires Back!
-                    if (direct instanceof Projectile pr && attacker instanceof LivingEntity foe && foe.isAlive()) {
+                    if (now >= cdReady && direct instanceof Projectile pr && attacker instanceof LivingEntity foe && foe.isAlive()) {
+                        defender.getPersistentData().putLong(NBT_SPECTACLE_CD, now + 20L);
+                        PROJECTILE_INTERCEPTS.put(pr, new ProjectileIntercept(defender.getUUID(), now, null));
                         Vec3 behindFoe = foe.getEyePosition().subtract(foe.getLookAngle().scale(1.8));
                         Vec3 backToFoe = foe.getBoundingBox().getCenter().subtract(behindFoe).normalize();
-                        pr.setOwner(defender);
+                        redirectProjectile(pr, defender, backToFoe, 1.35);
                         pr.setPos(behindFoe.x, behindFoe.y, behindFoe.z);
-                        pr.setDeltaMovement(backToFoe.scale(Math.max(1.4, pr.getDeltaMovement().length() * 1.35)));
-                        pr.hasImpulse = true;
                         Payloads.cue(defender, "alice_door_bridge", Payloads.Cue.REFLECT, center, behindFoe, 2.0f);
                         e.setCanceled(true);
                         return true;
@@ -369,24 +371,36 @@ public final class ApexShieldPhenomenon {
             return;
         }
         float incoming = e.getAmount();
-        float absorbed = Math.min(defender.shield(), incoming);
-        defender.setShield(defender.shield() - absorbed);
+        float before = defender.shield();
+        float absorbed = Math.min(before, incoming);
+        float after = Math.max(0f, before - absorbed);
+        defender.setShield(after);
         e.setAmount(Math.max(0f, incoming - absorbed));
 
-        // Emit crisp tier-appropriate 3D shield/parry visual feedback when significant shield impact occurs
-        if (absorbed >= Math.max(4.0f, defender.maxShield() * 0.02f)) {
-            Vec3 at = defender.getBoundingBox().getCenter();
-            String cueSkill = switch (defender.characterId) {
-                case "kanzaki" -> "nana_wire_dome";
-                case "acqua" -> "saint_water_guard";
-                case "carissa" -> "curtana_interpose";
-                case "knight_leader" -> "zero_thorns_parry";
-                case "kinuhata" -> "nitrogen_armor";
-                case "kakine" -> "dark_matter_screen";
-                case "st_germain" -> "carbon_barrier";
-                case "marian" -> "dainsleif_sheath_shock";
-                default -> defender.skills().isEmpty() ? "vector_guard" : defender.skills().getFirst();
-            };
+        Vec3 at = defender.getBoundingBox().getCenter();
+        String cueSkill = switch (defender.characterId) {
+            case "kanzaki" -> "nana_wire_dome";
+            case "acqua" -> "saint_water_guard";
+            case "carissa" -> "curtana_interpose";
+            case "knight_leader" -> "zero_thorns_parry";
+            case "kinuhata" -> "nitrogen_armor";
+            case "kakine" -> "dark_matter_screen";
+            case "st_germain" -> "carbon_barrier";
+            case "marian" -> "dainsleif_sheath_shock";
+            default -> defender.skills().isEmpty() ? "vector_guard" : defender.skills().getFirst();
+        };
+
+        // Shield break: lock natural regeneration for 8s and open an overload window.
+        if (before > 0f && after <= 0f) {
+            defender.getPersistentData().putLong(HumNpc.NBT_SHIELD_BROKEN_UNTIL, now + 160L);
+            if ("accelerator".equals(defender.characterId)
+                    && defender.balanceStats().tier().rank <= RosterBalance.Tier.T3.rank) {
+                defender.guardUntil = 0L;
+            }
+            defender.level().playSound(null, at.x, at.y, at.z, SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 0.9f, 1.15f);
+            Payloads.cue(defender, cueSkill, Payloads.Cue.CANCEL, at, at, 1.5f);
+        } else if (absorbed >= Math.max(4.0f, defender.maxShield() * 0.02f)) {
+            // Emit crisp tier-appropriate 3D shield/parry visual feedback when significant shield impact occurs
             Payloads.cue(defender, cueSkill, Payloads.Cue.PARRY, at, at,
                     Math.min(2.6f, 0.85f + defender.balanceStats().tier().rank * 0.22f));
         }

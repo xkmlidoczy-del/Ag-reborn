@@ -10,4 +10,15 @@ public enum O5Moves {
     public final String title; public final int ticks,hit;public final float damage;public final int impulse;
     O5Moves(String title,int ticks,int hit,float damage,int impulse){this.title=title;this.ticks=ticks;this.hit=hit;this.damage=damage;this.impulse=impulse;}
     public static O5Moves of(int id){return values()[Math.floorMod(id,values().length)];}
+    private static final java.math.BigInteger[] FACTORIALS = new java.math.BigInteger[50];
+    static {
+        FACTORIALS[0] = java.math.BigInteger.ONE;
+        for (int i = 1; i < 50; i++) FACTORIALS[i] = FACTORIALS[i - 1].multiply(java.math.BigInteger.valueOf(i));
+    }
+    public static float factorialDamage(int ordinal) {
+        if (ordinal <= 0) return 1f;
+        if (ordinal >= 50) return Float.MAX_VALUE;
+        float amount = FACTORIALS[ordinal].floatValue();
+        return Float.isFinite(amount) ? amount : Float.MAX_VALUE;
+    }
 }

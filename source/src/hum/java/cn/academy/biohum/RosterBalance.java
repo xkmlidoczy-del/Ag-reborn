@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.util.Mth;
 
 /**
@@ -25,7 +26,7 @@ public final class RosterBalance {
         T0(0, 0.02f, false, 10.0),
         T1(1, 0.12f, false, 28.0),
         T2(2, 0.28f, false, 105.0),
-        T3(3, 0.50f, true, 330.0),
+        T3(3, 0.50f, true, 210.0),
         T4(4, 0.68f, true, 1600.0),
         T5(5, 0.82f, true, 7200.0),
         T6(6, 0.92f, true, 42000.0),
@@ -63,15 +64,60 @@ public final class RosterBalance {
         }
     }
 
+    public enum Archetype {
+        CIVILIAN(0.26f, 0.0f, 0.0f, 0.18f),
+        CASTER_ESPER(0.28f, 2.0f, 0.0f, 0.16f),
+        TACTICAL_BRAWLER(0.31f, 10.0f, 2.0f, 0.32f),
+        ASSASSIN_AGILE(0.33f, 6.0f, 1.0f, 0.30f),
+        ARMORED_VANGUARD(0.29f, 16.0f, 6.0f, 0.34f),
+        SAINT_APEX(0.37f, 18.0f, 7.0f, 0.38f),
+        COSMIC_ENTITY(0.34f, 14.0f, 6.0f, 0.26f);
+
+        public final float movementSpeed;
+        public final float armor;
+        public final float armorToughness;
+        public final float meleeRatio;
+
+        Archetype(float movementSpeed, float armor, float armorToughness, float meleeRatio) {
+            this.movementSpeed = movementSpeed;
+            this.armor = armor;
+            this.armorToughness = armorToughness;
+            this.meleeRatio = meleeRatio;
+        }
+    }
+
+    private static final Set<String> SAINTS = Set.of("kanzaki", "acqua", "brunhild", "silvia", "carissa", "knight_leader");
+    private static final Set<String> VANGUARDS = Set.of("kinuhata", "vento", "terra", "st_germain", "kakine", "elizard", "marian", "sogiita");
+    private static final Set<String> AGILE_ASSASSINS = Set.of("kuroko", "musujime", "lessar", "frenda", "oriana", "kuroyoru", "floris", "bayloupe", "lancs", "mut_thebes");
+    private static final Set<String> TACTICAL_BRAWLERS = Set.of(
+            "touma", "tsuchimikado", "yomikawa", "tatemiya", "itsuwa", "kamizato", "hamazura",
+            "kihara_amata", "kihara_kagun", "kihara_yuiitsu", "kihara_byouri", "kihara_enshuu", "kihara_ransuu",
+            "rensa", "kumokawa_maria", "misaka_tabigake", "ht_trismegistus", "lucia", "sasha");
+
+    public static Archetype archetypeFor(String actor, String phase, Tier tier) {
+        if (tier == Tier.T0) return Archetype.CIVILIAN;
+        if (SAINTS.contains(actor) || ("thor".equals(actor) && "nt10_almighty".equals(phase))) {
+            return tier.rank >= Tier.T4.rank ? Archetype.SAINT_APEX : Archetype.ARMORED_VANGUARD;
+        }
+        if (VANGUARDS.contains(actor) || ("thor".equals(actor) && "nt05_thunder".equals(phase))) {
+            return Archetype.ARMORED_VANGUARD;
+        }
+        if (AGILE_ASSASSINS.contains(actor)) return Archetype.ASSASSIN_AGILE;
+        if (tier.rank >= Tier.T5.rank && !"ht_trismegistus".equals(actor)) return Archetype.COSMIC_ENTITY;
+        if (TACTICAL_BRAWLERS.contains(actor)) return Archetype.TACTICAL_BRAWLER;
+        return Archetype.CASTER_ESPER;
+    }
+
     public record Entry(String actor, String phase, Tier tier, double maxHealth, double maxShield,
-                        double basePower, double grandRadius) {}
+                        double basePower, double grandRadius, Archetype archetype) {}
 
     public record EffectiveStats(Tier tier, float maxHealth, float maxShield, float basePower,
                                  float attackDamage, float knockbackResistance, float grandRadius,
-                                 boolean shieldSuperArmor) {}
+                                 boolean shieldSuperArmor, float movementSpeed, float armor,
+                                 float armorToughness, Archetype archetype) {}
 
     private record RawEntry(String actor, String phase, String tier, double maxHealth, double maxShield,
-                            double basePower, double grandRadius) {}
+                            double basePower, double grandRadius, String archetype) {}
     private record Book(List<RawEntry> phases) {}
 
     private static final Map<String, Entry> BY_KEY = new LinkedHashMap<>();
@@ -83,7 +129,10 @@ public final class RosterBalance {
             var book = new Gson().fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), Book.class);
             for (var r : book.phases) {
                 var tier = Tier.valueOf(r.tier);
-                var entry = new Entry(r.actor, r.phase, tier, r.maxHealth, r.maxShield, r.basePower, r.grandRadius);
+                var archetype = r.archetype != null && !r.archetype.isEmpty()
+                        ? Archetype.valueOf(r.archetype)
+                        : archetypeFor(r.actor, r.phase, tier);
+                var entry = new Entry(r.actor, r.phase, tier, r.maxHealth, r.maxShield, r.basePower, r.grandRadius, archetype);
                 if (BY_KEY.putIfAbsent(key(r.actor, r.phase), entry) != null) {
                     throw new IOException("Duplicate roster_balance entry: " + r.actor + "/" + r.phase);
                 }
@@ -117,7 +166,7 @@ public final class RosterBalance {
             found = BY_KEY.get(key(actor, profile.phase()));
             if (found != null) return found;
         }
-        return new Entry(actor, phase, Tier.T1, 200.0, 100.0, 28.0, 20.0);
+        return new Entry(actor, phase, Tier.T1, 200.0, 100.0, 28.0, 20.0, archetypeFor(actor, phase, Tier.T1));
     }
 
     public static EffectiveStats resolve(String actor, String phase) {
@@ -136,28 +185,35 @@ public final class RosterBalance {
                 d = Math.max(4.0, Math.pow(d, 0.66) * 1.35);
             }
             case HIGHPOWER_LEDGER -> {
-                double tierMultiplier = switch (e.tier) {
-                    case T0 -> 12.0 / 10.0;
-                    case T1 -> 180.0 / 28.0;
-                    case T2 -> 950.0 / 105.0;
-                    case T3 -> 6500.0 / 330.0;
-                    case T4 -> 36000.0 / 1400.0;
-                    case T5 -> 140000.0 / 7000.0;
-                    case T6 -> 420000.0 / 42000.0;
-                    case T7 -> 1000000.0 / 150000.0;
+                double targetD = switch (e.tier) {
+                    case T0 -> 12.0;
+                    case T1 -> 180.0;
+                    case T2 -> 950.0;
+                    case T3 -> 6_500.0;
+                    case T4 -> 36_000.0;
+                    case T5 -> 140_000.0;
+                    case T6 -> 420_000.0;
+                    case T7 -> 1_000_000.0;
                 };
-                d = d * tierMultiplier;
-                hp = e.maxHealth * tierMultiplier;
-                sh = e.maxShield * tierMultiplier;
+                double ratio = Mth.clamp(d / Math.max(1.0, e.tier.referenceD), 0.75, 1.35);
+                double nextD = targetD * ratio;
+                double scale = nextD / Math.max(1.0, e.basePower);
+                d = nextD;
+                hp = e.maxHealth * scale;
+                sh = e.maxShield * scale;
             }
         }
 
-        float fHp = (float) Math.min(500_000_000.0, Math.max(12.0, hp));
-        float fSh = (float) Math.min(300_000_000.0, Math.max(0.0, sh));
-        float fD = (float) Math.min(100_000_000.0, Math.max(2.0, d));
-        float atk = Math.max(2.0f, fD * 0.22f);
+        double clampedHp = Math.min(500_000_000.0, Math.max(12.0, hp));
+        double clampedSh = Math.min(300_000_000.0, Math.max(0.0, sh));
+        double clampedD = Math.min(100_000_000.0, Math.max(2.0, d));
+        float fHp = (float) clampedHp;
+        float fSh = (float) clampedSh;
+        float fD = (float) clampedD;
+        float atk = (float) Math.max(2.0, clampedD * e.archetype.meleeRatio);
         return new EffectiveStats(e.tier, fHp, fSh, fD, atk, e.tier.knockbackResistance,
-                (float) e.grandRadius, e.tier.shieldSuperArmor);
+                (float) e.grandRadius, e.tier.shieldSuperArmor, e.archetype.movementSpeed,
+                e.archetype.armor, e.archetype.armorToughness, e.archetype);
     }
 
     /**

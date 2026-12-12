@@ -11,6 +11,10 @@ public final class RuneAnchor extends PathfinderMob {
  private int tier=-1;
  void bind(HumNpc npc,String skill){
   creator=npc.getUUID();sourceSkill=skill;cast=npc.techniqueStarted();tier=npc.visualTier(skill);
+  var hpAttr=getAttribute(Attributes.MAX_HEALTH);
+  double hp=Math.max(8.0,Math.min(240.0,npc.getMaxHealth()*0.04));
+  if(hpAttr!=null)hpAttr.setBaseValue(hp);
+  setHealth((float)hp);
  }
  public RuneAnchor(EntityType<? extends PathfinderMob> t,Level l){super(t,l);setNoAi(true);setPersistenceRequired();}
  public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,2).add(Attributes.MOVEMENT_SPEED,0);}

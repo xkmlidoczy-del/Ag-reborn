@@ -49,18 +49,18 @@
       "actor": "index",
       "phase": "ot22_remote_pen",
       "tier": "T3",
-      "maxHealth": 3100.0,
-      "maxShield": 1900.0,
-      "basePower": 320.0,
+      "maxHealth": 2250.0,
+      "maxShield": 1250.0,
+      "basePower": 190.0,
       "grandRadius": 54.0
     },
     {
       "actor": "mikoto",
       "phase": "ot03",
       "tier": "T3",
-      "maxHealth": 3600.0,
-      "maxShield": 1800.0,
-      "basePower": 360.0,
+      "maxHealth": 2500.0,
+      "maxShield": 1300.0,
+      "basePower": 215.0,
       "grandRadius": 64.0
     },
     {
@@ -85,9 +85,9 @@
       "actor": "accelerator",
       "phase": "ot05_choker",
       "tier": "T3",
-      "maxHealth": 3200.0,
-      "maxShield": 2200.0,
-      "basePower": 380.0,
+      "maxHealth": 2450.0,
+      "maxShield": 1550.0,
+      "basePower": 235.0,
       "grandRadius": 56.0
     },
     {
@@ -121,9 +121,9 @@
       "actor": "misaki",
       "phase": "nt11",
       "tier": "T3",
-      "maxHealth": 2800.0,
-      "maxShield": 1600.0,
-      "basePower": 290.0,
+      "maxHealth": 2200.0,
+      "maxShield": 1100.0,
+      "basePower": 175.0,
       "grandRadius": 52.0
     },
     {
@@ -166,9 +166,9 @@
       "actor": "stiyl",
       "phase": "ot07",
       "tier": "T3",
-      "maxHealth": 3400.0,
-      "maxShield": 1700.0,
-      "basePower": 340.0,
+      "maxHealth": 2450.0,
+      "maxShield": 1200.0,
+      "basePower": 200.0,
       "grandRadius": 56.0
     },
     {
@@ -274,18 +274,18 @@
       "actor": "mugino",
       "phase": "ot15_preinjury",
       "tier": "T3",
-      "maxHealth": 3500.0,
-      "maxShield": 1650.0,
-      "basePower": 370.0,
+      "maxHealth": 2500.0,
+      "maxShield": 1250.0,
+      "basePower": 220.0,
       "grandRadius": 60.0
     },
     {
       "actor": "mugino",
       "phase": "ot19_wounded",
       "tier": "T3",
-      "maxHealth": 3300.0,
-      "maxShield": 1500.0,
-      "basePower": 385.0,
+      "maxHealth": 2350.0,
+      "maxShield": 1150.0,
+      "basePower": 225.0,
       "grandRadius": 58.0
     },
     {
@@ -310,9 +310,9 @@
       "actor": "kakine",
       "phase": "ot15_human",
       "tier": "T3",
-      "maxHealth": 3800.0,
-      "maxShield": 2100.0,
-      "basePower": 390.0,
+      "maxHealth": 2700.0,
+      "maxShield": 1450.0,
+      "basePower": 235.0,
       "grandRadius": 62.0
     },
     {
@@ -328,9 +328,9 @@
       "actor": "sogiita",
       "phase": "daihasei",
       "tier": "T3",
-      "maxHealth": 4600.0,
-      "maxShield": 2400.0,
-      "basePower": 410.0,
+      "maxHealth": 2950.0,
+      "maxShield": 1550.0,
+      "basePower": 245.0,
       "grandRadius": 58.0
     },
     {
@@ -391,18 +391,18 @@
       "actor": "kihara_yuiitsu",
       "phase": "nt14_researcher",
       "tier": "T3",
-      "maxHealth": 4100.0,
-      "maxShield": 2100.0,
-      "basePower": 395.0,
+      "maxHealth": 2700.0,
+      "maxShield": 1450.0,
+      "basePower": 230.0,
       "grandRadius": 58.0
     },
     {
       "actor": "kihara_kagun",
       "phase": "nt04_bercy",
       "tier": "T3",
-      "maxHealth": 3400.0,
-      "maxShield": 1750.0,
-      "basePower": 330.0,
+      "maxHealth": 2450.0,
+      "maxShield": 1250.0,
+      "basePower": 200.0,
       "grandRadius": 46.0
     },
     {
@@ -418,9 +418,9 @@
       "actor": "rensa",
       "phase": "nt07_unit029",
       "tier": "T3",
-      "maxHealth": 4200.0,
-      "maxShield": 2200.0,
-      "basePower": 400.0,
+      "maxHealth": 2800.0,
+      "maxShield": 1500.0,
+      "basePower": 240.0,
       "grandRadius": 60.0
     },
     {
@@ -436,8 +436,8 @@
       "actor": "fremea",
       "phase": "nt01_rescue",
       "tier": "T0",
-      "maxHealth": 45.0,
-      "maxShield": 18.0,
+      "maxHealth": 55.0,
+      "maxShield": 22.0,
       "basePower": 8.0,
       "grandRadius": 14.0
     },
@@ -445,8 +445,8 @@
       "actor": "uiharu",
       "phase": "ot08_judgment",
       "tier": "T0",
-      "maxHealth": 55.0,
-      "maxShield": 22.0,
+      "maxHealth": 68.0,
+      "maxShield": 26.0,
       "basePower": 10.0,
       "grandRadius": 16.0
     },
@@ -454,8 +454,8 @@
       "actor": "saten",
       "phase": "ot08_school",
       "tier": "T0",
-      "maxHealth": 65.0,
-      "maxShield": 25.0,
+      "maxHealth": 78.0,
+      "maxShield": 30.0,
       "basePower": 12.0,
       "grandRadius": 16.0
     },
@@ -463,8 +463,8 @@
       "actor": "komoe",
       "phase": "ot04_teacher",
       "tier": "T0",
-      "maxHealth": 52.0,
-      "maxShield": 24.0,
+      "maxHealth": 64.0,
+      "maxShield": 28.0,
       "basePower": 10.0,
       "grandRadius": 16.0
     },
@@ -481,8 +481,8 @@
       "actor": "fukiyose",
       "phase": "ot09_daihasei",
       "tier": "T0",
-      "maxHealth": 62.0,
-      "maxShield": 25.0,
+      "maxHealth": 75.0,
+      "maxShield": 30.0,
       "basePower": 11.0,
       "grandRadius": 16.0
     },
@@ -490,8 +490,8 @@
       "actor": "aogami",
       "phase": "ot09_school",
       "tier": "T0",
-      "maxHealth": 60.0,
-      "maxShield": 22.0,
+      "maxHealth": 72.0,
+      "maxShield": 26.0,
       "basePower": 10.0,
       "grandRadius": 14.0
     },
@@ -499,8 +499,8 @@
       "actor": "maika",
       "phase": "ot05_dorm",
       "tier": "T0",
-      "maxHealth": 56.0,
-      "maxShield": 22.0,
+      "maxHealth": 68.0,
+      "maxShield": 26.0,
       "basePower": 10.0,
       "grandRadius": 14.0
     },
@@ -553,8 +553,8 @@
       "actor": "kamijou_touya",
       "phase": "ot04_family",
       "tier": "T0",
-      "maxHealth": 62.0,
-      "maxShield": 24.0,
+      "maxHealth": 76.0,
+      "maxShield": 28.0,
       "basePower": 11.0,
       "grandRadius": 15.0
     },
@@ -562,8 +562,8 @@
       "actor": "kamijou_shiina",
       "phase": "ot04_family",
       "tier": "T0",
-      "maxHealth": 54.0,
-      "maxShield": 22.0,
+      "maxHealth": 66.0,
+      "maxShield": 26.0,
       "basePower": 10.0,
       "grandRadius": 15.0
     },
@@ -571,8 +571,8 @@
       "actor": "misaka_misuzu",
       "phase": "ot09_family",
       "tier": "T0",
-      "maxHealth": 58.0,
-      "maxShield": 23.0,
+      "maxHealth": 70.0,
+      "maxShield": 28.0,
       "basePower": 11.0,
       "grandRadius": 15.0
     },
@@ -616,9 +616,9 @@
       "actor": "laura_coronzon",
       "phase": "ot17_archbishop",
       "tier": "T3",
-      "maxHealth": 3300.0,
-      "maxShield": 1950.0,
-      "basePower": 330.0,
+      "maxHealth": 2400.0,
+      "maxShield": 1300.0,
+      "basePower": 195.0,
       "grandRadius": 52.0
     },
     {
@@ -661,18 +661,18 @@
       "actor": "oriana",
       "phase": "ot09_courier",
       "tier": "T3",
-      "maxHealth": 3200.0,
-      "maxShield": 1650.0,
-      "basePower": 325.0,
+      "maxHealth": 2300.0,
+      "maxShield": 1200.0,
+      "basePower": 195.0,
       "grandRadius": 50.0
     },
     {
       "actor": "lidvia",
       "phase": "ot10_cross",
       "tier": "T3",
-      "maxHealth": 3100.0,
-      "maxShield": 1850.0,
-      "basePower": 315.0,
+      "maxHealth": 2250.0,
+      "maxShield": 1250.0,
+      "basePower": 185.0,
       "grandRadius": 56.0
     },
     {
@@ -724,27 +724,27 @@
       "actor": "vasilisa",
       "phase": "ot20_russian_church",
       "tier": "T3",
-      "maxHealth": 3500.0,
-      "maxShield": 1900.0,
-      "basePower": 335.0,
+      "maxHealth": 2500.0,
+      "maxShield": 1300.0,
+      "basePower": 205.0,
       "grandRadius": 50.0
     },
     {
       "actor": "tatemiya",
       "phase": "ot07_amakusa",
       "tier": "T3",
-      "maxHealth": 3500.0,
-      "maxShield": 1800.0,
-      "basePower": 340.0,
+      "maxHealth": 2500.0,
+      "maxShield": 1250.0,
+      "basePower": 205.0,
       "grandRadius": 48.0
     },
     {
       "actor": "itsuwa",
       "phase": "ot16_guard",
       "tier": "T3",
-      "maxHealth": 3300.0,
-      "maxShield": 1750.0,
-      "basePower": 335.0,
+      "maxHealth": 2400.0,
+      "maxShield": 1250.0,
+      "basePower": 200.0,
       "grandRadius": 50.0
     },
     {
@@ -805,18 +805,18 @@
       "actor": "matthai",
       "phase": "ot14_pope",
       "tier": "T3",
-      "maxHealth": 3200.0,
-      "maxShield": 2100.0,
-      "basePower": 310.0,
+      "maxHealth": 2350.0,
+      "maxShield": 1350.0,
+      "basePower": 185.0,
       "grandRadius": 54.0
     },
     {
       "actor": "leivinia",
       "phase": "ot19_dawn",
       "tier": "T3",
-      "maxHealth": 3400.0,
-      "maxShield": 1850.0,
-      "basePower": 355.0,
+      "maxHealth": 2450.0,
+      "maxShield": 1300.0,
+      "basePower": 210.0,
       "grandRadius": 54.0
     },
     {
@@ -886,9 +886,9 @@
       "actor": "elizard",
       "phase": "ot18_curtana",
       "tier": "T3",
-      "maxHealth": 3600.0,
-      "maxShield": 2000.0,
-      "basePower": 350.0,
+      "maxHealth": 2550.0,
+      "maxShield": 1350.0,
+      "basePower": 210.0,
       "grandRadius": 56.0
     },
     {
@@ -931,9 +931,9 @@
       "actor": "thor",
       "phase": "nt05_thunder",
       "tier": "T3",
-      "maxHealth": 3700.0,
-      "maxShield": 1850.0,
-      "basePower": 365.0,
+      "maxHealth": 2650.0,
+      "maxShield": 1350.0,
+      "basePower": 225.0,
       "grandRadius": 52.0
     },
     {
@@ -958,9 +958,9 @@
       "actor": "fraulein",
       "phase": "nt05_escape",
       "tier": "T3",
-      "maxHealth": 4800.0,
-      "maxShield": 2600.0,
-      "basePower": 280.0,
+      "maxHealth": 2750.0,
+      "maxShield": 1450.0,
+      "basePower": 195.0,
       "grandRadius": 44.0
     },
     {

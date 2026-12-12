@@ -36,6 +36,7 @@ public class HumNpc extends PathfinderMob {
  private static final EntityDataAccessor<Float> SHIELD=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
  private static final EntityDataAccessor<Float> MAX_SHIELD=SynchedEntityData.defineId(HumNpc.class,EntityDataSerializers.FLOAT);
  public final String characterId;
+ public static final String NBT_SHIELD_BROKEN_UNTIL="BioHumShieldBrokenUntil";
  public UUID follower,controlledBy,interlocutor;
  public long controlUntil,guardUntil,flameUntil,coverUntil,lastHurtGameTime;
  public int controlInstruction;
@@ -101,6 +102,13 @@ public class HumNpc extends PathfinderMob {
   if(atkAttr!=null)atkAttr.setBaseValue(stats.attackDamage());
   var kbAttr=getAttribute(Attributes.KNOCKBACK_RESISTANCE);
   if(kbAttr!=null)kbAttr.setBaseValue(stats.knockbackResistance());
+  var spdAttr=getAttribute(Attributes.MOVEMENT_SPEED);
+  if(spdAttr!=null)spdAttr.setBaseValue(stats.movementSpeed());
+  var armorAttr=getAttribute(Attributes.ARMOR);
+  if(armorAttr!=null)armorAttr.setBaseValue(stats.armor());
+  var toughAttr=getAttribute(Attributes.ARMOR_TOUGHNESS);
+  if(toughAttr!=null)toughAttr.setBaseValue(stats.armorToughness());
+  AcademyCombatBridge.installSkillPower(this,stats.basePower());
   entityData.set(MAX_SHIELD,stats.maxShield());
   entityData.set(SHIELD,stats.maxShield()*shFrac);
   setHealth(Math.max(1f,Math.min(getMaxHealth(),getMaxHealth()*hpFrac)));
@@ -168,7 +176,7 @@ public class HumNpc extends PathfinderMob {
   if(PHASE.equals(key)&&characterId!=null)refreshDimensions();
  }
  @Override public boolean shouldRenderAtSqrDistance(double distance){return phaseScale()<.3f?distance<64*64:distance<144*144;}
- public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.27).add(Attributes.ATTACK_DAMAGE,3).add(Attributes.FOLLOW_RANGE,84).add(Attributes.KNOCKBACK_RESISTANCE,.1);}
+ public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.MOVEMENT_SPEED,.27).add(Attributes.ATTACK_DAMAGE,3).add(Attributes.FOLLOW_RANGE,84).add(Attributes.KNOCKBACK_RESISTANCE,.1).add(Attributes.ARMOR,0).add(Attributes.ARMOR_TOUGHNESS,0);}
  @Override protected void defineSynchedData(SynchedEntityData.Builder b){
   super.defineSynchedData(b);
   b.define(MODE,0);b.define(EXPRESSION,0);b.define(CAST,"");
@@ -403,12 +411,13 @@ public class HumNpc extends PathfinderMob {
   if(getPersistentData().getLong(Rc9CosmicArts.NBT_NO_JUMP_UNTIL)>now&&getDeltaMovement().y>0.05){
    setDeltaMovement(getDeltaMovement().x,-0.35,getDeltaMovement().z);hurtMarked=true;
   }
-  // Standard shield regeneration and the cooldown bonus from Komoe's lesson.
+  // Standard shield regeneration (delayed after hits and locked for 8s on shield break) and Komoe's lesson.
   if(now%10==0){
    boolean komoeBoost=getPersistentData().getLong("BioHumKomoeLessonUntil")>now;
    if(komoeBoost)reduceCooldowns(4);
-   if(maxShield()>0f&&shield()<maxShield()&&now-lastHurtGameTime>=70L){
-    setShield(Math.min(maxShield(),shield()+maxShield()*.025f));
+   if(maxShield()>0f&&shield()<maxShield()&&now-lastHurtGameTime>=115L
+          &&now>=getPersistentData().getLong(NBT_SHIELD_BROKEN_UNTIL)){
+    setShield(Math.min(maxShield(),shield()+maxShield()*.015f));
    }
   }
   if(!wings().isEmpty()&&getPersistentData().getLong("BioHumWings")<=now)entityData.set(WINGS,"");

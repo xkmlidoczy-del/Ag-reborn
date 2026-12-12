@@ -11,7 +11,17 @@ import java.util.*;
 public final class FlameFamiliar extends PathfinderMob {
  public UUID creator;public final List<UUID> anchors=new ArrayList<>();
  public FlameFamiliar(EntityType<? extends PathfinderMob> t,Level l){super(t,l);setPersistenceRequired();}
- public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.ATTACK_DAMAGE,7).add(Attributes.MOVEMENT_SPEED,.3).add(Attributes.FOLLOW_RANGE,24);}
+ public static AttributeSupplier.Builder attributes(){return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.ATTACK_DAMAGE,7).add(Attributes.MOVEMENT_SPEED,.3).add(Attributes.FOLLOW_RANGE,24).add(Attributes.KNOCKBACK_RESISTANCE,.5);}
+ public void scaleToCreator(HumNpc caster){
+  if(caster==null)return;
+  var stats=caster.balanceStats();
+  var hpAttr=getAttribute(Attributes.MAX_HEALTH);
+  double hp=Math.max(40.0,caster.getMaxHealth()*0.25);
+  if(hpAttr!=null)hpAttr.setBaseValue(hp);
+  setHealth((float)hp);
+  var atkAttr=getAttribute(Attributes.ATTACK_DAMAGE);
+  if(atkAttr!=null)atkAttr.setBaseValue(Math.max(10.0,stats.basePower()*0.42));
+ }
  @Override protected void registerGoals(){goalSelector.addGoal(0,new FloatGoal(this));goalSelector.addGoal(1,new MeleeAttackGoal(this,1,true));}
  public boolean anchorsValid(){if(!(level() instanceof ServerLevel s)||anchors.size()<3)return false;
   int alive=0;

@@ -94,7 +94,7 @@ final class OthinusDuel {
                 Payloads.cue(npc,"othinus_black_moon",Payloads.Cue.IMPACT,end,end,radius);
                 var original=state.subjectEntity(level);
                 if(original!=null&&original.distanceToSqr(end)<radius*radius)
-                    original.hurt(npc.damageSources().indirectMagic(npc,npc),10);
+                    original.hurt(npc.damageSources().indirectMagic(npc,npc),Math.max(10f,original.getMaxHealth()*0.14f));
             }
             int diameter=radius*2+1;
             var origin=BlockPos.containing(end);
@@ -173,7 +173,7 @@ final class OthinusDuel {
                 if(cracked)Payloads.cue(level,caster,skill,cast,Payloads.Cue.TERRAIN,stop,stop,2,cursor,subject,RosterBalance.raw("othinus","nt09_magic_god").tier().rank);
                 if(original!=null&&cursor<9&&original.distanceToSqr(stop)<9){
                     original.invulnerableTime=0;
-                    original.hurt(npc.damageSources().indirectMagic(npc,npc),8);
+                    original.hurt(npc.damageSources().indirectMagic(npc,npc),Math.max(8f,original.getMaxHealth()*0.08f));
                 }
             }
             if(cursor==9){

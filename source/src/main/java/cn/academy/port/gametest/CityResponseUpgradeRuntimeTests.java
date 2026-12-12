@@ -53,7 +53,7 @@ public final class CityResponseUpgradeRuntimeTests {
     }
     @GameTest(template=TEMPLATE,batch="response01",timeoutTicks=100)
     public static void ten_regular_officers_wear_real_four_piece_netherite_grade_police_armor(GameTestHelper h){
-        var s=scene(h);h.runAfterDelay(2,()->{for(int i=0;i<10;i++){var g=guard(s,i);h.assertTrue(DefenseArmor.full(g,false),"all ten have four authentic police pieces");h.assertTrue(g.getArmorValue()==20&&g.getAttributeValue(Attributes.ARMOR_TOUGHNESS)==12,"source netherite-grade armor");h.assertTrue(CityNpcPower.maxHealth(g).compareTo(new java.math.BigDecimal("52"))==0,"ordinary LV3 officer has 52 health independent of armor");}
+        var s=scene(h);h.runAfterDelay(2,()->{for(int i=0;i<10;i++){var g=guard(s,i);h.assertTrue(DefenseArmor.full(g,false),"all ten have four authentic police pieces");h.assertTrue(g.getArmorValue()==20&&g.getAttributeValue(Attributes.ARMOR_TOUGHNESS)==12,"source netherite-grade armor");h.assertTrue(CityNpcPower.maxHealth(g).compareTo(cn.academy.port.highpower.core.HighPowerLevel.forLevel(3).maxHealth())==0,"ordinary LV3 officer matches LV3 health independent of armor");}
         h.assertTrue(!O5Reinforcements.failed(s.world,s.team)&&!O5Reinforcements.update(s.world,s.team),"healthy response does not escalate");clean(s);h.succeed();});
     }
     @GameTest(template=TEMPLATE,batch="response02",timeoutTicks=100)
@@ -175,5 +175,88 @@ public final class CityResponseUpgradeRuntimeTests {
         var e=TitanBlocks.TYPES.get("tidal_sail").get().create(h.getLevel());h.assertTrue(CityTitanSpawns.collisionFree(h.getLevel(),e,p),"whole thirty-block body clears the slope");
         h.assertTrue(h.getBlockState(new BlockPos(54,4,47)).is(Blocks.STONE)&&h.getBlockState(new BlockPos(47,2,47)).is(Blocks.WATER),"placement does not modify the basin");
         h.setBlock(new BlockPos(47,10,47),Blocks.STONE);h.assertTrue(CityTitanSpawns.waterPosition(h.getLevel(),at,22)==null,"dry structures are rejected");h.succeed();
+    }
+
+    @GameTest(template=TEMPLATE,batch="response20",timeoutTicks=120)
+    public static void player_full_o5_armor_grants_full_immunity_protected_capacity_and_factorial_strikes(GameTestHelper h){
+        var s=scene(h);
+        var f=new CanonExpansionARuntimeTests.Fixture(h);
+        var p=f.p;
+        try{
+            var ability=cn.academy.port.AbilityStorage.get(p);
+            ability.changeCategoryClassic("electromaster");
+            ability.setLevel(5);
+            ability.learn(HighPowerSkills.FORKED_ARC);
+            ability.setActivateState(true);
+            ability.overloadFine=true;
+            h.assertTrue(HighPowerCombat.enroll(p,5),"enrolled LV5 test player");
+            HighPowerResources.initializeBudget(p);
+            h.assertTrue(p.getMaxHealth()==2000f&&HighPowerCombat.shieldText(p).equals("600"),"baseline LV5 capacity");
+        }catch(Throwable error){
+            clean(s);
+            f.close();
+            throw error;
+        }
+        h.runAfterDelay(65,()->{
+            try{
+                DefenseArmor.equip(p,true);
+                DefenseArmor.syncPlayerO5ArmorState(p);
+                h.assertTrue(DefenseArmor.full(p,true),"player wears full O5 armor");
+                h.assertTrue(p.getMaxHealth()==20_000_000f&&HighPowerCombat.shieldText(p).equals("10000000"),
+                        "full O5 armor switches enrolled player to protected capacity");
+                h.assertTrue(p.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)>=1.0,
+                        "full O5 armor grants knockback immunity");
+
+                float hpProtected=p.getHealth();
+                var w=h.getLevel();
+                h.assertTrue(!p.hurt(w.damageSources().mobAttack(s.enemy),5000f),"blocks combat damage");
+                h.assertTrue(!p.hurt(w.damageSources().fall(),200f),"blocks fall damage");
+                h.assertTrue(!p.hurt(w.damageSources().inFire(),200f),"blocks fire damage");
+                h.assertTrue(!p.hurt(w.damageSources().drown(),200f),"blocks drown damage");
+                h.assertTrue(p.getHealth()==hpProtected&&HighPowerCombat.shieldText(p).equals("10000000"),
+                        "all non-void damage leaves O5 player unscathed");
+
+                // Bare-handed factorial hits (1!, 2!, and 50th-hit erasure of invulnerable non-player)
+                p.moveTo(s.at.x+6,s.at.y,s.at.z,0,0);
+                s.enemy.setInvulnerable(false);
+                p.setItemSlot(EquipmentSlot.MAINHAND,net.minecraft.world.item.ItemStack.EMPTY);
+                float eBefore=s.enemy.getHealth();
+                p.attack(s.enemy);
+                h.assertTrue(DefenseArmor.playerConfirmedHits(p)==1L&&Math.abs((eBefore-s.enemy.getHealth())-1f)<.01f,
+                        "first confirmed bare-handed hit deals 1!");
+                s.enemy.invulnerableTime=0;
+                eBefore=s.enemy.getHealth();
+                p.attack(s.enemy);
+                h.assertTrue(DefenseArmor.playerConfirmedHits(p)==2L&&Math.abs((eBefore-s.enemy.getHealth())-2f)<.01f,
+                        "second confirmed bare-handed hit deals 2!");
+
+                // Removing one armor piece revokes immunity, resets strike count, and restores LV5 capacity
+                p.setItemSlot(EquipmentSlot.CHEST,net.minecraft.world.item.ItemStack.EMPTY);
+                DefenseArmor.syncPlayerO5ArmorState(p);
+                h.assertTrue(!DefenseArmor.full(p,true)&&DefenseArmor.playerConfirmedHits(p)==0L,
+                        "removing piece revokes O5 state and strike count");
+                h.assertTrue(p.getMaxHealth()==2000f&&HighPowerCombat.shieldText(p).equals("600"),
+                        "removing piece restores normal LV5 capacity");
+                h.assertTrue(p.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)<0.5,
+                        "removing piece removes O5 knockback modifier");
+                p.invulnerableTime=0;
+                h.assertTrue(p.hurt(w.damageSources().mobAttack(s.enemy),50f)
+                        &&(p.getHealth()<2000f||HighPowerCombat.shield(p).doubleValue()<600.0),
+                        "ordinary combat damage resumes after removing a piece");
+
+                // Re-equip full O5, advance to 49 hits, and verify 50th erases an invulnerable non-player
+                DefenseArmor.equip(p,true);
+                DefenseArmor.syncPlayerO5ArmorState(p);
+                s.enemy.setInvulnerable(true);
+                p.getPersistentData().putLong(DefenseArmor.NBT_PLAYER_O5_HITS,49L);
+                p.attack(s.enemy);
+                h.assertTrue(s.enemy.isRemoved()&&DefenseArmor.playerConfirmedHits(p)==50L,
+                        "50th bare-handed hit in O5 erases even invulnerable non-player target");
+                h.succeed();
+            }finally{
+                clean(s);
+                f.close();
+            }
+        });
     }
 }

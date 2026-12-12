@@ -545,6 +545,7 @@ public final class CombatSkills {
             long now = level.getGameTime();
             if (ApexShieldPhenomenon.isConceptBroken(npc, now)
                     || ApexShieldPhenomenon.isShieldZeroedByKnightLeader(npc, now)
+                    || now < npc.getPersistentData().getLong(HumNpc.NBT_SHIELD_BROKEN_UNTIL)
                     || WorldEffects.inside(level,npc.position(),WorldEffects.RegionKind.MANIFEST)
                     || ApexArtsManager.insideAiwassRefraction(level,npc.position())) return false;
         }
@@ -585,7 +586,7 @@ public final class CombatSkills {
         if(contact==null)return;
         // The individual strands can hold their target even during normal damage invulnerability.
         target.invulnerableTime = 0;
-        if(target.hurt(npc.damageSources().mobAttack(npc),RosterBalance.skillPower(npc,skill)))
+        if(target.hurt(npc.damageSources().mobAttack(npc),RosterBalance.skillPower(npc,skill)*0.55f))
             Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,IMPACT,contact,contact,.52f,wire,target.getUUID(),npc.wireTier);
         if (target instanceof HumNpc saint && saint.characterId.equals("acqua")) {
             saint.getPersistentData().putLong("BioHumSaintPinned", npc.level().getGameTime() + 50);
@@ -602,7 +603,7 @@ public final class CombatSkills {
         for (var other : world.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(skill.radius()),
                 e -> e != target && npc.validTarget(e) && (e.isInWaterOrRain() || target.isInWaterOrRain()
                         || skill.id().equals("worst_discharge")) && target.hasLineOfSight(e))) {
-            if (other.hurt(npc.damageSources().indirectMagic(npc, npc), (float) (skill.power() * .5))) {
+            if (other.hurt(npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill) * 0.45f)) {
                 cue(npc, skill, BEAM, at, other.getBoundingBox().getCenter(), .16f);
             }
         }
@@ -1071,14 +1072,16 @@ public final class CombatSkills {
 
     private static boolean holyRight(HumNpc npc, Skills.Skill skill, LivingEntity target, Vec3 at, UUID issuer) {
         var level = (ServerLevel) npc.level();
-        double force = Math.max(RosterBalance.skillPower(npc, skill), (target.getMaxHealth() + target.getArmorValue() * 2.0) * Math.min(0.85, skill.power()));
+        double base = RosterBalance.skillPower(npc, skill);
+        double scalingBonus = (target.getMaxHealth() + target.getArmorValue() * 2.0) * 0.18;
+        double force = Math.min(base * 2.5, Math.max(base, base + scalingBonus));
         Vec3 origin = hand(npc,at);
         if (target.hurt(npc.damageSources().indirectMagic(npc, npc), (float) force)) {
-            shove(target, npc.position(), Math.sqrt(force) / 7);
+            shove(target, npc.position(), Math.min(2.6, Math.sqrt(force) / 14.0));
         }
-        double radius = skill.radius() + Math.sqrt(force) / 5;
+        double radius = Math.min(18.0, skill.radius() + Math.sqrt(force) / 12.0);
         WorldEffects.area(level, WorldEffects.Source.of(npc, issuer), target.position(), radius,
-                1.4, WorldEffects.Change.BREAK, force / 5, skill.duration());
+                1.4, WorldEffects.Change.BREAK, Math.min(120.0, force / 20.0), skill.duration());
         cue(npc, skill, BEAM, origin, at, (float) (1 + radius * .25));
         impact(npc, skill, at);
         return true;

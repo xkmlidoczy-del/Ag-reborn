@@ -33,7 +33,8 @@ public final class Construct extends PathfinderMob {
     static AttributeSupplier.Builder attributes() {
         return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 56)
                 .add(Attributes.MOVEMENT_SPEED, .25).add(Attributes.ATTACK_DAMAGE, 8)
-                .add(Attributes.FOLLOW_RANGE, 40).add(Attributes.KNOCKBACK_RESISTANCE, .65);
+                .add(Attributes.FOLLOW_RANGE, 40).add(Attributes.KNOCKBACK_RESISTANCE, .65)
+                .add(Attributes.ARMOR, 6);
     }
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder){
@@ -60,6 +61,10 @@ public final class Construct extends PathfinderMob {
         entityData.set(SKILL,technique);
         expires = level().getGameTime() + duration;
         setPos(at);
+        var hpAttr = getAttribute(Attributes.MAX_HEALTH);
+        double hp = Math.max(56.0, caster.getMaxHealth() * 0.28);
+        if (hpAttr != null) hpAttr.setBaseValue(hp);
+        setHealth((float) hp);
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(power);
     }
 

@@ -20,7 +20,7 @@ public record O5Effect(int kind,int owner,int move,int variant,long tick,Vec3 fr
     },b->new O5Effect(b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readLong(),new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new Vec3(b.readDouble(),b.readDouble(),b.readDouble())));
     @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
     public static java.util.function.Consumer<O5Effect> clientReceiver = p -> {};
-    public static void emit(O5OperativeEntity actor,int kind,int move,int variant,Vec3 from,Vec3 to){
+    public static void emit(net.minecraft.world.entity.LivingEntity actor,int kind,int move,int variant,Vec3 from,Vec3 to){
         if(actor.level() instanceof ServerLevel world)PacketDistributor.sendToPlayersNear(world,null,to.x,to.y,to.z,128,new O5Effect(kind,actor.getId(),move,variant,world.getGameTime(),from,to));
     }
     @EventBusSubscriber(modid="academy",bus=EventBusSubscriber.Bus.MOD)
