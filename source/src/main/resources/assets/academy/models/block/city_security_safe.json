@@ -35,7 +35,11 @@
       ],
       "faces": {
         "north": {
-          "texture": "#safe"
+          "texture": "#safe",
+          "neoforge_data": {
+            "block_light": 11,
+            "ambient_occlusion": false
+          }
         },
         "south": {
           "texture": "#safe"
@@ -52,7 +56,8 @@
         "down": {
           "texture": "#safe"
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [
@@ -131,7 +136,11 @@
       ],
       "faces": {
         "north": {
-          "texture": "#safe"
+          "texture": "#safe",
+          "neoforge_data": {
+            "block_light": 11,
+            "ambient_occlusion": false
+          }
         },
         "south": {
           "texture": "#safe"
@@ -148,7 +157,8 @@
         "down": {
           "texture": "#safe"
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [
@@ -163,7 +173,11 @@
       ],
       "faces": {
         "north": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 11,
+            "ambient_occlusion": false
+          }
         },
         "south": {
           "texture": "#lens"
@@ -180,7 +194,8 @@
         "down": {
           "texture": "#lens"
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [

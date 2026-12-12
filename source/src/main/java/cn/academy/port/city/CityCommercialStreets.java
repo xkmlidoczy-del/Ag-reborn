@@ -12,14 +12,14 @@ final class CityCommercialStreets {
         int u = lx - 12, w = lz - 12, ru = u % 64, rw = w % 64;
         int bx = u / 64, bz = w / 64;
         if (CityDistrictZoning.use(15, bx, bz) != CityDistrictZoning.Use.COMMERCIAL) return null;
-        boolean lampArmV = (ru == 10 || ru == 61) && rw == 18;
-        boolean lampArmH = (rw == 10 || rw == 61) && ru == 18;
+        boolean lampArmV = (ru == 10 || ru == 61) && (rw == 18 || rw == 47);
+        boolean lampArmH = (rw == 10 || rw == 61) && (ru == 18 || ru == 47);
         boolean vertical = (ru == 11 || ru == 60) && rw >= 16 && rw <= 55 || lampArmV;
         boolean horizontal = (rw == 11 || rw == 60) && ru >= 16 && ru <= 55 || lampArmH;
         if (!vertical && !horizontal) return null;
         int along = vertical ? rw : ru;
         Kind kind = lampArmV || lampArmH ? Kind.LAMP_ARM : switch (along) {
-            case 18 -> Kind.LAMP;
+            case 18, 47 -> Kind.LAMP;
             case 29, 30 -> Kind.BENCH;
             case 42 -> Kind.SIGN;
             case 52 -> Kind.PLANTER;

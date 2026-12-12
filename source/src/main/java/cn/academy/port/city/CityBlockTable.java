@@ -24,15 +24,15 @@ final class CityBlockTable {
             new Spec("neon_cyan", Kind.CUBE, 15, 0.8f),
             new Spec("neon_magenta", Kind.CUBE, 15, 0.8f),
             new Spec("neon_amber", Kind.CUBE, 15, 0.8f),
-            new Spec("lit_window", Kind.CUBE, 12, 0.8f),
-            new Spec("led_screen", Kind.CUBE, 13, 0.8f),
+            new Spec("lit_window", Kind.CUBE, 14, 0.8f),
+            new Spec("led_screen", Kind.CUBE, 15, 0.8f),
             new Spec("pillar_white", Kind.PILLAR, 0, 2.0f),
             new Spec("pillar_dark", Kind.PILLAR, 0, 2.0f),
             new Spec("thin_glass_panel", Kind.THIN, 0, 0.4f),
             new Spec("facade_fin", Kind.FIN, 0, 1.5f),
             new Spec("white_panel_slab", Kind.SLAB, 0, 1.5f),
             new Spec("steel_slab", Kind.SLAB, 0, 2.0f),
-            new Spec("ceiling_light", Kind.CEILING_LIGHT, 14, 0.8f)
+            new Spec("ceiling_light", Kind.CEILING_LIGHT, 15, 0.8f)
     };
 
     private CityBlockTable() {}

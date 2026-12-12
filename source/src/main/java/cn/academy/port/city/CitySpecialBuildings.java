@@ -161,6 +161,11 @@ public final class CitySpecialBuildings {
             return block.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
         }
         private static boolean between(int v, int lo, int hi) { return v >= lo && v <= hi; }
+        private static boolean lampGrid(int a, int b, int x0, int x1, int z0, int z1) {
+            boolean grid = (a - x0) % 4 == 2 && (b - z0) % 4 == 2;
+            boolean corner = (a == x0 + 2 || a == x1 - 2) && (b == z0 + 2 || b == z1 - 2);
+            return grid || corner;
+        }
 
         /** Walkable 2-wide switchback stairwell inside a 5x4 box [sx..sx+4, sz..sz+3], 5-block storey rise. */
         private BlockState stairwell(int y, int sx, int sz, int topFloorY, boolean dark) {
@@ -178,7 +183,7 @@ public final class CitySpecialBuildings {
                 return AIR;
             }
             if (sa == 2) {
-                if (sb == 3 && k == 2) return slabFloor;
+                if (sb == 3 && k == 2) return furn("interior_lamp");
                 return AIR;
             }
             if (sb == 3 && k == 2) return slabFloor;
@@ -216,7 +221,7 @@ public final class CitySpecialBuildings {
                         if (k == 0) return city("white_panel_wall");
                         return city("curtain_glass_clear");
                     }
-                    if (k == 4) return (a % 6 == 3 && b % 6 == 3) ? furn("interior_lamp") : FLOOR;
+                    if (k == 4) return lampGrid(a, b, x0, x1, z0, z1) ? furn("interior_lamp") : FLOOR;
                     // Central water circulation column
                     if (between(a, 22, 25) && between(b, 22, 25)) {
                         if (between(a, 23, 24) && between(b, 23, 24)) return Blocks.WATER.defaultBlockState();
@@ -257,6 +262,9 @@ public final class CitySpecialBuildings {
                         }
                     }
                 }
+                if (y == 0 && (((a == 2 || a == 45) && (b == 2 || b == 45)) || ((a == 20 || a == 27) && b == 4))) {
+                    return furn("bollard_light");
+                }
                 return AIR;
             }
             // Glass dome crown (y = 20..25)
@@ -293,9 +301,13 @@ public final class CitySpecialBuildings {
                 if (k == 0 && (b == 9) && (a == 20 || a == 26 || a == 32)) return furn("cafe_counter", Direction.SOUTH);
                 if (k == 0 && (b == 8 || b == 10) && (a == 20 || a == 26 || a == 32)) return furn("bar_stool");
                 if (k == 0 && b == 7 && (a == 18 || a == 36)) return lantern();
+                if (k == 0 && b == 7 && a == 27) return furn("bollard_light");
                 return AIR;
             }
-            if (!building) return AIR;
+            if (!building) {
+                if (y == 0 && (((a == 19 || a == 26) && b == 4) || (a == 3 && b == 13))) return furn("bollard_light");
+                return AIR;
+            }
             BlockState stair = stairwell(y, 11, 16, 15, false);
             if (stair != null) return stair;
 
@@ -310,10 +322,12 @@ public final class CitySpecialBuildings {
                 if (k == 0) return f == 0 ? city("dark_panel_wall") : Blocks.SMOOTH_QUARTZ.defaultBlockState();
                 return k <= 2 ? city("curtain_glass_clear") : city("white_panel_wall");
             }
-            if (k == 4) return (a % 6 == 0 && b % 6 == 0) ? furn("interior_lamp") : (f == 0 ? FLOOR : Blocks.BIRCH_PLANKS.defaultBlockState());
+            if (k == 4) return lampGrid(a, b, 4, 43, 6, 39) ? furn("interior_lamp") : (f == 0 ? FLOOR : Blocks.BIRCH_PLANKS.defaultBlockState());
 
             // F1: Open Cafe & Kitchen
             if (f == 0) {
+                if (k == 2 && a == 42 && (b == 16 || b == 26 || b == 34)) return furn("wall_sconce", Direction.WEST);
+                if (k == 2 && a == 5 && (b == 20 || b == 30)) return furn("wall_sconce", Direction.EAST);
                 if (b == 37 && between(a, 15, 34)) {
                     int s = (a - 15) % 5;
                     if (k == 0) return switch (s) {
@@ -357,7 +371,7 @@ public final class CitySpecialBuildings {
                 if (between(a, 20, 27) && between(b, 8, 39)) return (a >= 22 && a <= 25) ? PAVE : Blocks.GRASS_BLOCK.defaultBlockState();
                 return PAVE;
             }
-            if (y == 0 && between(a, 20, 27) && (b == 14 || b == 32) && (a == 21 || a == 26)) return lantern();
+            if (y == 0 && (a == 21 || a == 26) && (b == 10 || b == 18 || b == 28 || b == 36)) return furn("bollard_light");
             if (y > 29) {
                 // Rooftop glass domes on both towers (y = 30..33)
                 int dy = y - 30;
@@ -388,7 +402,7 @@ public final class CitySpecialBuildings {
             }
             int x0 = west ? 4 : 28, x1 = west ? 19 : 43;
             boolean edge = a == x0 || a == x1 || b == 8 || b == 39;
-            if (y == 29) return edge ? STEEL : (a % 5 == 0 && b % 6 == 0) ? furn("interior_lamp") : CONCRETE;
+            if (y == 29) return edge ? STEEL : lampGrid(a, b, x0, x1, 8, 39) ? furn("interior_lamp") : CONCRETE;
             if (edge) {
                 // Skybridge portal cutouts at F3 (y=10..12) and F5 (y=20..22)
                 if ((f == 2 || f == 4) && ((west && a == 19) || (east && a == 28)) && between(b, 21, 26) && k <= 2) return AIR;
@@ -397,7 +411,7 @@ public final class CitySpecialBuildings {
                 if (a == x0 || a == x1 ? b % 5 == 0 : a % 5 == 0) return city("pillar_white");
                 return k <= 2 ? city("curtain_glass_teal") : city("white_panel_wall");
             }
-            if (k == 4) return (a % 5 == 0 && b % 6 == 0) ? furn("interior_lamp") : FLOOR;
+            if (k == 4) return lampGrid(a, b, x0, x1, 8, 39) ? furn("interior_lamp") : FLOOR;
             if (k == 0) {
                 if (a == (west ? 6 : 41) && between(b, 18, 35) && b % 3 == 0) {
                     return furn((b % 6 == 0) ? "bio_pod" : "server_cabinet", west ? Direction.EAST : Direction.WEST);
@@ -434,6 +448,7 @@ public final class CitySpecialBuildings {
                 if ((y >= 3 && y <= 5 && dx <= 2 && dz <= 2 && dx + dz <= 3) || (y == 6 && dx + dz <= 1)) {
                     return leaves(Blocks.CHERRY_LEAVES);
                 }
+                if (y == 0 && (a == 20 || a == 27) && (b == 18 || b == 27)) return furn("bollard_light");
                 if (y == 0 && (a == 20 || a == 27) && b == 24) return furn("bench", a == 20 ? Direction.EAST : Direction.WEST);
                 if (y <= 3 && (a == 20 || a == 27) && b == 15) return y == 3 ? lantern() : city("pillar_white");
                 return AIR;
@@ -448,6 +463,7 @@ public final class CitySpecialBuildings {
             // Accessible rooftop terrace (y = 15..18)
             if (y >= 15) {
                 if (y == 15 && (a == 12 || a == 35) && b == 35) return lantern();
+                if (y == 15 && (a == 12 || a == 35) && b == 9) return furn("bollard_light");
                 boolean rim = a == 4 || a == 43 || b == 6 || b == 41 || (between(a, 17, 30) && (b == 12 || b == 29) && !(a > 17 && a < 30 && b > 12 && b < 29));
                 if (y == 15) return rim ? city("curtain_glass_clear") : AIR;
                 return AIR;
@@ -469,9 +485,14 @@ public final class CitySpecialBuildings {
                 if (k == 0) return city("white_panel_wall");
                 return k <= 2 ? city("curtain_glass_blue") : city("blue_panel_wall");
             }
-            if (k == 4 && !(south && f == 0)) return (a % 6 == 0 && b % 6 == 0) ? furn("interior_lamp") : FLOOR;
+            if (k == 4 && !(south && f == 0)) return lampGrid(a, b, 4, 43, 6, 41) ? furn("interior_lamp") : FLOOR;
             // South double-height Lecture Atrium (y = 0..9)
             if (south && y < 9) {
+                if (y == 2 || y == 6) {
+                    if (a == 5 && (b == 32 || b == 36 || b == 39)) return furn("wall_sconce", Direction.EAST);
+                    if (a == 42 && (b == 32 || b == 36 || b == 39)) return furn("wall_sconce", Direction.WEST);
+                    if (b == 40 && (a == 10 || a == 16 || a == 31 || a == 37)) return furn("wall_sconce", Direction.NORTH);
+                }
                 if (y == 1 && b == 40 && between(a, 20, 27)) return furn("blackboard", Direction.NORTH);
                 if (y == 0 && b == 38 && a == 23) return Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH).setValue(LecternBlock.HAS_BOOK, true);
                 if (y == 0 && between(a, 16, 31) && (b == 33 || b == 35) && a % 2 == 0) return furn("study_desk");
@@ -499,6 +520,7 @@ public final class CitySpecialBuildings {
                 if (b == 8 && Math.floorMod(a, 4) < 2) return Blocks.YELLOW_CONCRETE.defaultBlockState();
                 return CONCRETE;
             }
+            if (y == 0 && !inBay && (a == 15 || a == 32) && b == 4) return furn("bollard_light");
             if (!inBay || y > 19) return AIR;
             // Sawtooth clerestory roof y = 13..18
             if (y >= 13) {
@@ -524,7 +546,7 @@ public final class CitySpecialBuildings {
             // Raised mezzanine steel catwalk at y = 5
             boolean mezz = (between(a, 5, 11) || between(a, 36, 42) || between(b, 33, 40));
             if (mezz) {
-                if (y == 4) return ((a == 8 || a == 39) && b % 8 == 2 || b == 36 && a % 8 == 0) ? furn("interior_lamp") : STEEL;
+                if (y == 4) return ((a == 8 || a == 39) && b % 4 == 2 || b == 36 && a % 4 == 0) ? furn("interior_lamp") : STEEL;
                 boolean rail = (a == 11 && b < 33) || (a == 36 && b < 33) || (b == 33 && between(a, 11, 36));
                 if (y == 5 && rail && !(between(a, 22, 25))) return Blocks.IRON_BARS.defaultBlockState();
                 if (y == 5 && b == 39 && between(a, 16, 30)) {
@@ -534,8 +556,10 @@ public final class CitySpecialBuildings {
                 if (y == 5 && a == 40 && b == 38) return furn("security_safe", Direction.WEST);
                 if (y == 5 && a == 38 && b == 38) return furn("cabinet", Direction.NORTH);
             }
-            if (y == 9 && (a == 5 || a == 42) && b % 8 == 2) {
-                return furn("wall_light", a == 5 ? Direction.EAST : Direction.WEST);
+            if (y == 2 || y == 8) {
+                if (a == 5 && b % 6 == 2 && b >= 8 && b <= 38) return furn("wall_sconce", Direction.EAST);
+                if (a == 42 && b % 6 == 2 && b >= 8 && b <= 38) return furn("wall_sconce", Direction.WEST);
+                if (b == 40 && a % 6 == 2 && a >= 8 && a <= 38) return furn("wall_sconce", Direction.NORTH);
             }
             // Ground floor tool racks
             if (y == 0 && b == 38 && between(a, 15, 32) && a % 4 == 0) return furn("lab_bench", Direction.NORTH);
@@ -568,8 +592,11 @@ public final class CitySpecialBuildings {
                 return Math.floorMod(hash + a * 37L + b * 53L + y * 19L, 11L) == 0 ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState() : city("dark_panel_wall");
             }
             if (k == 4) {
-                if (a % 8 == 0 && b % 8 == 0) return furn("interior_lamp").setValue(CityInteriorContent.LIT, (a + b) % 16 == 0);
+                if (a % 6 == 0 && b % 6 == 0) return furn("interior_lamp").setValue(CityInteriorContent.LIT, (a + b) % 12 != 6);
                 return CONCRETE;
+            }
+            if (k == 2 && (a == 6 || a == 41) && (b == 11 || b == 24 || b == 37)) {
+                return furn("wall_sconce", a == 6 ? Direction.EAST : Direction.WEST).setValue(CityInteriorContent.LIT, (a + b + f) % 2 == 0);
             }
             if (k == 0) {
                 if (a == 39 && between(b, 14, 34) && b % 4 == 0) return furn("bio_pod", Direction.WEST);

@@ -1,6 +1,130 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/block",
   "textures": {
-    "all": "academy:blocks/city/neon_amber"
-  }
+    "particle": "academy:blocks/city/neon_amber",
+    "neon": "academy:blocks/city/neon_amber",
+    "frame": "academy:blocks/city/dark_panel_wall"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "down": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [
+        0.5,
+        0.5,
+        -0.05
+      ],
+      "to": [
+        15.5,
+        15.5,
+        16.05
+      ],
+      "faces": {
+        "north": {
+          "texture": "#neon",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "south": {
+          "texture": "#neon",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      },
+      "shade": false
+    },
+    {
+      "from": [
+        -0.05,
+        0.5,
+        0.5
+      ],
+      "to": [
+        16.05,
+        15.5,
+        15.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#neon",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "west": {
+          "texture": "#neon",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      },
+      "shade": false
+    },
+    {
+      "from": [
+        0.5,
+        -0.05,
+        0.5
+      ],
+      "to": [
+        15.5,
+        16.05,
+        15.5
+      ],
+      "faces": {
+        "up": {
+          "texture": "#neon",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "down": {
+          "texture": "#neon",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      },
+      "shade": false
+    }
+  ],
+  "ambientocclusion": false
 }

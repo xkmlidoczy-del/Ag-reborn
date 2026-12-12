@@ -118,7 +118,10 @@ public final class CityInteriorCoverageRuntimeTests {
                 if(!verifiedTypes.contains(sp.type())){
                     verifiedTypes.add(sp.type());
                     switch(sp.type()){
-                        case HYDROPONIC_TOWER -> assertStairwell(h,generator,bounds,rand,sp.ox()+12,sp.oz()+14,15,"HYDROPONIC_TOWER");
+                        case HYDROPONIC_TOWER -> {
+                            assertStairwell(h,generator,bounds,rand,sp.ox()+12,sp.oz()+14,15,"HYDROPONIC_TOWER");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+2,sp.oz()+2,bounds,rand).getBlock(0).is(CityInteriorContent.block("bollard_light")),"HYDROPONIC_TOWER courtyard corner bollard_light");
+                        }
                         case CULINARY_CORNER -> {
                             assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+16,15,"CULINARY_CORNER");
                             h.assertFalse(generator.getBaseColumn(sp.ox()+24,sp.oz()+8,bounds,rand).getBlock(9).isAir(),"CULINARY_CORNER F3 overhang has floor slab");
@@ -138,6 +141,7 @@ public final class CityInteriorCoverageRuntimeTests {
                             assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+14,15,"ATRIUM_ACADEMY");
                             h.assertFalse(generator.getBaseColumn(sp.ox()+24,sp.oz()+9,bounds,rand).getBlock(4).isAir(),"ATRIUM_ACADEMY F2 north bridge has floor slab");
                             h.assertTrue(generator.getBaseColumn(sp.ox()+17,sp.oz()+9,bounds,rand).getBlock(6).isAir(),"ATRIUM_ACADEMY F2 west wing opens to north bridge");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+5,sp.oz()+32,bounds,rand).getBlock(2).is(CityInteriorContent.block("wall_sconce")),"ATRIUM_ACADEMY lecture hall wall_sconce");
                             var lanternCol=generator.getBaseColumn(sp.ox()+12,sp.oz()+35,bounds,rand);
                             h.assertFalse(lanternCol.getBlock(14).isAir(),"ATRIUM_ACADEMY roof floor beneath lantern");
                             h.assertTrue(lanternCol.getBlock(15).is(Blocks.LANTERN)&&lanternCol.getBlock(16).isAir(),"ATRIUM_ACADEMY rooftop lantern grounded at y=15");
@@ -146,6 +150,7 @@ public final class CityInteriorCoverageRuntimeTests {
                             assertStairwell(h,generator,bounds,rand,sp.ox()+6,sp.oz()+14,5,"MECH_HANGAR");
                             h.assertTrue(generator.getBaseColumn(sp.ox()+20,sp.oz()+20,bounds,rand).getBlock(11).isAir(),"MECH_HANGAR no floating ceiling lamp at y=11");
                             h.assertTrue(generator.getBaseColumn(sp.ox()+8,sp.oz()+10,bounds,rand).getBlock(4).is(CityInteriorContent.block("interior_lamp")),"MECH_HANGAR recessed mezzanine lamp");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+5,sp.oz()+14,bounds,rand).getBlock(2).is(CityInteriorContent.block("wall_sconce")),"MECH_HANGAR ground bay wall_sconce");
                         }
                         case DARK_ABANDONED_LAB -> assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+14,10,"DARK_ABANDONED_LAB");
                     }
@@ -247,6 +252,10 @@ public final class CityInteriorCoverageRuntimeTests {
         safeBe.setLootTable(CityLootTables.LANDMARK_TREASURE,12345L);
         safeBe.unpackLootTable(null);
         h.assertTrue(!safeBe.isEmpty(),"security_safe generates real items from LANDMARK_TREASURE");
+        for(String lightId:List.of("interior_lamp","wall_light","wall_sconce","bollard_light")){
+            h.assertTrue(CityInteriorContent.state(lightId).getLightEmission()==15,"light emission==15 for "+lightId);
+        }
+        h.assertTrue(CityBlocks.block("ceiling_light").defaultBlockState().getLightEmission()==15,"ceiling_light emission==15");
         h.succeed();
     }
     private static void assertStairwell(GameTestHelper h,CityGreyboxGenerator g,LevelHeightAccessor bounds,net.minecraft.world.level.levelgen.RandomState rand,int sx,int sz,int topFloorY,String label){

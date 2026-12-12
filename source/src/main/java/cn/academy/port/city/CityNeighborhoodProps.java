@@ -16,10 +16,18 @@ final class CityNeighborhoodProps {
         int u = lx - 12, w = lz - 12, ru = u % 64, rw = w % 64;
         boolean vertical = ru == 10 && (rw == 20 || rw == 32 || rw == 44);
         boolean horizontal = rw == 10 && (ru == 20 || ru == 32 || ru == 44);
+        boolean cornerPost = (ru == 10 && (rw == 13 || rw == 57)) || (rw == 10 && (ru == 13 || ru == 57));
+        boolean cornerArmV = ru == 9 && (rw == 13 || rw == 57);
+        boolean cornerArmH = rw == 9 && (ru == 13 || ru == 57);
+        if (cornerPost || cornerArmV || cornerArmH) {
+            if (d == 15 && CityDistrictZoning.use(15, u / 64, w / 64) == CityDistrictZoning.Use.COMMERCIAL) return null;
+            if (CityTemplateSites.at(seed, x, z) != null) return null;
+            if (CityPlan.sample(seed, x, z).kind() != CityPlan.Kind.SIDEWALK) return null;
+            if (CityDistrictLandmarks.at(seed, x, z) != null || CitySampleRoute.at(x, z) != null) return null;
+            return new Column(cornerPost ? 4 : 5, vertical || cornerArmV);
+        }
         if (!vertical && !horizontal) return null;
         int position = vertical ? rw : ru;
-        int parity = Math.floorMod(u / 64 + w / 64 + d, 2);
-        if (position == 32 && parity != 0) return null;
         if (position != 32 && Math.floorMod(u / 64 * 3 + w / 64 + d + position, 3) == 0) return null;
         if (CityTemplateSites.at(seed, x, z) != null) return null;
         if (CityPlan.sample(seed, x, z).kind() != CityPlan.Kind.SIDEWALK) return null;
@@ -29,7 +37,7 @@ final class CityNeighborhoodProps {
     }
 
     record Column(int kind, boolean vertical) {
-        int top() { return kind == 0 ? 5 : kind == 3 ? 2 : 0; }
+        int top() { return (kind == 0 || kind == 4 || kind == 5) ? 5 : kind == 3 ? 2 : 0; }
         String block(int y) {
             if (y < 0 || y > top()) return null;
             return switch (kind) {
@@ -37,6 +45,8 @@ final class CityNeighborhoodProps {
                 case 1 -> "minecraft:oak_stairs[facing=" + (vertical ? "west" : "north") + "]";
                 case 2 -> "minecraft:cauldron";
                 case 3 -> y == 2 ? "academy:led_screen" : "academy:pillar_white";
+                case 4 -> y == 5 ? "academy:steel_slab[type=bottom]" : "academy:pillar_dark";
+                case 5 -> y == 5 ? "academy:steel_slab[type=bottom]" : y == 4 ? "academy:ceiling_light" : null;
                 default -> throw new IllegalStateException("unknown sidewalk amenity");
             };
         }

@@ -236,7 +236,7 @@ public final class StoryCityRuntimeTests {
         var lamp = CityBlocks.block("ceiling_light");
         var hallLamp = generator.getBaseColumn(-65, -70, bounds, random).getBlock(5);
         var shape = hallLamp.getShape(helper.getLevel(), BlockPos.ZERO, CollisionContext.empty());
-        helper.assertTrue(hallLamp.is(lamp) && hallLamp.getLightEmission() == 14
+        helper.assertTrue(hallLamp.is(lamp) && hallLamp.getLightEmission() >= 14
                         && shape.min(Direction.Axis.Y) > 0.75 && shape.max(Direction.Axis.Y) == 1,
                 "hall lamp lights the room and stays against the ceiling");
         for (int z : new int[]{393, 407}) {

@@ -4081,6 +4081,8 @@
   "block.academy.city_bar_stool": "Bar Stool",
   "block.academy.city_tall_potted_plant": "Tall Potted Foliage",
   "block.academy.city_room_divider": "Slatted Glass Room Divider",
+  "block.academy.city_wall_sconce": "Architectural Wall Sconce",
+  "block.academy.city_bollard_light": "Architectural Bollard Light",
   "academy.vending.hint": "Insert 2 Academy Coins to buy a drink (sneak + empty hand to kick machine)",
   "academy.vending.bought": "The vending machine drops %s!",
   "academy.vending.kick_success": "Clank! A free %s rolls out of the vending machine!",

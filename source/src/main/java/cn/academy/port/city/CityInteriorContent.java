@@ -44,7 +44,7 @@ public final class CityInteriorContent {
             "interior_lamp","wall_light","elevator_shell","elevator_panel","elevator_gate","elevator_controller",
             "vending_machine","display_fridge","retail_shelf","security_safe","bio_pod","holo_table",
             "server_cabinet","blackboard","kitchen_hood","wall_shelf","cafe_counter","bar_stool",
-            "tall_potted_plant","room_divider");
+            "tall_potted_plant","room_divider","wall_sconce","bollard_light");
     private static final Set<String> STORAGE_IDS=Set.of("cabinet","locker","bedside","display_fridge","retail_shelf","security_safe");
     private static final String[] VENDING_DRINKS={
             "campus_milk","training_barley_tea","ginger_soda","probiotic_drink","yuzu_soda",
@@ -55,20 +55,19 @@ public final class CityInteriorContent {
             DeferredBlock<? extends Block> block;
             if(STORAGE_IDS.contains(id)){
                 BlockBehaviour.Properties props=switch(id){
-                    case "security_safe" -> BlockBehaviour.Properties.of().strength(4.5F,12.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s->4);
-                    case "display_fridge" -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.GLASS).noOcclusion().lightLevel(s->7);
+                    case "security_safe" -> BlockBehaviour.Properties.of().strength(4.5F,12.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s->6);
+                    case "display_fridge" -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.GLASS).noOcclusion().lightLevel(s->11);
                     default -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD).noOcclusion();
                 };
                 block=BLOCKS.register("city_"+id,()->new Storage(id,props));
             }
-            else if(id.equals("vending_machine"))block=BLOCKS.register("city_"+id,()->new VendingMachine(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.METAL).noOcclusion().lightLevel(s->7)));
+            else if(id.equals("vending_machine"))block=BLOCKS.register("city_"+id,()->new VendingMachine(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.METAL).noOcclusion().lightLevel(s->11)));
             else if(id.equals("elevator_controller"))block=BLOCKS.register("city_"+id,()->new Controller(BlockBehaviour.Properties.of().strength(5).sound(SoundType.METAL)));
             else if(id.equals("elevator_gate"))block=BLOCKS.register("city_"+id,()->new Gate(BlockBehaviour.Properties.of().strength(4).sound(SoundType.METAL).noOcclusion()));
             else{
                 int fixedLight=switch(id){
-                    case "bio_pod" -> 9;
-                    case "holo_table" -> 8;
-                    case "server_cabinet" -> 5;
+                    case "bio_pod","holo_table" -> 12;
+                    case "server_cabinet" -> 8;
                     default -> 0;
                 };
                 SoundType sound=switch(id){
@@ -76,7 +75,8 @@ public final class CityInteriorContent {
                     case "tall_potted_plant" -> SoundType.GRASS;
                     default -> SoundType.METAL;
                 };
-                block=BLOCKS.register("city_"+id,()->new Furnishing(id,BlockBehaviour.Properties.of().strength(2).sound(sound).noOcclusion().lightLevel(s->(id.equals("interior_lamp")||id.equals("wall_light"))?(s.getValue(LIT)?15:0):fixedLight)));
+                boolean switchLight=id.equals("interior_lamp")||id.equals("wall_light")||id.equals("wall_sconce")||id.equals("bollard_light");
+                block=BLOCKS.register("city_"+id,()->new Furnishing(id,BlockBehaviour.Properties.of().strength(2).sound(sound).noOcclusion().lightLevel(s->switchLight?(s.getValue(LIT)?15:0):fixedLight)));
             }
             FURNITURE.put(id,block);ITEMS.registerSimpleBlockItem("city_"+id,block);
         }
@@ -111,6 +111,8 @@ public final class CityInteriorContent {
         case "bar_stool" -> Shapes.or(Block.box(4.5,0,4.5,11.5,11.5,11.5),Block.box(3.2,11.5,3.2,12.8,14.6,12.8));
         case "tall_potted_plant" -> Block.box(3,0,3,13,24,13);
         case "room_divider" -> Block.box(0,0,6.5,16,24,9.5);
+        case "wall_sconce" -> Block.box(2,3,12.5,14,13,16);
+        case "bollard_light" -> Block.box(4.5,0,4.5,11.5,15,11.5);
         default -> Block.box(0,0,0,16,id.equals("bedside")?12:16,16);
     };}
     private static VoxelShape rotate(VoxelShape shape,Direction d){
@@ -127,7 +129,7 @@ public final class CityInteriorContent {
         @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return id.equals("elevator_gate")&&s.getValue(OPEN)?Shapes.empty():getShape(s,w,p,c);}
         @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos pos,Player p,BlockHitResult hit){
             if(w.isClientSide)return InteractionResult.SUCCESS;
-            if(id.equals("interior_lamp")||id.equals("wall_light")){boolean lit=!s.getValue(LIT);w.setBlock(pos,s.setValue(LIT,lit),3);if(id.equals("wall_light")&&w instanceof net.minecraft.server.level.ServerLevel server)CityInteriors.roomLighting(server,pos,lit);return InteractionResult.CONSUME;}
+            if(id.equals("interior_lamp")||id.equals("wall_light")||id.equals("wall_sconce")||id.equals("bollard_light")){boolean lit=!s.getValue(LIT);w.setBlock(pos,s.setValue(LIT,lit),3);if(id.equals("wall_light")&&w instanceof net.minecraft.server.level.ServerLevel server)CityInteriors.roomLighting(server,pos,lit);return InteractionResult.CONSUME;}
             if(id.equals("chair")||id.equals("bench")||id.equals("sofa")||id.equals("bar_stool")){CitySeatEntity.sit(p,pos);return InteractionResult.CONSUME;}
             if(id.equals("elevator_panel")||id.equals("elevator_gate")){CityElevators.open(p,pos);return InteractionResult.CONSUME;}
             return InteractionResult.PASS;

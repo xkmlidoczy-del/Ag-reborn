@@ -131,7 +131,11 @@
       ],
       "faces": {
         "north": {
-          "texture": "#vending"
+          "texture": "#vending",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "south": {
           "texture": "#vending"
@@ -148,7 +152,8 @@
         "down": {
           "texture": "#vending"
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [
@@ -227,7 +232,11 @@
       ],
       "faces": {
         "north": {
-          "texture": "#lens"
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "south": {
           "texture": "#lens"
@@ -244,7 +253,8 @@
         "down": {
           "texture": "#lens"
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [

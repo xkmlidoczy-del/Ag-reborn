@@ -227,24 +227,49 @@
       ],
       "faces": {
         "north": {
-          "texture": "#biopod"
+          "texture": "#biopod",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "south": {
-          "texture": "#biopod"
+          "texture": "#biopod",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "east": {
-          "texture": "#biopod"
+          "texture": "#biopod",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "west": {
-          "texture": "#biopod"
+          "texture": "#biopod",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "up": {
-          "texture": "#biopod"
+          "texture": "#biopod",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "down": {
-          "texture": "#biopod"
+          "texture": "#biopod",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [

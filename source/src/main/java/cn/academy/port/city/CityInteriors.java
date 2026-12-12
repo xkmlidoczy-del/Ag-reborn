@@ -197,7 +197,7 @@ public final class CityInteriors {
                 for(int floor:new int[]{1,5})for(int x=cx-57;x<=cx+57;x++)for(int z=cz-57;z<=cz+57;z++){
                     boolean tower=false;for(var p:parts)if(p.floors.getFirst().rect().contains(x,z)){tower=true;break;}if(tower)continue;
                     int a=x-cx,b=z-cz;
-                    if(Math.floorMod(a,8)==0&&Math.floorMod(b,8)==0)accents.put(new BlockPos(x,floor+3,z),CityInteriorContent.state("interior_lamp"));
+                    if(Math.floorMod(a,5)==0&&Math.floorMod(b,5)==0)accents.put(new BlockPos(x,floor+3,z),CityInteriorContent.state("interior_lamp"));
                     if(Math.abs(a)>=19&&Math.abs(a)<=25&&Math.abs(b)==24)
                         accents.put(new BlockPos(x,floor,z),CityInteriorContent.state("bench").setValue(HorizontalDirectionalBlock.FACING,b<0?Direction.SOUTH:Direction.NORTH));
                     if(Math.abs(a)==26&&Math.abs(b)==24)accents.put(new BlockPos(x,floor,z),Blocks.POTTED_FERN.defaultBlockState());
@@ -223,7 +223,7 @@ public final class CityInteriors {
             if(Math.abs(w)==2&&inside)continue;
             blocks.put(new BlockPos(x,feet-1,z),CityBlocks.block("composite_floor").defaultBlockState());
             for(int h=0;h<3;h++)blocks.put(new BlockPos(x,feet+h,z),Math.abs(w)==2?CityBlocks.block("curtain_glass_clear").defaultBlockState():Blocks.AIR.defaultBlockState());
-            if(!inside)blocks.put(new BlockPos(x,feet+3,z),t%6==0?CityInteriorContent.state("interior_lamp"):CityBlocks.block("brushed_steel").defaultBlockState());
+            if(!inside)blocks.put(new BlockPos(x,feet+3,z),t%4==0?CityInteriorContent.state("interior_lamp"):CityBlocks.block("brushed_steel").defaultBlockState());
         }
     }
     private static Group landmarkDetails(CityDistrictLandmarks.Column l,CityInteriorVersions.Policy policy){

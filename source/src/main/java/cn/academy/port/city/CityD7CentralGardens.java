@@ -30,6 +30,7 @@ final class CityD7CentralGardens {
             if (walk) return null;
             if (lamp && y <= 4) return y == 4 ? "minecraft:lantern[hanging=false,waterlogged=false]" : "academy:pillar_white";
             if (bench && y == 0) return "minecraft:oak_stairs[facing=" + (dx < 0 ? "east" : "west") + "]";
+            if (y == 0 && ax == 9 && az == 9) return "academy:city_bollard_light[facing=north,lit=true]";
             int tx = Math.abs(ax - 6), tz = Math.abs(az - 6);
             if (tx == 0 && tz == 0 && y <= 4) return cherry ? "minecraft:cherry_log" : "minecraft:oak_log";
             if (y >= 3 && y <= 5 && tx <= 2 && tz <= 2 && tx + tz <= 3 || y == 6 && tx + tz <= 1)

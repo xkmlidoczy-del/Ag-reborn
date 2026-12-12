@@ -90,9 +90,9 @@ public final class CityBlocks {
     private static final class CeilingLight extends Block {
         private static final MapCodec<CeilingLight> CODEC = simpleCodec(CeilingLight::new);
         private static final VoxelShape SHAPE = Shapes.or(
-                box(1, 15.25, 2, 15, 16, 14),
-                box(0.5, 13, 1.5, 15.5, 15.25, 14.5),
-                box(1.4, 12.35, 2.4, 14.6, 13, 13.6));
+                box(2.5, 15.1, 3.5, 13.5, 16, 12.5),
+                box(0.3, 13.0, 1.3, 15.7, 15.1, 14.7),
+                box(1.2, 12.15, 2.2, 14.8, 13.05, 13.8));
 
         private CeilingLight(Properties properties) { super(properties); }
 

@@ -104,6 +104,7 @@ final class CityFacade {
                 return doorDist == 0 ? zone.neon() : academy("led_screen");
             }
             if (k == 0) return zone.podiumWall();
+            if (corner && k == 2) return zone.neon();
             if (pier || industrial) return zone.pier();
             if (k == 3) return slab(zone.slabId(), SlabType.TOP);
             return glass(zone, use, s.hash());

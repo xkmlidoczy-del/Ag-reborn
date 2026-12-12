@@ -99,7 +99,11 @@
       ],
       "faces": {
         "north": {
-          "texture": "#fridge"
+          "texture": "#fridge",
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
         },
         "south": {
           "texture": "#fridge"
@@ -116,7 +120,8 @@
         "down": {
           "texture": "#fridge"
         }
-      }
+      },
+      "shade": false
     },
     {
       "from": [

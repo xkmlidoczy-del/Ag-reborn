@@ -37,10 +37,12 @@ final class CityD7PlazaLandscape {
             int az = Math.abs(z);
             boolean path = x == 30 || x == 90 || az == 27 || az == 90
                     || x >= 53 && x <= 55 || az >= 54 && az <= 56;
-            boolean lamp = (x == 50 || x == 58) && (az == 32 || az == 75);
+            boolean lamp = (x == 50 || x == 58) && (az == 32 || az == 46 || az == 64 || az == 75);
+            boolean bollard = (x == 31 || x == 89) && (az == 28 || az == 52 || az == 89);
             boolean bench = (x == 50 || x == 58) && (az == 40 || az == 80);
-            if (y == -1) return path || lamp || bench ? "academy:plaza_tile" : "minecraft:grass_block";
+            if (y == -1) return path || lamp || bench || bollard ? "academy:plaza_tile" : "minecraft:grass_block";
             if (path) return null;
+            if (bollard && y == 0) return "academy:city_bollard_light[facing=north,lit=true]";
             if (lamp && y <= 4) return y == 4 ? "minecraft:lantern[hanging=false,waterlogged=false]" : "academy:pillar_white";
             if (bench && y == 0) return "minecraft:oak_stairs[facing=" + (x == 50 ? "east" : "west") + "]";
             for (int[] tree : TREES) {

@@ -93,7 +93,7 @@ public final class CityArchitectureLootRegressionTest {
         List<String> newFurniture = List.of(
                 "vending_machine", "display_fridge", "retail_shelf", "security_safe", "bio_pod", "holo_table",
                 "server_cabinet", "blackboard", "kitchen_hood", "wall_shelf", "cafe_counter", "bar_stool",
-                "tall_potted_plant", "room_divider"
+                "tall_potted_plant", "room_divider", "wall_sconce", "bollard_light"
         );
         for (String id : newFurniture) {
             String full = "city_" + id;
@@ -146,8 +146,35 @@ public final class CityArchitectureLootRegressionTest {
                 "security_safe", 2, 3, new BlockPos(130, 10, 130), seed)
                 .map(CityLootTables.LANDMARK_TREASURE::equals).orElse(false), "Dark-side safe must bind LANDMARK_TREASURE");
 
+        // 6. Verify emissive 3D light models & corner streetlamps
+        for (String emissiveModel : List.of(
+                "city_interior_lamp", "city_wall_light", "city_wall_sconce", "city_bollard_light",
+                "ceiling_light", "neon_cyan", "lit_window")) {
+            String json = Files.readString(assets.resolve("models/block/" + emissiveModel + ".json"));
+            check(json.contains("\"neoforge_data\"") && json.contains("\"block_light\""),
+                    "Emissive model missing neoforge_data block_light: " + emissiveModel);
+        }
+        int cornerArms = 0;
+        for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++) {
+            int left = -CityPlan.HALF + col * CityPlan.CELL, north = -CityPlan.HALF + row * CityPlan.CELL;
+            int d = CityPlan.district(left + 400, north + 400);
+            if (d < 1 || d > 20 || d == 15) continue;
+            for (int bx = 0; bx < 12; bx++) for (int bz = 0; bz < 12; bz++) {
+                int xArm = left + 12 + bx * 64 + 9, zArm = north + 12 + bz * 64 + 13;
+                var arm = CityNeighborhoodProps.at(seed, xArm, zArm);
+                if (arm != null && "academy:ceiling_light".equals(arm.block(4))) {
+                    check(arm.block(0) == null && arm.block(1) == null && arm.block(2) == null,
+                            "Corner lamp arm must keep sidewalk headroom clear at " + xArm + "," + zArm);
+                    check(CityNeighborhoodProps.at(seed, xArm - 1, zArm) == null,
+                            "Outer sidewalk lane must remain clear next to corner arm at " + xArm + "," + zArm);
+                    cornerArms++;
+                }
+            }
+        }
+        check(cornerArms > 100, "Expected corner streetlamp arms across D1-D20, got " + cornerArms);
+
         System.out.println("PASS CityArchitectureLootRegressionTest (" + checks + " checks; d7Variants="
-                + d7Variants.size() + " d20Variants=" + d20Variants.size() + " l1Fill=" + l1Filled + "/500)");
+                + d7Variants.size() + " d20Variants=" + d20Variants.size() + " l1Fill=" + l1Filled + "/500 cornerArms=" + cornerArms + ")");
     }
 
     private static Set<String> buildValidItemRegistry(Path assets) throws Exception {

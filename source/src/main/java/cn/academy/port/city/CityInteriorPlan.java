@@ -167,10 +167,10 @@ public final class CityInteriorPlan {
         }
         if(x==(side?r.x0:r.x1)){
             if(z==door||z==door+1){if(h==0||h==1)return Blocks.BIRCH_DOOR.defaultBlockState().setValue(DoorBlock.FACING,side?Direction.EAST:Direction.WEST).setValue(DoorBlock.HALF,h==0?DoubleBlockHalf.LOWER:DoubleBlockHalf.UPPER).setValue(DoorBlock.HINGE,z==door?DoorHingeSide.LEFT:DoorHingeSide.RIGHT);return AIR;}
-            if(h==1&&Math.floorMod(z,6)==0)return CityInteriorContent.state("wall_light").setValue(HorizontalDirectionalBlock.FACING,side?Direction.EAST:Direction.WEST);
+            if(h==1&&Math.floorMod(z,4)==0)return CityInteriorContent.state("wall_light").setValue(HorizontalDirectionalBlock.FACING,side?Direction.EAST:Direction.WEST);
             return h==2?CityBlocks.block("thin_glass_panel").defaultBlockState().setValue(HorizontalDirectionalBlock.FACING,Direction.EAST):CityBlocks.block("white_panel_wall").defaultBlockState();
         }
-        if(z==r.z0){if(h==1&&Math.floorMod(x,6)==0)return CityInteriorContent.state("wall_light").setValue(HorizontalDirectionalBlock.FACING,Direction.SOUTH);return CityBlocks.block(h==2?"thin_glass_panel":"white_panel_wall").defaultBlockState();}
+        if(z==r.z0){if(h==1&&Math.floorMod(x,4)==0)return CityInteriorContent.state("wall_light").setValue(HorizontalDirectionalBlock.FACING,Direction.SOUTH);return CityBlocks.block(h==2?"thin_glass_panel":"white_panel_wall").defaultBlockState();}
 
         if(h>2)return AIR;
         int a=x-r.x0,b=z-r.z0,w=r.width(),d=r.depth();
@@ -326,7 +326,16 @@ public final class CityInteriorPlan {
         // New rooms already have ceiling-aligned panels. Do not retain R5's mid-air cube lights.
         if(old.is(CityBlocks.block("ceiling_light")))return AIR;return old;
     }
-    private boolean light(int f,int x,int z){if(x==corridorX&&Math.floorMod(z,5)==0)return true;for(Room r:byFloor.getOrDefault(f,List.of()))if(r.rect.contains(x,z)&&x>r.rect.x0&&x<r.rect.x1&&z>r.rect.z0&&z<r.rect.z1&&(Math.floorMod(x-r.rect.x0,6)==2&&Math.floorMod(z-r.rect.z0,5)==2||x==(r.rect.x0+r.rect.x1)/2&&z==(r.rect.z0+r.rect.z1)/2))return true;return false;}
+    private boolean light(int f,int x,int z){
+        if(x==corridorX&&Math.floorMod(z,4)==0)return true;
+        if(hasStairs&&x==coreX+2&&(z==coreZ||z==coreZ+stairDepth-1))return true;
+        for(Room r:byFloor.getOrDefault(f,List.of()))if(r.rect.contains(x,z)&&x>r.rect.x0&&x<r.rect.x1&&z>r.rect.z0&&z<r.rect.z1){
+            if(Math.floorMod(x-r.rect.x0,4)==2&&Math.floorMod(z-r.rect.z0,4)==2)return true;
+            if(r.rect.width()>=6&&r.rect.depth()>=6&&(x==r.rect.x0+2||x==r.rect.x1-2)&&(z==r.rect.z0+2||z==r.rect.z1-2))return true;
+            if(x==(r.rect.x0+r.rect.x1)/2&&z==(r.rect.z0+r.rect.z1)/2)return true;
+        }
+        return false;
+    }
     public String label(BlockPos p){return labels.get(p);}
     public Interaction interactionAt(BlockPos at){
         if(!contains(at.getX(),at.getZ()))return null;
@@ -337,7 +346,7 @@ public final class CityInteriorPlan {
         if(state==null)return null;InteractionKind kind=null;
         if(state.getBlock()instanceof CityInteriorContent.Storage)kind=InteractionKind.STORAGE;
         else if(state.getBlock()instanceof CityInteriorContent.Gate||state.getBlock()instanceof CityInteriorContent.Controller)kind=InteractionKind.ELEVATOR;
-        else if(state.getBlock()instanceof CityInteriorContent.Furnishing furnishing)kind=switch(furnishing.id){case "chair","bench","sofa","bar_stool"->InteractionKind.SEAT;case "interior_lamp","wall_light"->InteractionKind.LIGHT;case "elevator_panel"->InteractionKind.ELEVATOR;default->null;};
+        else if(state.getBlock()instanceof CityInteriorContent.Furnishing furnishing)kind=switch(furnishing.id){case "chair","bench","sofa","bar_stool"->InteractionKind.SEAT;case "interior_lamp","wall_light","wall_sconce","bollard_light"->InteractionKind.LIGHT;case "elevator_panel"->InteractionKind.ELEVATOR;default->null;};
         else if(state.getBlock()instanceof CityInteriorContent.VendingMachine)kind=InteractionKind.SERVICE;
         else if(state.is(Blocks.LECTERN))kind=InteractionKind.READING;
         return kind==null?null:new Interaction(owner+":point:"+at.asLong(),at,kind);

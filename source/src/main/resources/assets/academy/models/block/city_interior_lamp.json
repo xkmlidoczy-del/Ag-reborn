@@ -4,19 +4,15 @@
     "particle": "academy:blocks/city/interior_housing",
     "housing": "academy:blocks/city/interior_housing",
     "metal": "academy:blocks/city/interior_metal",
-    "oak": "academy:blocks/city/interior_oak",
-    "fabric": "academy:blocks/city/interior_fabric",
     "screen": "academy:blocks/city/interior_screen",
     "lens": "academy:blocks/city/interior_lens",
-    "notice": "academy:blocks/city/interior_notice",
-    "ceramic": "academy:blocks/city/interior_ceramic",
     "lens_off": "academy:blocks/city/interior_lens_off"
   },
   "elements": [
     {
       "from": [
         0,
-        0,
+        0.4,
         0
       ],
       "to": [
@@ -47,14 +43,14 @@
     },
     {
       "from": [
-        1,
         0,
-        1
+        0,
+        0
       ],
       "to": [
-        15,
-        0.12,
-        15
+        16,
+        0.4,
+        1.8
       ],
       "faces": {
         "north": {
@@ -79,36 +75,278 @@
     },
     {
       "from": [
-        2,
-        -0.01,
-        2
+        0,
+        0,
+        14.2
       ],
       "to": [
-        14,
-        0,
-        14
+        16,
+        0.4,
+        16
       ],
       "faces": {
         "north": {
-          "texture": "#lens"
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#lens"
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#lens"
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#lens"
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#lens"
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#lens"
+          "texture": "#metal"
         }
       }
+    },
+    {
+      "from": [
+        0,
+        0,
+        1.8
+      ],
+      "to": [
+        1.8,
+        0.4,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        14.2,
+        0,
+        1.8
+      ],
+      "to": [
+        16,
+        0.4,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        1.8,
+        -0.25,
+        1.8
+      ],
+      "to": [
+        14.2,
+        0.15,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "south": {
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "east": {
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "west": {
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "up": {
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "down": {
+          "texture": "#lens",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      },
+      "shade": false
+    },
+    {
+      "from": [
+        2.0,
+        -0.35,
+        5.6
+      ],
+      "to": [
+        14.0,
+        -0.15,
+        6.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        2.0,
+        -0.35,
+        9.8
+      ],
+      "to": [
+        14.0,
+        -0.15,
+        10.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        13.2,
+        -0.32,
+        0.9
+      ],
+      "to": [
+        14.1,
+        -0.02,
+        1.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#screen",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "south": {
+          "texture": "#screen",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "east": {
+          "texture": "#screen",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "west": {
+          "texture": "#screen",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "up": {
+          "texture": "#screen",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "down": {
+          "texture": "#screen",
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      },
+      "shade": false
     }
   ],
-  "ambientocclusion": true
+  "ambientocclusion": false
 }
