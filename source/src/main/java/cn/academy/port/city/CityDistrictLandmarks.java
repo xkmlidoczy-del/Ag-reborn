@@ -1,7 +1,7 @@
 package cn.academy.port.city;
 
 /** Exteriors and open public spaces for the individual district samples. */
-final class CityDistrictLandmarks {
+public final class CityDistrictLandmarks {
     private static final String AIR = "minecraft:air", WHITE = "academy:white_panel_wall";
     private static final String GLASS = "academy:curtain_glass_clear", PAVE = "academy:plaza_tile";
     private static final String DARK = "academy:dark_panel_wall", STEEL = "academy:brushed_steel";
@@ -32,7 +32,7 @@ final class CityDistrictLandmarks {
         return CROWD_ANCHORS.get(((long) cellX << 32) ^ (cellZ & 0xffffffffL));
     }
 
-    static boolean ownsLot(int x, int z) {
+    public static boolean ownsLot(int x, int z) {
         int district = CityPlan.district(x, z);
         if (district < 1 || district > 20 || district == 15) return false;
         int lx = Math.floorMod(x + CityPlan.HALF, CityPlan.CELL);
@@ -433,6 +433,8 @@ final class CityDistrictLandmarks {
             if (y == 9 && x == -1309 && Math.abs(z - centre) == 4) return "academy:pillar_white";
             if (y == 10 && x == -1309 && Math.abs(z - centre) == 4)
                 return "minecraft:lantern[hanging=false,waterlogged=false]";
+            if (y == 9 && x == -1312 && z == centre + 3) return "academy:city_security_safe[facing=west]";
+            if (y == 9 && x == -1312 && z == centre - 3) return "academy:city_bench[facing=west]";
             return y >= 9 && y <= 11 ? AIR : null;
         }
 
@@ -494,6 +496,10 @@ final class CityDistrictLandmarks {
                             + ",north=" + northSouth + ",south=" + northSouth + "]";
                 }
             }
+            boolean primaryTower = x >= -832 && x <= -824 && z >= -1408 && z <= -1400;
+            if (primaryTower && y == 25 && dx == -2 && dz == 3) return "academy:city_security_safe[facing=north]";
+            if (primaryTower && y == 25 && dx == -1 && dz == 3) return "academy:city_cabinet[facing=north]";
+            if (y == 25 && dx == -2 && dz == 2) return "academy:city_bollard_light[lit=true]";
             return scaffold(y);
         }
 
@@ -513,6 +519,10 @@ final class CityDistrictLandmarks {
             if (!edge) {
                 if (y == 11 && a >= 12 && a <= 48 && b >= 12 && b <= 48
                         && a % 12 == 0 && b % 12 == 0) return "academy:ceiling_light";
+                if (y == 0 && a == 10 && b >= 20 && b <= 22)
+                    return "academy:city_counter[facing=east,part=" + (b == 20 ? "left" : b == 22 ? "right" : "middle") + "]";
+                if (y == 0 && a == 48 && (b == 20 || b == 38)) return "academy:city_bench[facing=west]";
+                if (y == 0 && a == 2 && b == 12) return "academy:city_vending_machine[facing=east]";
                 return AIR;
             }
             if (b == 59 && a >= 25 && a <= 34 && y <= 4) return AIR;
@@ -560,6 +570,16 @@ final class CityDistrictLandmarks {
             if (!edge) {
                 if (y == roof - 1 && a >= 15 && a <= 75 && a % 15 == 0 && (b == 13 || b == 38))
                     return "academy:ceiling_light";
+                if (y == 3 && a == 1 && (b == 12 || b == 25 || b == 38)) return "academy:city_wall_sconce[facing=east,lit=true]";
+                if (y == 3 && a == 88 && (b == 10 || b == 41)) return "academy:city_wall_sconce[facing=west,lit=true]";
+                if (y == 3 && b == 1 && (a == 20 || a == 45 || a == 70)) return "academy:city_wall_sconce[facing=south,lit=true]";
+                if (y == 3 && b == 50 && (a == 20 || a == 45 || a == 70)) return "academy:city_wall_sconce[facing=north,lit=true]";
+                if (y == 0 && a == 4 && b == 25) return "academy:city_security_safe[facing=east]";
+                if (y == 0 && a == 4 && (b == 23 || b == 24)) return "academy:city_lab_bench[facing=east]";
+                if (y == 0 && a == 4 && (b == 26 || b == 27)) return "academy:city_cabinet[facing=east]";
+                if (y == 0 && a == 6 && b == 25) return "academy:city_holo_table[facing=east]";
+                if (y == 0 && (b == 2 || b == 49) && (a == 15 || a == 35 || a == 55))
+                    return "academy:city_equipment_rack[facing=" + (b == 2 ? "south" : "north") + "]";
                 return AIR;
             }
             boolean column = (a == 0 || a == 89) ? b % 8 == 0 : a % 10 == 0;
@@ -667,6 +687,18 @@ final class CityDistrictLandmarks {
             if (y < 92) return "minecraft:stone";
             if (y == 92) return PAVE;
             return AIR;
+        }
+    }
+
+    static void initialize(Column col, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.entity.BlockEntity tile) {
+        if (col == null) return;
+        if (tile instanceof CityInteriorContent.StorageEntity box && box.getLootTable() == null && box.isEmpty()) {
+            String containerId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(tile.getBlockState().getBlock()).getPath();
+            if (containerId.startsWith("city_")) containerId = containerId.substring(5);
+            String theme = (col.type() == 36 || col.type() == 39) ? "hangar" : "landmark";
+            CityLootTables.assign("landmark:" + col.type() + ":" + pos.getX() + ":" + pos.getZ(),
+                            theme, "地标 / LANDMARK", containerId, 0, 1, pos, 20261103L)
+                    .ifPresent(key -> box.setLootTable(key, CityLootTables.deterministicSeed(20261103L, pos)));
         }
     }
 }

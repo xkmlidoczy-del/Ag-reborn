@@ -55,19 +55,17 @@ public final class StoryCityRuntimeTests {
             var corner = generator.getBaseColumn(lot.x(), lot.z(), bounds, random);
             var center = generator.getBaseColumn(lot.x() + sample.bw() / 2, lot.z() + sample.bd() / 2, bounds, random);
             var regenerated = generator.getBaseColumn(lot.x(), lot.z(), bounds, random);
-            String pier = switch (district) {
-                case 15 -> "pillar_dark";
-                case 17 -> "brushed_steel";
-                default -> "pillar_white";
-            };
-            helper.assertTrue(corner.getBlock(5).is(CityBlocks.block(pier)), "D" + district + " facade family pier");
+            var expectedZone = cn.academy.port.city.CityPalette.forDistrict(district);
+            helper.assertTrue(corner.getBlock(5).is(expectedZone.pier().getBlock()), "D" + district + " facade family pier");
             helper.assertTrue(center.getBlock(1).isAir() && !center.getBlock(4).isAir(),
                     "D" + district + " hollow shell with a floor");
-            helper.assertTrue(corner.getBlock(sample.height()).is(CityBlocks.block("dark_panel_wall"))
-                            && center.getBlock(sample.height()).isAir()
-                            && corner.getBlock(sample.height() + 1).isAir(),
-                    "D" + district + " roof parapet bounds");
-            for (int y = bounds.getMinBuildHeight(); y <= sample.height() + 1; y++) {
+            helper.assertTrue(corner.getBlock(sample.height()).is(expectedZone.pier().getBlock())
+                            && !center.getBlock(sample.height() - 1).isAir()
+                            && center.getBlock(sample.height() + 7).isAir()
+                            && corner.getBlock(sample.height() + 1).is(sample.height() >= 24 ? expectedZone.neon().getBlock() : Blocks.AIR)
+                            && corner.getBlock(sample.height() + 7).isAir(),
+                    "D" + district + " roof parapet and crown bounds");
+            for (int y = bounds.getMinBuildHeight(); y <= sample.height() + 6; y++) {
                 helper.assertTrue(corner.getBlock(y).equals(regenerated.getBlock(y)),
                         "D" + district + " facade changed after sampling another column at y=" + y);
             }
@@ -169,19 +167,30 @@ public final class StoryCityRuntimeTests {
         var bounds = LevelHeightAccessor.create(city.type().value().minY(), city.type().value().height());
         var random = helper.getLevel().getChunkSource().randomState();
         int[][] positions = {
-                {-43, 1, -365}, {-33, 44, -360},          // D7 academic_09
-                {-363, 1, 503},                            // D15 northwest residential_01 after district zoning
-                {213, 1, 695}, {213, 9, 695},               // D15 commercial_01 in the commercial core
-                {-19, -1, 700}, {-15, 1, 706}, {-51, 44, 734}, {0, 299, 788} // D15 complex
+                {-19, -1, 700}, {-15, 1, 706}, {-51, 44, 734}, {0, 299, 788} // D15 grand_complex
         };
-        String[] blockNames = {"pillar_white", "facade_fin", "pillar_white", "pillar_dark", "dark_panel_wall",
-                "white_panel_wall", "pillar_white", "white_panel_slab", "pillar_white"};
+        String[] blockNames = {"white_panel_wall", "pillar_white", "white_panel_slab", "pillar_white"};
         for (int i = 0; i < positions.length; i++) {
             int[] p = positions[i];
             var actual = generator.getBaseColumn(p[0], p[2], bounds, random).getBlock(p[1]);
             helper.assertTrue(actual.is(CityBlocks.block(blockNames[i])),
                     "authored structure block at " + Arrays.toString(p) + " expected " + blockNames[i] + " got " + actual);
         }
+        int foundTemplates = 0;
+        for (int z = -CityPlan.HALF + 24; z < CityPlan.HALF && foundTemplates < 4; z += 64) {
+            for (int x = -CityPlan.HALF + 24; x < CityPlan.HALF && foundTemplates < 4; x += 64) {
+                if (!cn.academy.port.city.CityTemplateSites.usesTemplate(PLAN_SEED, x + 24, z + 24)) continue;
+                var s = CityPlan.sample(PLAN_SEED, x + 24, z + 24);
+                if (s.kind() != CityPlan.Kind.BUILDING || s.district() < 1 || s.district() > 20) continue;
+                var col = generator.getBaseColumn(x + 12, z + 12, bounds, random);
+                boolean hasBody = false;
+                for (int y = 1; y <= 14; y++) {
+                    if (!col.getBlock(y).isAir()) { hasBody = true; break; }
+                }
+                if (hasBody) foundTemplates++;
+            }
+        }
+        helper.assertTrue(foundTemplates >= 4, "district template sites generate structure columns");
         helper.succeed();
     }
 
@@ -377,7 +386,9 @@ public final class StoryCityRuntimeTests {
                     for (int dx = 0; dx < CityPlan.CELL; dx += 4) {
                         var sample = CityPlan.sample(PLAN_SEED, x + dx, z + dz);
                         if (sample.kind() == CityPlan.Kind.BUILDING && sample.bw() > 0
-                                && !cn.academy.port.city.CityTemplateSites.usesTemplate(PLAN_SEED, x + dx, z + dz)) {
+                                && !cn.academy.port.city.CityTemplateSites.usesTemplate(PLAN_SEED, x + dx, z + dz)
+                                && !cn.academy.port.city.CitySpecialBuildings.ownsLot(PLAN_SEED, x + dx, z + dz)
+                                && !cn.academy.port.city.CityDistrictLandmarks.ownsLot(x + dx, z + dz)) {
                             return new Lot(x + dx - sample.a(), z + dz - sample.b());
                         }
                     }

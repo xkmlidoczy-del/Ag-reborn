@@ -1,0 +1,270 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "blackboard": "academy:blocks/city/interior_blackboard",
+    "housing": "academy:blocks/city/interior_housing",
+    "metal": "academy:blocks/city/interior_metal",
+    "oak": "academy:blocks/city/interior_oak",
+    "lens": "academy:blocks/city/interior_lens",
+    "ceramic": "academy:blocks/city/interior_ceramic",
+    "fabric": "academy:blocks/city/interior_fabric",
+    "particle": "academy:blocks/city/interior_blackboard"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        1.5,
+        14.4
+      ],
+      "to": [
+        16,
+        15.5,
+        16.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            0.5,
+            16.0,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            0.5,
+            16.0,
+            14.5
+          ]
+        },
+        "east": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            0.5,
+            1.6,
+            14.5
+          ]
+        },
+        "west": {
+          "texture": "#housing",
+          "uv": [
+            14.4,
+            0.5,
+            16.0,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            14.4,
+            16.0,
+            16.0
+          ]
+        },
+        "down": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            1.6
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0.0,
+        2.2,
+        14.0
+      ],
+      "to": [
+        16.0,
+        14.6,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#blackboard",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        1.2,
+        12.5
+      ],
+      "to": [
+        16,
+        2.2,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            0.0,
+            13.8,
+            16.0,
+            14.8
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            0.0,
+            13.8,
+            16.0,
+            14.8
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            1.4,
+            13.8,
+            3.5,
+            14.8
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            12.5,
+            13.8,
+            14.6,
+            14.8
+          ]
+        },
+        "up": {
+          "texture": "#metal",
+          "uv": [
+            0.0,
+            12.5,
+            16.0,
+            14.6
+          ]
+        },
+        "down": {
+          "texture": "#metal",
+          "uv": [
+            0.0,
+            1.4,
+            16.0,
+            3.5
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        14.8,
+        12.2
+      ],
+      "to": [
+        16,
+        15.8,
+        14.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            0.2,
+            16.0,
+            1.2
+          ]
+        },
+        "south": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            0.2,
+            16.0,
+            1.2
+          ]
+        },
+        "east": {
+          "texture": "#housing",
+          "uv": [
+            1.4,
+            0.2,
+            3.8,
+            1.2
+          ]
+        },
+        "west": {
+          "texture": "#housing",
+          "uv": [
+            12.2,
+            0.2,
+            14.6,
+            1.2
+          ]
+        },
+        "up": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            12.2,
+            16.0,
+            14.6
+          ]
+        },
+        "down": {
+          "texture": "#housing",
+          "uv": [
+            0.0,
+            1.4,
+            16.0,
+            3.8
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1.0,
+        14.5,
+        12.4
+      ],
+      "to": [
+        15.0,
+        14.9,
+        13.8
+      ],
+      "shade": false,
+      "faces": {
+        "down": {
+          "texture": "#lens",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "neoforge_data": {
+            "block_light": 13,
+            "ambient_occlusion": false
+          }
+        }
+      }
+    }
+  ]
+}

@@ -106,7 +106,15 @@ final class CityFacade {
             if (k == 0) return zone.podiumWall();
             if (corner && k == 2) return zone.neon();
             if (pier || industrial) return zone.pier();
-            if (k == 3) return slab(zone.slabId(), SlabType.TOP);
+            if (k == 3) {
+                if ((use == CityDistrictZoning.Use.COMMERCIAL || use == CityDistrictZoning.Use.RESIDENTIAL)
+                        && (b == 0 || b == bd - 1)) {
+                    return idx % 2 == 0
+                            ? (use == CityDistrictZoning.Use.COMMERCIAL ? Blocks.ORANGE_TERRACOTTA : Blocks.LIGHT_BLUE_TERRACOTTA).defaultBlockState()
+                            : slab(zone.slabId(), SlabType.TOP);
+                }
+                return slab(zone.slabId(), SlabType.TOP);
+            }
             return glass(zone, use, s.hash());
         }
 

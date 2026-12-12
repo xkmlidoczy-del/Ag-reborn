@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +32,13 @@ import net.neoforged.neoforge.registries.*;
 
 /** Static baked furniture, non-ticking storage, vending machine, occupied-only seats and active elevator controller. */
 public final class CityInteriorContent {
+    public enum ConnectPart implements StringRepresentable {
+        SINGLE("single"), LEFT("left"), MIDDLE("middle"), RIGHT("right");
+        private final String id;
+        ConnectPart(String id){this.id=id;}
+        @Override public String getSerializedName(){return id;}
+    }
+    public static final EnumProperty<ConnectPart> PART=EnumProperty.create("part",ConnectPart.class);
     public static final BooleanProperty LIT=BlockStateProperties.LIT,OPEN=BlockStateProperties.OPEN,RIGHT=BooleanProperty.create("right");
     public static final IntegerProperty SLIDE=IntegerProperty.create("slide",0,12);
     private static final DeferredRegister.Blocks BLOCKS=DeferredRegister.createBlocks("academy");
@@ -46,6 +54,7 @@ public final class CityInteriorContent {
             "server_cabinet","blackboard","kitchen_hood","wall_shelf","cafe_counter","bar_stool",
             "tall_potted_plant","room_divider","wall_sconce","bollard_light");
     private static final Set<String> STORAGE_IDS=Set.of("cabinet","locker","bedside","display_fridge","retail_shelf","security_safe");
+    private static final Set<String> CONNECTABLE_IDS=Set.of("cafe_counter","counter","sofa","blackboard","retail_shelf","room_divider");
     private static final String[] VENDING_DRINKS={
             "campus_milk","training_barley_tea","ginger_soda","probiotic_drink","yuzu_soda",
             "iced_latte","osmanthus_oolong","hojicha_milkshake","orange_electrolyte_water","cold_brew_green_tea"
@@ -59,7 +68,7 @@ public final class CityInteriorContent {
                     case "display_fridge" -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.GLASS).noOcclusion().lightLevel(s->11);
                     default -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD).noOcclusion();
                 };
-                block=BLOCKS.register("city_"+id,()->new Storage(id,props));
+                block=BLOCKS.register("city_"+id,()->CONNECTABLE_IDS.contains(id)?new ConnectedStorage(id,props):new Storage(id,props));
             }
             else if(id.equals("vending_machine"))block=BLOCKS.register("city_"+id,()->new VendingMachine(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.METAL).noOcclusion().lightLevel(s->11)));
             else if(id.equals("elevator_controller"))block=BLOCKS.register("city_"+id,()->new Controller(BlockBehaviour.Properties.of().strength(5).sound(SoundType.METAL)));
@@ -67,7 +76,8 @@ public final class CityInteriorContent {
             else{
                 int fixedLight=switch(id){
                     case "bio_pod","holo_table" -> 12;
-                    case "server_cabinet" -> 8;
+                    case "kitchen_hood" -> 10;
+                    case "server_cabinet","wall_monitor" -> 8;
                     default -> 0;
                 };
                 SoundType sound=switch(id){
@@ -76,7 +86,9 @@ public final class CityInteriorContent {
                     default -> SoundType.METAL;
                 };
                 boolean switchLight=id.equals("interior_lamp")||id.equals("wall_light")||id.equals("wall_sconce")||id.equals("bollard_light");
-                block=BLOCKS.register("city_"+id,()->new Furnishing(id,BlockBehaviour.Properties.of().strength(2).sound(sound).noOcclusion().lightLevel(s->switchLight?(s.getValue(LIT)?15:0):fixedLight)));
+                block=BLOCKS.register("city_"+id,()->CONNECTABLE_IDS.contains(id)
+                        ?new ConnectedFurnishing(id,BlockBehaviour.Properties.of().strength(2).sound(sound).noOcclusion().lightLevel(s->switchLight?(s.getValue(LIT)?15:0):fixedLight))
+                        :new Furnishing(id,BlockBehaviour.Properties.of().strength(2).sound(sound).noOcclusion().lightLevel(s->switchLight?(s.getValue(LIT)?15:0):fixedLight)));
             }
             FURNITURE.put(id,block);ITEMS.registerSimpleBlockItem("city_"+id,block);
         }
@@ -90,6 +102,29 @@ public final class CityInteriorContent {
     private static void creative(BuildCreativeModeTabContentsEvent e){if(e.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS)FURNITURE.values().forEach(b->e.accept(b.get()));}
     public static Block block(String id){return FURNITURE.get(id).get();}
     public static BlockState state(String id){return block(id).defaultBlockState();}
+    public static BlockState connectedState(String id,Direction facing,ConnectPart part){
+        BlockState s=state(id).setValue(HorizontalDirectionalBlock.FACING,facing);
+        return s.hasProperty(PART)?s.setValue(PART,part):s;
+    }
+    public static ConnectPart runPart(Direction facing,int pos,int min,int max){
+        if(min>=max)return ConnectPart.SINGLE;
+        boolean reversed=facing==Direction.SOUTH||facing==Direction.WEST;
+        if(pos==min)return reversed?ConnectPart.RIGHT:ConnectPart.LEFT;
+        if(pos==max)return reversed?ConnectPart.LEFT:ConnectPart.RIGHT;
+        return ConnectPart.MIDDLE;
+    }
+    private static boolean matchesNeighbor(LevelAccessor level,BlockPos pos,BlockState self,Direction dir,Direction facing){
+        BlockState n=level.getBlockState(pos.relative(dir));
+        return n.is(self.getBlock())&&n.hasProperty(HorizontalDirectionalBlock.FACING)&&n.getValue(HorizontalDirectionalBlock.FACING)==facing;
+    }
+    static ConnectPart resolvePart(LevelAccessor level,BlockPos pos,BlockState self,Direction facing){
+        boolean hasNegX=matchesNeighbor(level,pos,self,facing.getCounterClockWise(),facing);
+        boolean hasPosX=matchesNeighbor(level,pos,self,facing.getClockWise(),facing);
+        if(hasNegX&&hasPosX)return ConnectPart.MIDDLE;
+        if(!hasNegX&&hasPosX)return ConnectPart.LEFT;
+        if(hasNegX)return ConnectPart.RIGHT;
+        return ConnectPart.SINGLE;
+    }
     public static VoxelShape shape(String id){return switch(id){
         case "chair" -> Shapes.or(Block.box(3,0,3,13,9,13),Block.box(3,9,11,13,20,14));
         case "bench","sofa" -> Shapes.or(Block.box(0,0,2,16,9,14),Block.box(0,9,12,16,18,16));
@@ -199,7 +234,7 @@ public final class CityInteriorContent {
         @Override protected VoxelShape getCollisionShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return s.getValue(SLIDE)==12?Shapes.empty():CityInteriorContent.rotate(Block.box(0,0,14.5,16,16,16),s.getValue(FACING));}
         @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos p,Player player,BlockHitResult hit){if(!w.isClientSide)CityElevators.open(player,p);return InteractionResult.sidedSuccess(w.isClientSide);}
     }
-    public static final class Storage extends BaseEntityBlock {
+    public static class Storage extends BaseEntityBlock {
         final String id;
         public Storage(String id,Properties p){super(p);this.id=id;registerDefaultState(stateDefinition.any().setValue(HorizontalDirectionalBlock.FACING,Direction.NORTH));}
         @Override protected MapCodec<? extends BaseEntityBlock> codec(){return simpleCodec(p->new Storage(id,p));}
@@ -216,6 +251,34 @@ public final class CityInteriorContent {
             return InteractionResult.sidedSuccess(w.isClientSide);
         }
         @Override protected void onRemove(BlockState s,Level w,BlockPos p,BlockState next,boolean moving){if(!s.is(next.getBlock())&&w.getBlockEntity(p)instanceof StorageEntity box)Containers.dropContents(w,p,box);super.onRemove(s,w,p,next,moving);}
+    }
+    public static class ConnectedFurnishing extends Furnishing {
+        ConnectedFurnishing(String id,Properties p){super(id,p);registerDefaultState(defaultBlockState().setValue(PART,ConnectPart.SINGLE));}
+        @Override protected MapCodec<? extends HorizontalDirectionalBlock> codec(){return simpleCodec(p->new ConnectedFurnishing(id,p));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(PART);}
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+            Direction f=c.getHorizontalDirection().getOpposite();
+            BlockState base=super.getStateForPlacement(c).setValue(FACING,f);
+            return base.setValue(PART,resolvePart(c.getLevel(),c.getClickedPos(),base,f));
+        }
+        @Override protected BlockState updateShape(BlockState s,Direction dir,BlockState n,LevelAccessor level,BlockPos pos,BlockPos nPos){
+            if(dir.getAxis().isHorizontal()){Direction f=s.getValue(FACING);return s.setValue(PART,resolvePart(level,pos,s,f));}
+            return super.updateShape(s,dir,n,level,pos,nPos);
+        }
+    }
+    public static class ConnectedStorage extends Storage {
+        public ConnectedStorage(String id,Properties p){super(id,p);registerDefaultState(defaultBlockState().setValue(PART,ConnectPart.SINGLE));}
+        @Override protected MapCodec<? extends BaseEntityBlock> codec(){return simpleCodec(p->new ConnectedStorage(id,p));}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){super.createBlockStateDefinition(b);b.add(PART);}
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){
+            Direction f=c.getHorizontalDirection().getOpposite();
+            BlockState base=super.getStateForPlacement(c).setValue(HorizontalDirectionalBlock.FACING,f);
+            return base.setValue(PART,resolvePart(c.getLevel(),c.getClickedPos(),base,f));
+        }
+        @Override protected BlockState updateShape(BlockState s,Direction dir,BlockState n,LevelAccessor level,BlockPos pos,BlockPos nPos){
+            if(dir.getAxis().isHorizontal()){Direction f=s.getValue(HorizontalDirectionalBlock.FACING);return s.setValue(PART,resolvePart(level,pos,s,f));}
+            return super.updateShape(s,dir,n,level,pos,nPos);
+        }
     }
     public static final class StorageEntity extends RandomizableContainerBlockEntity {
         private NonNullList<ItemStack> items=NonNullList.withSize(27,ItemStack.EMPTY);

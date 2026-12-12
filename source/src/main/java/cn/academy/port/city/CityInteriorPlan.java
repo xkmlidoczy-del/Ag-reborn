@@ -192,6 +192,7 @@ public final class CityInteriorPlan {
             if(h==0&&a==bedA&&(b==footB||b==footB-1))return Blocks.LIGHT_BLUE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,b==footB?BedPart.FOOT:BedPart.HEAD);
             if(h==0&&a==bedA+(side?-1:1)&&b==footB-1)return CityInteriorContent.state("bedside");if(h<=1&&a==(side?w-2:1)&&b==d-2&&a!=bedA)return CityInteriorContent.state("locker");if(h==0&&a==bedA&&b==deskB)return CityInteriorContent.state("study_desk");if(h==0&&a==bedA&&b==(deskB==1?2:deskB-1))return CityInteriorContent.state("chair");
             if(h==0&&!room.use.contains("病床")&&a==(side?w-2:1)&&b==1&&a!=bedA&&b!=deskB&&b!=footB&&b!=footB-1)return CityInteriorContent.state("tall_potted_plant");
+            if(h==0&&a>=2&&a<w-2&&b>=2&&b<d-2&&Math.abs(a-w/2)<=1&&Math.abs(b-d/2)<=1)return Blocks.LIGHT_BLUE_CARPET.defaultBlockState();
             return AIR;
         }
         if(room.use.contains("资料")||theme.equals("library")){
@@ -205,6 +206,7 @@ public final class CityInteriorPlan {
             }
             if(h==0&&a==deskA&&b==deskB)return CityInteriorContent.state("study_desk");if(h==0&&a==deskA&&b==deskB+1)return CityInteriorContent.state("chair");
             if(h==0&&w>=8&&a==(side?3:w-4)&&b==1)return CityInteriorContent.state("tall_potted_plant");
+            if(h==0&&a>=2&&a<w-2&&b>=2&&b<d-2&&Math.abs(a-w/2)<=1&&Math.abs(b-d/2)<=1)return Blocks.GRAY_CARPET.defaultBlockState();
             return AIR;
         }
         if(theme.equals("lab")||room.use.contains("实验")){
@@ -227,7 +229,7 @@ public final class CityInteriorPlan {
         if(theme.equals("academic")&&room.use.contains("教室")){
             if(h>1)return AIR;
             if(h==1&&b==1&&a>=2&&a<=w-3){
-                if(Math.abs(a-w/2)<=1)return CityInteriorContent.state("blackboard").setValue(HorizontalDirectionalBlock.FACING,Direction.SOUTH);
+                if(Math.abs(a-w/2)<=1)return CityInteriorContent.connectedState("blackboard",Direction.SOUTH,CityInteriorContent.runPart(Direction.SOUTH,a,w/2-1,w/2+1));
                 return CityInteriorContent.state("wall_monitor").setValue(HorizontalDirectionalBlock.FACING,Direction.SOUTH);
             }
             if(h==0&&a==(side?w-2:2)&&(b==2||b==3))return CityInteriorContent.state(b==2?"study_desk":"chair");
@@ -257,11 +259,17 @@ public final class CityInteriorPlan {
         if(room.use.contains("起居")||room.use.contains("休息")){
             if(h>1)return AIR;
             int row=room.variant==1?1:d-2;
-            if(h==0&&a>=2&&a<w-1&&b==row)return CityInteriorContent.state(room.variant==2?"bench":"sofa").setValue(HorizontalDirectionalBlock.FACING,row==1?Direction.SOUTH:Direction.NORTH);
+            Direction sf=row==1?Direction.SOUTH:Direction.NORTH;
+            if(h==0&&a>=2&&a<w-1&&b==row){
+                return room.variant==2
+                        ?CityInteriorContent.state("bench").setValue(HorizontalDirectionalBlock.FACING,sf)
+                        :CityInteriorContent.connectedState("sofa",sf,CityInteriorContent.runPart(sf,a,2,w-2));
+            }
             if(h==0&&a==w/2&&b==(row==1?3:d-4))return CityInteriorContent.state("counter");
             if(h==0&&(theme.equals("commercial")||theme.equals("station")||theme.equals("airport"))&&a==(side?w-2:1)&&b==d-2&&row!=d-2)return CityInteriorContent.state("vending_machine").setValue(HorizontalDirectionalBlock.FACING,inward);
             if(h==0&&w>=9&&d>=8&&a==(side?4:w-5)&&b==(row==1?3:d-4))return CityInteriorContent.state("room_divider");
             if(h==0&&a==(side?w-2:1)&&b==2&&row!=2)return CityInteriorContent.state("tall_potted_plant");
+            if(h==0&&a>=2&&a<w-1&&b==(row==1?2:d-3))return Blocks.BROWN_CARPET.defaultBlockState();
             return AIR;
         }
         if(room.use.contains("商铺")){
@@ -278,6 +286,7 @@ public final class CityInteriorPlan {
                 return CityInteriorContent.state(wallPiece).setValue(HorizontalDirectionalBlock.FACING,inward);
             }
             if(h==0&&a==(side?w-2:1)&&b==1)return CityInteriorContent.state("tall_potted_plant");
+            if(h==0&&a>=3&&a<w-3&&b==d/2)return Blocks.ORANGE_CARPET.defaultBlockState();
             if(h==1&&a==w-2&&b==d-3)return CityInteriorContent.state("wall_monitor").setValue(HorizontalDirectionalBlock.FACING,Direction.WEST);
             return AIR;
         }
@@ -307,7 +316,7 @@ public final class CityInteriorPlan {
             }
             if(h==0&&d>=7){
                 int oppB=kitchenB==1?d-2:1;
-                if(b==oppB&&a>=3&&a<=w-3)return CityInteriorContent.state("cafe_counter").setValue(HorizontalDirectionalBlock.FACING,face.getOpposite());
+                if(b==oppB&&a>=3&&a<=w-3)return CityInteriorContent.connectedState("cafe_counter",face.getOpposite(),CityInteriorContent.runPart(face.getOpposite(),a,3,w-3));
                 if(b==(oppB==1?2:d-3)&&a>=3&&a<=w-3&&a%2==1)return CityInteriorContent.state("bar_stool").setValue(HorizontalDirectionalBlock.FACING,face);
             }
             return AIR;

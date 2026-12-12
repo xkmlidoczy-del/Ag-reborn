@@ -1,165 +1,222 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "academy:blocks/city/interior_server",
-    "housing": "academy:blocks/city/interior_housing",
-    "metal": "academy:blocks/city/interior_metal",
-    "oak": "academy:blocks/city/interior_oak",
-    "fabric": "academy:blocks/city/interior_fabric",
-    "screen": "academy:blocks/city/interior_screen",
-    "lens": "academy:blocks/city/interior_lens",
-    "ceramic": "academy:blocks/city/interior_ceramic",
-    "vending": "academy:blocks/city/interior_vending",
-    "fridge": "academy:blocks/city/interior_fridge",
-    "safe": "academy:blocks/city/interior_safe",
-    "biopod": "academy:blocks/city/interior_biopod",
-    "holo": "academy:blocks/city/interior_holo",
     "server": "academy:blocks/city/interior_server",
-    "blackboard": "academy:blocks/city/interior_blackboard",
-    "foliage": "academy:blocks/city/interior_foliage",
-    "warmwood": "academy:blocks/city/interior_warm_wood",
-    "glass": "academy:blocks/city/curtain_glass_clear",
-    "blue_panel": "academy:blocks/city/blue_panel_wall"
+    "housing": "academy:blocks/city/interior_housing",
+    "holo": "academy:blocks/city/interior_holo",
+    "lens": "academy:blocks/city/interior_lens",
+    "screen": "academy:blocks/city/interior_screen",
+    "particle": "academy:blocks/city/interior_server"
   },
   "elements": [
     {
       "from": [
-        1,
+        1.0,
         0,
-        2
+        1.5
       ],
       "to": [
-        15,
-        29,
-        15
+        15.0,
+        24.0,
+        15.0
       ],
       "faces": {
         "north": {
-          "texture": "#metal"
+          "texture": "#housing",
+          "uv": [
+            1.0,
+            0.0,
+            15.0,
+            16.0
+          ]
         },
         "south": {
-          "texture": "#metal"
+          "texture": "#housing",
+          "uv": [
+            1.0,
+            0.0,
+            15.0,
+            16.0
+          ]
         },
         "east": {
-          "texture": "#metal"
+          "texture": "#housing",
+          "uv": [
+            1.0,
+            0.0,
+            14.5,
+            16.0
+          ]
         },
         "west": {
-          "texture": "#metal"
+          "texture": "#housing",
+          "uv": [
+            1.5,
+            0.0,
+            15.0,
+            16.0
+          ]
         },
         "up": {
-          "texture": "#metal"
+          "texture": "#housing",
+          "uv": [
+            1.0,
+            1.5,
+            15.0,
+            15.0
+          ]
         },
         "down": {
-          "texture": "#metal"
+          "texture": "#housing",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            14.5
+          ]
         }
       }
     },
     {
       "from": [
+        2.0,
         1.5,
-        1,
-        1.5
-      ],
-      "to": [
-        14.5,
-        28,
-        2.0
-      ],
-      "faces": {
-        "north": {
-          "texture": "#server",
-          "neoforge_data": {
-            "block_light": 14,
-            "ambient_occlusion": false
-          }
-        },
-        "south": {
-          "texture": "#server"
-        },
-        "east": {
-          "texture": "#server"
-        },
-        "west": {
-          "texture": "#server"
-        },
-        "up": {
-          "texture": "#server"
-        },
-        "down": {
-          "texture": "#server"
-        }
-      },
-      "shade": false
-    },
-    {
-      "from": [
-        1,
-        28.5,
-        1.5
-      ],
-      "to": [
-        15,
-        30,
-        15
-      ],
-      "faces": {
-        "north": {
-          "texture": "#housing"
-        },
-        "south": {
-          "texture": "#housing"
-        },
-        "east": {
-          "texture": "#housing"
-        },
-        "west": {
-          "texture": "#housing"
-        },
-        "up": {
-          "texture": "#housing"
-        },
-        "down": {
-          "texture": "#housing"
-        }
-      }
-    },
-    {
-      "from": [
-        2,
-        26.5,
         1.2
       ],
       "to": [
-        14,
-        27.3,
+        14.0,
+        22.5,
         1.6
       ],
+      "shade": false,
       "faces": {
         "north": {
-          "texture": "#lens",
+          "texture": "#server",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
           "neoforge_data": {
             "block_light": 14,
             "ambient_occlusion": false
           }
-        },
-        "south": {
-          "texture": "#lens"
-        },
-        "east": {
-          "texture": "#lens"
-        },
-        "west": {
-          "texture": "#lens"
-        },
-        "up": {
-          "texture": "#lens"
-        },
-        "down": {
-          "texture": "#lens"
         }
-      },
-      "shade": false
+      }
+    },
+    {
+      "from": [
+        2.8,
+        19.6,
+        0.9
+      ],
+      "to": [
+        11.2,
+        20.4,
+        1.2
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#holo",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      }
+    },
+    {
+      "from": [
+        2.8,
+        15.2,
+        0.9
+      ],
+      "to": [
+        9.6,
+        16.0,
+        1.2
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#lens",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      }
+    },
+    {
+      "from": [
+        2.8,
+        10.8,
+        0.9
+      ],
+      "to": [
+        12.2,
+        11.6,
+        1.2
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#holo",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "neoforge_data": {
+            "block_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      }
+    },
+    {
+      "from": [
+        2.8,
+        6.4,
+        0.9
+      ],
+      "to": [
+        8.4,
+        7.2,
+        1.2
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#screen",
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "neoforge_data": {
+            "block_light": 14,
+            "ambient_occlusion": false
+          }
+        }
+      }
     }
   ],
-  "ambientocclusion": true
+  "render_type": "minecraft:cutout"
 }

@@ -191,13 +191,29 @@ public final class CityArchitectureLootRegressionTest {
                 "security_safe", 2, 3, new BlockPos(130, 10, 130), seed)
                 .map(CityLootTables.LANDMARK_TREASURE::equals).orElse(false), "Dark-side safe must bind LANDMARK_TREASURE");
 
-        // 6. Verify emissive 3D light models & corner streetlamps
+        // 6. Verify emissive 3D light models, angled furniture geometry, connected variants & corner streetlamps
         for (String emissiveModel : List.of(
                 "city_interior_lamp", "city_wall_light", "city_wall_sconce", "city_bollard_light",
-                "ceiling_light", "neon_cyan", "lit_window")) {
+                "ceiling_light", "neon_cyan", "lit_window", "city_wall_monitor", "city_kitchen_hood")) {
             String json = Files.readString(assets.resolve("models/block/" + emissiveModel + ".json"));
             check(json.contains("\"neoforge_data\"") && json.contains("\"block_light\""),
                     "Emissive model missing neoforge_data block_light: " + emissiveModel);
+        }
+        int rotatedModels = 0;
+        for (String modelName : List.of("city_chair", "city_sofa", "city_bench", "city_study_desk", "city_lab_bench",
+                "city_security_safe", "city_bio_pod", "city_holo_table", "city_kitchen_hood", "city_wall_shelf")) {
+            String json = Files.readString(assets.resolve("models/block/" + modelName + ".json"));
+            if (json.contains("\"rotation\"")) rotatedModels++;
+        }
+        check(rotatedModels >= 6, "Expected >= 6 sculpted furniture models with angled geometry, got " + rotatedModels);
+        for (String connId : List.of("cafe_counter", "counter", "sofa", "blackboard", "retail_shelf", "room_divider")) {
+            String bs = Files.readString(assets.resolve("blockstates/city_" + connId + ".json"));
+            check(bs.contains("part=single") && bs.contains("part=left") && bs.contains("part=middle") && bs.contains("part=right"),
+                    "Connectable blockstate missing PART variants: " + connId);
+            for (String suffix : List.of("_left", "_middle", "_right")) {
+                check(Files.isRegularFile(assets.resolve("models/block/city_" + connId + suffix + ".json")),
+                        "Missing connected furniture model: city_" + connId + suffix);
+            }
         }
         int cornerArms = 0;
         for (int row = 0; row < 5; row++) for (int col = 0; col < 5; col++) {

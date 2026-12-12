@@ -1,19 +1,67 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,part=single": {
       "model": "academy:block/city_room_divider",
       "y": 0
     },
-    "facing=east": {
+    "facing=north,part=left": {
+      "model": "academy:block/city_room_divider_left",
+      "y": 0
+    },
+    "facing=north,part=middle": {
+      "model": "academy:block/city_room_divider_middle",
+      "y": 0
+    },
+    "facing=north,part=right": {
+      "model": "academy:block/city_room_divider_right",
+      "y": 0
+    },
+    "facing=east,part=single": {
       "model": "academy:block/city_room_divider",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,part=left": {
+      "model": "academy:block/city_room_divider_left",
+      "y": 90
+    },
+    "facing=east,part=middle": {
+      "model": "academy:block/city_room_divider_middle",
+      "y": 90
+    },
+    "facing=east,part=right": {
+      "model": "academy:block/city_room_divider_right",
+      "y": 90
+    },
+    "facing=south,part=single": {
       "model": "academy:block/city_room_divider",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,part=left": {
+      "model": "academy:block/city_room_divider_left",
+      "y": 180
+    },
+    "facing=south,part=middle": {
+      "model": "academy:block/city_room_divider_middle",
+      "y": 180
+    },
+    "facing=south,part=right": {
+      "model": "academy:block/city_room_divider_right",
+      "y": 180
+    },
+    "facing=west,part=single": {
       "model": "academy:block/city_room_divider",
+      "y": 270
+    },
+    "facing=west,part=left": {
+      "model": "academy:block/city_room_divider_left",
+      "y": 270
+    },
+    "facing=west,part=middle": {
+      "model": "academy:block/city_room_divider_middle",
+      "y": 270
+    },
+    "facing=west,part=right": {
+      "model": "academy:block/city_room_divider_right",
       "y": 270
     }
   }

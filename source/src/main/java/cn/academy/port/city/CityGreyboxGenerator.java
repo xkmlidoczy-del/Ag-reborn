@@ -366,6 +366,7 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
                             if (column.service() != null) CityServicePlan.initialize(entity.getBlockPos(), entity);
                             if (column.life() != null) CityLifeRooms.initialize(entity.getBlockPos(), entity);
                             if (column.special() != null) CitySpecialBuildings.initialize(column.special(), entity.getBlockPos(), entity);
+                            if (column.landmark() != null) CityDistrictLandmarks.initialize(column.landmark(), entity.getBlockPos(), entity);
                             if(column.interior()!=null)CityInteriors.initialize(column.interior(),entity.getBlockPos(),entity);
                             chunk.setBlockEntity(entity);
                         }
