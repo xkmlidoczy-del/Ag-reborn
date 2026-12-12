@@ -165,11 +165,8 @@ public final class CitySpecialBuildings {
         /** Walkable 2-wide switchback stairwell inside a 5x4 box [sx..sx+4, sz..sz+3], 5-block storey rise. */
         private BlockState stairwell(int y, int sx, int sz, int topFloorY, boolean dark) {
             if (!between(a, sx, sx + 4) || !between(b, sz, sz + 3) || y < 0 || y >= topFloorY + 4) return null;
-            int f = y / 5, k = y % 5;
-            if (y >= topFloorY) {
-                if (k == 0 && b == sz && a >= sx + 3) return dark ? Blocks.STONE_BRICKS.defaultBlockState() : FLOOR;
-                return AIR;
-            }
+            if (y >= topFloorY) return AIR;
+            int k = y % 5;
             BlockState stairBlock = (dark ? Blocks.STONE_BRICK_STAIRS : Blocks.SMOOTH_QUARTZ_STAIRS).defaultBlockState();
             BlockState slabFloor = dark ? Blocks.STONE_BRICKS.defaultBlockState() : FLOOR;
             int sa = a - sx, sb = b - sz;
@@ -187,6 +184,7 @@ public final class CitySpecialBuildings {
             if (sb == 3 && k == 2) return slabFloor;
             if (sb == 2 && k == 3) return stairBlock.setValue(StairBlock.FACING, Direction.NORTH);
             if (sb == 1 && k == 4) return stairBlock.setValue(StairBlock.FACING, Direction.NORTH);
+            if (sb == 0 && k == 4) return slabFloor;
             return AIR;
         }
 
@@ -287,6 +285,7 @@ public final class CitySpecialBuildings {
             boolean f2Terrace = f == 1 && between(a, 16, 38) && between(b, 6, 11);
             boolean building = inFoot && (f == 0 || !between(a, 16, 38) || !between(b, 6, 11) || f >= 2);
             if (f2Terrace) {
+                if (k == 4) return b == 6 ? city("white_panel_wall") : FLOOR;
                 if (k == 0 && (b == 6 || a == 16 || a == 38)) return city("curtain_glass_clear");
                 if (k == 0 && (b == 9) && (a == 20 || a == 26 || a == 32)) return furn("cafe_counter", Direction.SOUTH);
                 if (k == 0 && (b == 8 || b == 10) && (a == 20 || a == 26 || a == 32)) return furn("bar_stool");
@@ -298,7 +297,7 @@ public final class CitySpecialBuildings {
             if (stair != null) return stair;
 
             boolean edge = a == 4 || a == 43 || b == 6 || b == 39 || (a + b == 16)
-                    || (f >= 2 && b == 12 && between(a, 16, 38));
+                    || (f == 1 && ((b == 12 && between(a, 15, 39)) || ((a == 15 || a == 39) && between(b, 6, 12))));
             if (y == 19) return edge ? city("dark_panel_wall") : CONCRETE;
             if (edge) {
                 if (f == 0 && (between(a, 21, 24) && b == 6 || (a + b == 16 && between(a, 6, 9))) && k <= 2) return AIR;
@@ -348,7 +347,7 @@ public final class CitySpecialBuildings {
             boolean west = between(a, 4, 19) && between(b, 8, 39);
             boolean east = between(a, 28, 43) && between(b, 8, 39);
             boolean bridgeSpan = between(a, 20, 27) && between(b, 20, 27);
-            boolean skybridge = bridgeSpan && (between(y, 10, 13) || between(y, 20, 23));
+            boolean skybridge = bridgeSpan && (between(y, 9, 13) || between(y, 19, 23));
             if (y == -1) {
                 if (west || east) return FLOOR;
                 if (between(a, 10, 37) && b <= 7) return PAVE;
@@ -368,9 +367,8 @@ public final class CitySpecialBuildings {
                 return AIR;
             }
             if (skybridge) {
-                int ky = y % 5;
-                if (ky == 0) return FLOOR;
-                if (ky == 3) return (a % 3 == 0) ? furn("interior_lamp") : STEEL;
+                if (y == 9 || y == 19) return FLOOR;
+                if (y == 13 || y == 23) return (a % 3 == 0) ? furn("interior_lamp") : STEEL;
                 if (b == 20 || b == 27) return city("curtain_glass_teal");
                 return AIR;
             }
@@ -379,6 +377,10 @@ public final class CitySpecialBuildings {
             int f = y / 5, k = y % 5;
             if (west) {
                 BlockState stair = stairwell(y, 11, 14, 25, false);
+                if (stair != null) return stair;
+            }
+            if (east) {
+                BlockState stair = stairwell(y, 33, 14, 25, false);
                 if (stair != null) return stair;
             }
             int x0 = west ? 4 : 28, x1 = west ? 19 : 43;
@@ -433,16 +435,16 @@ public final class CitySpecialBuildings {
             }
             // North entrance arch ground level (y=0..4, a=18..29, b=6..12)
             if (between(a, 18, 29) && between(b, 6, 12) && y < 5) {
-                if (b == 6 && (a == 19 || a == 28) && y <= 4) return city("pillar_white");
-                if (b == 6 && y == 4) return city("white_panel_wall");
+                if (y == 4) return b == 6 ? city("white_panel_wall") : FLOOR;
+                if (b == 6 && (a == 19 || a == 28) && y <= 3) return city("pillar_white");
                 return AIR;
             }
             if (!inWing || y > 18) return AIR;
             // Accessible rooftop terrace (y = 15..18)
             if (y >= 15) {
+                if (y == 15 && (a == 12 || a == 35) && b == 35) return lantern();
                 boolean rim = a == 4 || a == 43 || b == 6 || b == 41 || (between(a, 17, 30) && (b == 12 || b == 29) && !(a > 17 && a < 30 && b > 12 && b < 29));
                 if (y == 15) return rim ? city("curtain_glass_clear") : AIR;
-                if (y == 16 && (a == 12 || a == 35) && b == 35) return lantern();
                 return AIR;
             }
 
@@ -451,7 +453,8 @@ public final class CitySpecialBuildings {
 
             int f = y / 5, k = y % 5;
             boolean edge = a == 4 || a == 43 || b == 6 || b == 41
-                    || (west && a == 17 && b <= 29) || (east && a == 30 && b <= 29)
+                    || (west && a == 17 && (f == 0 ? b <= 29 : between(b, 13, 29)))
+                    || (east && a == 30 && (f == 0 ? b <= 29 : between(b, 13, 29)))
                     || (south && b == 29 && between(a, 17, 30))
                     || (northBridge && b == 12);
             if (y == 14) return edge ? city("white_panel_wall") : FLOOR;
@@ -515,7 +518,7 @@ public final class CitySpecialBuildings {
             // Raised mezzanine steel catwalk at y = 5
             boolean mezz = (between(a, 5, 11) || between(a, 36, 42) || between(b, 33, 40));
             if (mezz) {
-                if (y == 4) return STEEL;
+                if (y == 4) return ((a == 8 || a == 39) && b % 8 == 2 || b == 36 && a % 8 == 0) ? furn("interior_lamp") : STEEL;
                 boolean rail = (a == 11 && b < 33) || (a == 36 && b < 33) || (b == 33 && between(a, 11, 36));
                 if (y == 5 && rail && !(between(a, 22, 25))) return Blocks.IRON_BARS.defaultBlockState();
                 if (y == 5 && b == 39 && between(a, 16, 30)) {
@@ -525,9 +528,11 @@ public final class CitySpecialBuildings {
                 if (y == 5 && a == 40 && b == 38) return furn("security_safe", Direction.WEST);
                 if (y == 5 && a == 38 && b == 38) return furn("cabinet", Direction.NORTH);
             }
+            if (y == 9 && (a == 5 || a == 42) && b % 8 == 2) {
+                return furn("wall_light", a == 5 ? Direction.EAST : Direction.WEST);
+            }
             // Ground floor tool racks
             if (y == 0 && b == 38 && between(a, 15, 32) && a % 4 == 0) return furn("lab_bench", Direction.NORTH);
-            if (y == 11 && a % 10 == 0 && b % 10 == 0) return furn("interior_lamp");
             return AIR;
         }
 

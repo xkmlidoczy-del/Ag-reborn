@@ -102,9 +102,10 @@ public final class CityInteriorCoverageRuntimeTests {
         generator.interiorPolicy(CityInteriorVersions.Policy.fresh());
         var bounds=LevelHeightAccessor.create(-64,1024);var rand=h.getLevel().getChunkSource().randomState();
 
-        // 1. All 6 special building types spawn across D1-D20 with live blocks & furniture
+        // 1. All 6 special building types spawn across D1-D20 with live blocks, walkable stairs/slabs, and furniture
         var seenTypes=EnumSet.noneOf(CitySpecialBuildings.Type.class);
         boolean foundHydroponic=false, foundCooker=false, foundSafe=false;
+        var verifiedTypes=EnumSet.noneOf(CitySpecialBuildings.Type.class);
         for(int row=0;row<5;row++)for(int col=0;col<5;col++){
             int left=-CityPlan.HALF+col*CityPlan.CELL,north=-CityPlan.HALF+row*CityPlan.CELL;
             int d=CityPlan.district(left+400,north+400);
@@ -114,6 +115,41 @@ public final class CityInteriorCoverageRuntimeTests {
                 var sp=CitySpecialBuildings.at(SEED,x,z);
                 if(sp==null)continue;
                 seenTypes.add(sp.type());
+                if(!verifiedTypes.contains(sp.type())){
+                    verifiedTypes.add(sp.type());
+                    switch(sp.type()){
+                        case HYDROPONIC_TOWER -> assertStairwell(h,generator,bounds,rand,sp.ox()+12,sp.oz()+14,15,"HYDROPONIC_TOWER");
+                        case CULINARY_CORNER -> {
+                            assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+16,15,"CULINARY_CORNER");
+                            h.assertFalse(generator.getBaseColumn(sp.ox()+24,sp.oz()+8,bounds,rand).getBlock(9).isAir(),"CULINARY_CORNER F3 overhang has floor slab");
+                            h.assertFalse(generator.getBaseColumn(sp.ox()+20,sp.oz()+12,bounds,rand).getBlock(6).isAir(),"CULINARY_CORNER F2 setback wall encloses interior");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+20,sp.oz()+12,bounds,rand).getBlock(11).isAir(),"CULINARY_CORNER F3 opens above F2 setback");
+                        }
+                        case TWIN_LAB_TOWER -> {
+                            assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+14,25,"TWIN_LAB_WEST");
+                            assertStairwell(h,generator,bounds,rand,sp.ox()+33,sp.oz()+14,25,"TWIN_LAB_EAST");
+                            for(int bridgeY:new int[]{9,19}){
+                                var colBridge=generator.getBaseColumn(sp.ox()+23,sp.oz()+23,bounds,rand);
+                                h.assertFalse(colBridge.getBlock(bridgeY).isAir(),"TWIN_LAB_TOWER skybridge floor flush at y="+bridgeY);
+                                h.assertTrue(colBridge.getBlock(bridgeY+1).isAir()&&colBridge.getBlock(bridgeY+2).isAir(),"TWIN_LAB_TOWER skybridge headroom clear at y="+bridgeY);
+                            }
+                        }
+                        case ATRIUM_ACADEMY -> {
+                            assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+14,15,"ATRIUM_ACADEMY");
+                            h.assertFalse(generator.getBaseColumn(sp.ox()+24,sp.oz()+9,bounds,rand).getBlock(4).isAir(),"ATRIUM_ACADEMY F2 north bridge has floor slab");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+17,sp.oz()+9,bounds,rand).getBlock(6).isAir(),"ATRIUM_ACADEMY F2 west wing opens to north bridge");
+                            var lanternCol=generator.getBaseColumn(sp.ox()+12,sp.oz()+35,bounds,rand);
+                            h.assertFalse(lanternCol.getBlock(14).isAir(),"ATRIUM_ACADEMY roof floor beneath lantern");
+                            h.assertTrue(lanternCol.getBlock(15).is(Blocks.LANTERN)&&lanternCol.getBlock(16).isAir(),"ATRIUM_ACADEMY rooftop lantern grounded at y=15");
+                        }
+                        case MECH_HANGAR -> {
+                            assertStairwell(h,generator,bounds,rand,sp.ox()+6,sp.oz()+14,5,"MECH_HANGAR");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+20,sp.oz()+20,bounds,rand).getBlock(11).isAir(),"MECH_HANGAR no floating ceiling lamp at y=11");
+                            h.assertTrue(generator.getBaseColumn(sp.ox()+8,sp.oz()+10,bounds,rand).getBlock(4).is(CityInteriorContent.block("interior_lamp")),"MECH_HANGAR recessed mezzanine lamp");
+                        }
+                        case DARK_ABANDONED_LAB -> assertStairwell(h,generator,bounds,rand,sp.ox()+11,sp.oz()+14,10,"DARK_ABANDONED_LAB");
+                    }
+                }
                 if(sp.type()==CitySpecialBuildings.Type.HYDROPONIC_TOWER&&!foundHydroponic){
                     for(int dx=-6;dx<=6;dx++)for(int dz=0;dz<=14;dz++){
                         if(generator.getBaseColumn(sp.ox()+24+dx,sp.oz()+20+dz,bounds,rand).getBlock(0).is(cn.academy.port.agri.AgriContent.HYDROPONIC_PLANTER.get()))foundHydroponic=true;
@@ -132,8 +168,56 @@ public final class CityInteriorCoverageRuntimeTests {
         h.assertTrue(foundCooker,"CULINARY_CORNER contains live Induction Cooker");
         h.assertTrue(foundSafe,"DARK_ABANDONED_LAB contains F3 security_safe");
 
-        // 2. Low-rise clearance removes floating industrial chimneys & shop canopies
+        // 1b. Facade doorway inner glazing clearance, template lotHash uniformity & VendingMachine multi-slot coin buy
+        var bareGen=new CityGreyboxGenerator(new FixedBiomeSource(biome),SEED);
         var planner=new CityInteriors.Planner(SEED);planner.policy(CityInteriorVersions.Policy.fresh());
+        boolean checkedFacadeDoor=false, checkedTemplateHash=false;
+        var whitePanel=CityBlocks.block("white_panel_wall");
+        var brushedSteel=CityBlocks.block("brushed_steel");
+        for(int row=0;row<5&&(!checkedFacadeDoor||!checkedTemplateHash);row++)for(int col=0;col<5&&(!checkedFacadeDoor||!checkedTemplateHash);col++){
+            int left=-CityPlan.HALF+col*CityPlan.CELL,north=-CityPlan.HALF+row*CityPlan.CELL;
+            for(int bx=0;bx<12&&(!checkedFacadeDoor||!checkedTemplateHash);bx++)for(int bz=0;bz<12&&(!checkedFacadeDoor||!checkedTemplateHash);bz++){
+                int cx=left+24+bx*64+24,cz=north+24+bz*64+24;
+                var group=planner.at(cx,cz);
+                if(group==null)continue;
+                String gid=group.id();
+                if(gid.startsWith("procedural:")&&!checkedFacadeDoor){
+                    var s=CityPlan.sample(SEED,cx,cz);
+                    if(s.kind()==CityPlan.Kind.BUILDING&&s.bw()>0){
+                        int doorX=cx-s.a()+s.bw()/2, frontZ=cz-s.b();
+                        h.assertTrue(bareGen.getBaseColumn(doorX,frontZ+1,bounds,rand).getBlock(1).isAir(),"facade doorway inner layer (d=1,b=1) must remain clear");
+                        checkedFacadeDoor=true;
+                    }
+                }else if(!checkedTemplateHash&&!gid.startsWith("lowrise:")&&!gid.startsWith("landmark:")&&!gid.startsWith("market:")&&!gid.startsWith("public_")&&!gid.startsWith("grand_complex:")){
+                    var s=CityPlan.sample(SEED,cx,cz);
+                    if(s.kind()==CityPlan.Kind.BUILDING&&CityPalette.forDistrict(s.district())==CityPalette.Zone.COLD_SCIENCE&&(Long.remainderUnsigned(s.hash()>>>16,4L)%2L)==1L){
+                        int ox=group.reservation().x0(), oz=group.reservation().z0();
+                        boolean sawBrushed=false;
+                        for(int ax=4;ax<=43;ax+=3)for(int az=6;az<=41;az+=3){
+                            var colTmp=bareGen.getBaseColumn(ox+ax,oz+az,bounds,rand);
+                            for(int y=2;y<=14;y+=4){
+                                var st=colTmp.getBlock(y);
+                                h.assertFalse(st.is(whitePanel),"COLD_SCIENCE odd-variant template must use uniform lotHash (no white_panel_wall seam) at "+gid+" ("+ax+","+az+","+y+")");
+                                if(st.is(brushedSteel))sawBrushed=true;
+                            }
+                        }
+                        if(sawBrushed)checkedTemplateHash=true;
+                    }
+                }
+            }
+        }
+        h.assertTrue(checkedFacadeDoor,"verified procedural facade doorway clearance");
+        h.assertTrue(checkedTemplateHash,"verified template lotHash palette uniformity across margin and center");
+        BlockPos vendPos=h.absolutePos(new BlockPos(1,2,2));
+        h.getLevel().setBlockAndUpdate(vendPos,CityInteriorContent.state("vending_machine"));
+        var buyer=h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        buyer.getInventory().setItem(0,new net.minecraft.world.item.ItemStack(CityGoods.CITY_COIN.get(),1));
+        buyer.getInventory().setItem(5,new net.minecraft.world.item.ItemStack(CityGoods.CITY_COIN.get(),1));
+        var vendHit=new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(vendPos),Direction.NORTH,vendPos,false);
+        h.getLevel().getBlockState(vendPos).useItemOn(buyer.getInventory().getItem(0),h.getLevel(),buyer,net.minecraft.world.InteractionHand.MAIN_HAND,vendHit);
+        h.assertTrue(buyer.getInventory().countItem(CityGoods.CITY_COIN.get())==0,"vending machine consumes split-stack 2 coins cleanly");
+
+        // 2. Low-rise clearance removes floating industrial chimneys & shop canopies
         int checkedLow=0, checkedIndustrial=0;
         for(int row=0;row<5&&checkedLow<40;row++)for(int col=0;col<5&&checkedLow<40;col++){
             int left=-2000+col*800,north=-2000+row*800;
@@ -164,5 +248,12 @@ public final class CityInteriorCoverageRuntimeTests {
         safeBe.unpackLootTable(null);
         h.assertTrue(!safeBe.isEmpty(),"security_safe generates real items from LANDMARK_TREASURE");
         h.succeed();
+    }
+    private static void assertStairwell(GameTestHelper h,CityGreyboxGenerator g,LevelHeightAccessor bounds,net.minecraft.world.level.levelgen.RandomState rand,int sx,int sz,int topFloorY,String label){
+        var exitCol=g.getBaseColumn(sx+3,sz,bounds,rand);
+        for(int fy=5;fy<=topFloorY;fy+=5){
+            h.assertFalse(exitCol.getBlock(fy-1).isAir(),label+" stairwell landing missing at y="+(fy-1));
+            h.assertTrue(exitCol.getBlock(fy).isAir()&&exitCol.getBlock(fy+1).isAir()&&exitCol.getBlock(fy+2).isAir(),label+" stairwell headroom blocked at y="+fy);
+        }
     }
 }

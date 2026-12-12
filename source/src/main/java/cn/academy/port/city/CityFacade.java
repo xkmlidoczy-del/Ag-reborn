@@ -80,6 +80,7 @@ final class CityFacade {
 
         if (d == 1) {
             if (k == 0) return f > 0 ? wallBlock(zone, districtColour, false, s.hash()) : AIR;
+            if (f == 0 && b == 1 && Math.abs(a - bw / 2) <= 1 && k <= 2) return AIR;
             boolean window = !pier && !industrial && (f > 0 ? k <= 2 : k <= 3);
             if (window) {
                 int bay = idx / 4;

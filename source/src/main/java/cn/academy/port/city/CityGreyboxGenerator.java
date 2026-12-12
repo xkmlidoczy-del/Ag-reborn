@@ -328,7 +328,8 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
         // R5's last procedural storey had a two-block roof clearance. New buildings gain
         // one roof block of height so every four-block storey can remain usable.
         if(interior!=null&&interior.id().startsWith("procedural:"))sample=new CityPlan.Sample(sample.kind(),sample.district(),sample.height()+1,sample.a(),sample.b(),sample.bw(),sample.bd(),sample.hash());
-        var template = (districtBlock == null && special == null) ? CityTemplateLibrary.at(x, z, site, interior != null, sample.district(), sample.hash()) : null;
+        long templateHash = site != null ? CityPlan.sample(seed, site.originX() + 24, site.originZ() + 24).hash() : sample.hash();
+        var template = (districtBlock == null && special == null) ? CityTemplateLibrary.at(x, z, site, interior != null, sample.district(), templateHash) : null;
         return new Column(sample, zone, CityTransit.overlay(x, z), CityAirportTransit.overlay(seed, x, z), CityNorthSouthTransit.overlay(seed, x, z), CityRingTransit.overlay(seed, x, z), CityMetroAirportTransit.overlay(x, z), CityMetroNorthTransit.overlay(x, z), CityMetroTransit.overlay(x, z),
                 CitySampleRoute.at(x, z), CityStreetProps.at(seed, x, z),
                 CityNeighborhoodProps.at(seed, x, z), CityDistrictLandmarks.at(seed, x, z), mountainTrail.at(x, z),

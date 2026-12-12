@@ -150,16 +150,23 @@ public final class CityInteriorContent {
             w.playSound(null,pos,SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.BLOCKS,0.65F,1.25F);
             p.displayClientMessage(Component.translatable(msgKey,drink.getHoverName()),true);
         }
+        private static boolean tryBuy(Level w,BlockPos pos,Player p){
+            int coins=p.getInventory().countItem(CityGoods.CITY_COIN.get());
+            if(!p.isCreative()&&coins<2)return false;
+            if(!p.isCreative()){
+                int need=2;
+                for(int i=0;i<p.getInventory().getContainerSize()&&need>0;i++){
+                    ItemStack slot=p.getInventory().getItem(i);
+                    if(slot.is(CityGoods.CITY_COIN.get())){int take=Math.min(need,slot.getCount());slot.shrink(take);need-=take;}
+                }
+                p.getInventory().setChanged();
+            }
+            giveDrink(w,pos,p,randomDrink(w),"academy.vending.bought");
+            return true;
+        }
         @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level w,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
             if(!stack.is(CityGoods.CITY_COIN.get()))return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if(!w.isClientSide){
-                if(!p.isCreative()&&stack.getCount()<2){
-                    p.displayClientMessage(Component.translatable("academy.vending.hint"),true);
-                    return ItemInteractionResult.CONSUME;
-                }
-                if(!p.isCreative())stack.shrink(2);
-                giveDrink(w,pos,p,randomDrink(w),"academy.vending.bought");
-            }
+            if(!w.isClientSide&&!tryBuy(w,pos,p))p.displayClientMessage(Component.translatable("academy.vending.hint"),true);
             return ItemInteractionResult.sidedSuccess(w.isClientSide);
         }
         @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos pos,Player p,BlockHitResult hit){
@@ -178,20 +185,7 @@ public final class CityInteriorContent {
                 else p.displayClientMessage(Component.translatable("academy.vending.kick_fail"),true);
                 return InteractionResult.CONSUME;
             }
-            int coins=p.getInventory().countItem(CityGoods.CITY_COIN.get());
-            if(p.isCreative()||coins>=2){
-                if(!p.isCreative()){
-                    int need=2;
-                    for(int i=0;i<p.getInventory().getContainerSize()&&need>0;i++){
-                        ItemStack slot=p.getInventory().getItem(i);
-                        if(slot.is(CityGoods.CITY_COIN.get())){int take=Math.min(need,slot.getCount());slot.shrink(take);need-=take;}
-                    }
-                    p.getInventory().setChanged();
-                }
-                giveDrink(w,pos,p,randomDrink(w),"academy.vending.bought");
-                return InteractionResult.CONSUME;
-            }
-            p.displayClientMessage(Component.translatable("academy.vending.hint"),true);
+            if(!tryBuy(w,pos,p))p.displayClientMessage(Component.translatable("academy.vending.hint"),true);
             return InteractionResult.CONSUME;
         }
     }

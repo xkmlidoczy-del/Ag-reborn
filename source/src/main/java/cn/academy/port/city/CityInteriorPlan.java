@@ -273,7 +273,10 @@ public final class CityInteriorPlan {
                 return CityInteriorContent.state(piece).setValue(HorizontalDirectionalBlock.FACING,Direction.NORTH);
             }
             if(h==0&&d>=7&&b==d-4&&a>=3&&a<w-2&&a%2==0)return CityInteriorContent.state("bar_stool").setValue(HorizontalDirectionalBlock.FACING,Direction.SOUTH);
-            if(h==0&&a==(side?w-2:1)&&b>=2&&b<d-2)return CityInteriorContent.state((b+room.variant)%2==0?"retail_shelf":"display_fridge").setValue(HorizontalDirectionalBlock.FACING,inward);
+            if(h==0&&a==(side?w-2:1)&&b>=2&&b<d-2){
+                String wallPiece=(side&&b==d-3)?"counter":((b+room.variant)%2==0?"retail_shelf":"display_fridge");
+                return CityInteriorContent.state(wallPiece).setValue(HorizontalDirectionalBlock.FACING,inward);
+            }
             if(h==0&&a==(side?w-2:1)&&b==1)return CityInteriorContent.state("tall_potted_plant");
             if(h==1&&a==w-2&&b==d-3)return CityInteriorContent.state("wall_monitor").setValue(HorizontalDirectionalBlock.FACING,Direction.WEST);
             return AIR;
