@@ -1836,5 +1836,11 @@ tasks.register('cityFoodsOverhaulTest', JavaExec) {
     mainClass='cn.academy.port.city.CityFoodsOverhaulTest'
     enableAssertions=true
 }
-tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest' }
-tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest' }
+tasks.register('cityArchitectureLootTest', JavaExec) {
+    dependsOn testClasses
+    classpath=sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass='cn.academy.port.city.CityArchitectureLootRegressionTest'
+    enableAssertions=true
+}
+tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest' }
+tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest' }

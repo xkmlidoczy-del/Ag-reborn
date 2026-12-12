@@ -53,6 +53,10 @@ public final class CityPlan {
         return GRID[Math.floorDiv(z + HALF, CELL)][Math.floorDiv(x + HALF, CELL)];
     }
 
+    private static boolean overlaps(int ax, int az, int aw, int ad, int bx, int bz, int bw, int bd) {
+        return ax < bx + bw && ax + aw > bx && az < bz + bd && az + ad > bz;
+    }
+
     private static long mix(long a) {
         a += 0x9E3779B97F4A7C15L;
         a = (a ^ (a >>> 30)) * 0xBF58476D1CE4E5B9L;
@@ -100,11 +104,19 @@ public final class CityPlan {
             return new Sample(zebra ? Kind.MARKING : Kind.ROAD, d, 0);
         }
         if (ru < 12 || ru >= 60 || rw < 12 || rw >= 60) return new Sample(Kind.SIDEWALK, d, 0);
-        // Reserve whole lots, preserving the road grid, so the new viaduct never cuts through a generated tower.
-        if (CityAirportTransit.overlapsLot(x - ru + 12, z - rw + 12, 48, 48)
-                || CityNorthSouthTransit.overlapsLot(x - ru + 12, z - rw + 12, 48, 48)
-                || CityRingTransit.overlapsLot(x - ru + 12, z - rw + 12, 48, 48)
-                || CityMetroTransit.entranceReserved(x - ru + 12, z - rw + 12, 48, 48) || CityMetroNorthTransit.entranceReserved(x - ru + 12, z - rw + 12, 48, 48) || CityMetroAirportTransit.entranceReserved(x - ru + 12, z - rw + 12, 48, 48)) {
+        // Reserve whole lots, preserving the road grid, so plazas, routes, complexes, and transit never slice a building in half.
+        int lotX = x - ru + 12, lotZ = z - rw + 12;
+        if (CityTransit.overlapsLot(lotX, lotZ, 48, 48)
+                || CityAirportTransit.overlapsLot(lotX, lotZ, 48, 48)
+                || CityNorthSouthTransit.overlapsLot(lotX, lotZ, 48, 48)
+                || CityRingTransit.overlapsLot(lotX, lotZ, 48, 48)
+                || CityMetroTransit.entranceReserved(lotX, lotZ, 48, 48)
+                || CityMetroNorthTransit.entranceReserved(lotX, lotZ, 48, 48)
+                || CityMetroAirportTransit.entranceReserved(lotX, lotZ, 48, 48)
+                || (d == 7 && overlaps(lotX, lotZ, 48, 48, -96, -96, 192, 192))
+                || overlaps(lotX, lotZ, 48, 48, -97, 548, 65, 44)
+                || overlaps(lotX, lotZ, 48, 48, CityTemplateSites.COMPLEX_X, CityTemplateSites.COMPLEX_Z,
+                        CityTemplateSites.COMPLEX_WIDTH, CityTemplateSites.COMPLEX_DEPTH)) {
             // Alternate paved squares with green space instead of leaving a continuous bare strip.
             Kind openSpace = Math.floorMod(bx * 17 + bz * 31 + d, 3) == 0 ? Kind.PLAZA : Kind.PARK;
             return new Sample(openSpace, d, 0);

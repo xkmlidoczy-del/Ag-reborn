@@ -1,30 +1,23 @@
 package cn.academy.port.city;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
 /**
- * Per-coordinate facade grammar for ordinary buildings: 4-block floors, piers every 4th bay, windows recessed one block with a
- * sill, spandrel rows in the district colour, a storefront ground floor with a street door, a flat roof with a parapet and
- * occasional lit windows behind the glass. Pure function of the footprint sample and height, so chunks stay independent.
+ * Tripartite facade grammar for procedural buildings:
+ * - Active ground-floor storefront with plinth, wide display glass, entrance canopy & lintel sign;
+ * - Three distinct tower facade rhythms (vertical fins, horizontal sunshades, deep structural grid);
+ * - District-zoned 60-30-10 palette from {@link CityPalette} and clustered lit windows;
+ * - Tiered rooftop parapet, corner beacons, and 8 rooftop crowns from {@link CityRooftop}.
  */
 final class CityFacade {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
     private CityFacade() {}
-
-    private enum Group { CAMPUS, COMMERCIAL, INDUSTRIAL, RESIDENTIAL }
-
-    private static Group group(CityDistrictZoning.Use use) {
-        return switch (use) {
-            case CIVIC, ACADEMIC, SPORTS -> Group.CAMPUS;
-            case SCIENCE, COMMERCIAL, LEISURE -> Group.COMMERCIAL;
-            case INDUSTRIAL -> Group.INDUSTRIAL;
-            case RESIDENTIAL, GREEN -> Group.RESIDENTIAL;
-        };
-    }
 
     private static BlockState academy(String id) { return CityBlocks.block(id).defaultBlockState(); }
 
@@ -32,26 +25,14 @@ final class CityFacade {
         return CityBlocks.block(id).defaultBlockState().setValue(SlabBlock.TYPE, type);
     }
 
-    private static BlockState pier(Group g) {
-        return academy(g == Group.COMMERCIAL ? "pillar_dark" : g == Group.INDUSTRIAL ? "brushed_steel" : "pillar_white");
+    private static BlockState glass(CityPalette.Zone zone, CityDistrictZoning.Use use, long hash) {
+        if (use == CityDistrictZoning.Use.RESIDENTIAL) return academy("curtain_glass_clear");
+        return hash % 3 == 0 ? zone.secondaryGlass() : zone.primaryGlass();
     }
 
-    private static BlockState glass(Group g, long hash) {
-        return switch (g) {
-            case COMMERCIAL -> academy(hash % 3 == 0 ? "curtain_glass_teal" : "curtain_glass_smoke");
-            case RESIDENTIAL -> academy("curtain_glass_clear");
-            default -> academy("curtain_glass_blue");
-        };
-    }
-
-    private static BlockState wallBlock(Group g, BlockState districtColour, boolean spandrel) {
-        if (spandrel) return districtColour;
-        return switch (g) {
-            case COMMERCIAL -> academy("dark_panel_wall");
-            case INDUSTRIAL -> academy("brushed_steel");
-            case RESIDENTIAL -> academy("aluminum_panel");
-            default -> academy("white_panel_wall");
-        };
+    private static BlockState wallBlock(CityPalette.Zone zone, BlockState districtColour, boolean spandrel, long hash) {
+        if (spandrel) return (hash & 4) == 0 ? districtColour : zone.spandrel();
+        return (hash & 8) == 0 ? zone.secondaryWall() : zone.primaryWall();
     }
 
     private static long hash(long lot, int a, int b, int f) {
@@ -60,49 +41,105 @@ final class CityFacade {
         return (x ^ (x >>> 33)) & Long.MAX_VALUE;
     }
 
-    /** h = blocks above the ground surface; the sample must be a facade building (bw &gt; 0). */
+    private static Direction inwardFacing(int a, int b, int bw, int bd) {
+        int dbNorth = b, dbSouth = bd - 1 - b, daWest = a, daEast = bw - 1 - a;
+        int min = Math.min(Math.min(dbNorth, dbSouth), Math.min(daWest, daEast));
+        if (min == dbNorth) return Direction.SOUTH;
+        if (min == dbSouth) return Direction.NORTH;
+        if (min == daWest) return Direction.EAST;
+        return Direction.WEST;
+    }
+
+    /** h = blocks above the ground surface; the sample must be a facade building (bw > 0). */
     static BlockState blockAt(CityPlan.Sample s, int h, BlockState districtColour, CityDistrictZoning.Use use) {
         int bw = s.bw(), bd = s.bd(), a = s.a(), b = s.b(), top = s.height();
-        Group g = group(use);
-        if (h > top + 5) return AIR;
+        CityPalette.Zone zone = CityPalette.forDistrict(s.district());
+        int grammar = (int) Long.remainderUnsigned(s.hash() >>> 8, 3);
+        if (h > top + 6) return AIR;
+
         boolean edge = a == 0 || a == bw - 1 || b == 0 || b == bd - 1;
+        boolean corner = (a == 0 || a == bw - 1) && (b == 0 || b == bd - 1);
+
         if (h >= top - 1) {
-            if (h == top && edge) return academy("dark_panel_wall");                       // parapet
+            if (h == top + 1 && corner && top >= 24) return zone.neon();
+            if (h == top && edge) return corner ? zone.pier() : zone.podiumWall();
             String detail = CityRooftop.block(s.hash(), a, b, bw, bd, h - top);
             if (detail != null) return CityGreyboxGenerator.parse(detail);
             return h == top - 1 ? academy("reinforced_concrete") : AIR;
         }
+
         int f = h / 4, k = h % 4;
         int d = Math.min(Math.min(a, bw - 1 - a), Math.min(b, bd - 1 - b));
-        if (d >= 2) return k == 0 && f > 0 ? wallBlock(g, districtColour, false) : AIR;     // hollow interior with floor slabs
-        // which wall are we on: the nearest one decides the bay index
+        if (d >= 2) return k == 0 && f > 0 ? wallBlock(zone, districtColour, false, s.hash()) : AIR;
+
         boolean zWall = Math.min(b, bd - 1 - b) <= Math.min(a, bw - 1 - a);
         int idx = zWall ? a : b, len = zWall ? bw - 1 : bd - 1;
-        boolean corner = (a == 0 || a == bw - 1) && (b == 0 || b == bd - 1);
         boolean pier = corner || idx % 4 == 0 || idx == len;
-        if (d == 1) {                                                                        // inset plane: glass behind recessed windows
-            if (k == 0) return f > 0 ? wallBlock(g, districtColour, false) : AIR;
-            boolean window = !pier && g != Group.INDUSTRIAL && (f > 0 ? k <= 2 : k <= 3);
+        boolean industrial = use == CityDistrictZoning.Use.INDUSTRIAL;
+        boolean midBelt = f > 0 && f % 4 == 0;
+
+        if (d == 1) {
+            if (k == 0) return f > 0 ? wallBlock(zone, districtColour, false, s.hash()) : AIR;
+            boolean window = !pier && !industrial && (f > 0 ? k <= 2 : k <= 3);
             if (window) {
-                long windowHash = hash(s.hash(), a, b, f);
-                if (k == 2 && windowHash % 5 == 0) return academy("lit_window");
-                return glass(g, windowHash);
+                int bay = idx / 4;
+                int wallFace = zWall ? (b <= 1 ? 0 : 1) : (a <= 1 ? 2 : 3);
+                long clusterHash = hash(s.hash(), bay, wallFace, f);
+                boolean litBay = clusterHash % 4 == 0;
+                if (litBay && (k == 2 || (k == 1 && clusterHash % 8 == 0))) {
+                    return academy("lit_window");
+                }
+                return glass(zone, use, clusterHash);
             }
             return AIR;
         }
-        // perimeter plane
-        if (f == 0) {                                                                        // storefront
-            if (b == 0 && Math.abs(a - bw / 2) <= 1 && k >= 1) return AIR;                   // entrance
-            if (k == 0) return academy("brushed_steel");
-            return pier || g == Group.INDUSTRIAL ? pier(g) : glass(g, s.hash());
+
+        // Perimeter plane: Ground floor active storefront / lobby podium
+        if (f == 0) {
+            int doorDist = Math.abs(a - bw / 2);
+            if (b == 0 && doorDist <= 1 && k <= 2) return AIR;
+            if (b == 0 && doorDist == 2) return zone.pier();
+            if (b == 0 && doorDist <= 2 && k == 3) {
+                return doorDist == 0 ? zone.neon() : academy("led_screen");
+            }
+            if (k == 0) return zone.podiumWall();
+            if (pier || industrial) return zone.pier();
+            if (k == 3) return slab(zone.slabId(), SlabType.TOP);
+            return glass(zone, use, s.hash());
         }
-        if (pier) return pier(g);
-        if (g == Group.INDUSTRIAL) return k == 0 ? districtColour : wallBlock(g, districtColour, false);
-        return switch (k) {
-            case 0 -> wallBlock(g, districtColour, true);                                    // spandrel in the district colour
-            case 1 -> slab(g == Group.COMMERCIAL ? "steel_slab" : "white_panel_slab", SlabType.BOTTOM);   // sill
-            case 2 -> AIR;                                                                    // recessed window opening
-            default -> wallBlock(g, districtColour, false);
+
+        if (pier) return zone.pier();
+        if (industrial) {
+            if (k == 0) return wallBlock(zone, districtColour, true, s.hash());
+            if (k == 2 && idx % 4 == 2) return academy("facade_fin").setValue(HorizontalDirectionalBlock.FACING, inwardFacing(a, b, bw, bd));
+            return wallBlock(zone, districtColour, false, s.hash());
+        }
+
+        if (midBelt && k == 0) {
+            return academy("brushed_steel");
+        }
+
+        // Three distinct upper-tower architectural rhythms
+        return switch (grammar) {
+            case 0 -> switch (k) { // Vertical brise-soleil fins anchored to recessed glazing
+                case 0 -> wallBlock(zone, districtColour, true, s.hash());
+                case 1 -> slab(zone.slabId(), SlabType.BOTTOM);
+                case 2 -> idx % 4 == 2
+                        ? academy("facade_fin").setValue(HorizontalDirectionalBlock.FACING, inwardFacing(a, b, bw, bd))
+                        : AIR;
+                default -> wallBlock(zone, districtColour, false, s.hash());
+            };
+            case 1 -> switch (k) { // Horizontal sunshade eyebrow ribbon
+                case 0 -> wallBlock(zone, districtColour, true, s.hash());
+                case 1 -> slab(zone.slabId(), SlabType.BOTTOM);
+                case 2 -> AIR;
+                default -> slab(zone.slabId(), SlabType.TOP);
+            };
+            default -> switch (k) { // Deep double-height structural curtain frame
+                case 0 -> wallBlock(zone, districtColour, true, s.hash());
+                case 1, 2 -> AIR;
+                default -> wallBlock(zone, districtColour, false, s.hash());
+            };
         };
     }
 }

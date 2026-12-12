@@ -1,0 +1,220 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "academy:blocks/city/interior_housing",
+    "housing": "academy:blocks/city/interior_housing",
+    "metal": "academy:blocks/city/interior_metal",
+    "oak": "academy:blocks/city/interior_oak",
+    "fabric": "academy:blocks/city/interior_fabric",
+    "screen": "academy:blocks/city/interior_screen",
+    "lens": "academy:blocks/city/interior_lens",
+    "ceramic": "academy:blocks/city/interior_ceramic",
+    "vending": "academy:blocks/city/interior_vending",
+    "fridge": "academy:blocks/city/interior_fridge",
+    "safe": "academy:blocks/city/interior_safe",
+    "biopod": "academy:blocks/city/interior_biopod",
+    "holo": "academy:blocks/city/interior_holo",
+    "server": "academy:blocks/city/interior_server",
+    "blackboard": "academy:blocks/city/interior_blackboard",
+    "foliage": "academy:blocks/city/interior_foliage",
+    "warmwood": "academy:blocks/city/interior_warm_wood",
+    "glass": "academy:blocks/city/curtain_glass_clear",
+    "blue_panel": "academy:blocks/city/blue_panel_wall"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1.5
+      ],
+      "to": [
+        15,
+        29,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#housing"
+        },
+        "south": {
+          "texture": "#housing"
+        },
+        "east": {
+          "texture": "#housing"
+        },
+        "west": {
+          "texture": "#housing"
+        },
+        "up": {
+          "texture": "#housing"
+        },
+        "down": {
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "from": [
+        1.5,
+        27,
+        1
+      ],
+      "to": [
+        14.5,
+        29,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        2,
+        2
+      ],
+      "to": [
+        14,
+        26.5,
+        2.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#fridge"
+        },
+        "south": {
+          "texture": "#fridge"
+        },
+        "east": {
+          "texture": "#fridge"
+        },
+        "west": {
+          "texture": "#fridge"
+        },
+        "up": {
+          "texture": "#fridge"
+        },
+        "down": {
+          "texture": "#fridge"
+        }
+      }
+    },
+    {
+      "from": [
+        1.8,
+        2,
+        1.1
+      ],
+      "to": [
+        14.2,
+        26.8,
+        1.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        },
+        "up": {
+          "texture": "#glass"
+        },
+        "down": {
+          "texture": "#glass"
+        }
+      }
+    },
+    {
+      "from": [
+        1.2,
+        2,
+        1
+      ],
+      "to": [
+        2,
+        27,
+        1.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        14,
+        2,
+        1
+      ],
+      "to": [
+        14.8,
+        27,
+        1.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ],
+  "ambientocclusion": true,
+  "render_type": "minecraft:translucent"
+}

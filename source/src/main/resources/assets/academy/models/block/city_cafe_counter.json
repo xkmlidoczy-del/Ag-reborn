@@ -1,0 +1,91 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "academy:blocks/city/interior_warm_wood",
+    "housing": "academy:blocks/city/interior_housing",
+    "metal": "academy:blocks/city/interior_metal",
+    "oak": "academy:blocks/city/interior_oak",
+    "fabric": "academy:blocks/city/interior_fabric",
+    "screen": "academy:blocks/city/interior_screen",
+    "lens": "academy:blocks/city/interior_lens",
+    "ceramic": "academy:blocks/city/interior_ceramic",
+    "vending": "academy:blocks/city/interior_vending",
+    "fridge": "academy:blocks/city/interior_fridge",
+    "safe": "academy:blocks/city/interior_safe",
+    "biopod": "academy:blocks/city/interior_biopod",
+    "holo": "academy:blocks/city/interior_holo",
+    "server": "academy:blocks/city/interior_server",
+    "blackboard": "academy:blocks/city/interior_blackboard",
+    "foliage": "academy:blocks/city/interior_foliage",
+    "warmwood": "academy:blocks/city/interior_warm_wood",
+    "glass": "academy:blocks/city/curtain_glass_clear",
+    "blue_panel": "academy:blocks/city/blue_panel_wall"
+  },
+  "elements": [
+    {
+      "from": [
+        0.5,
+        0,
+        1
+      ],
+      "to": [
+        15.5,
+        13.5,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#warmwood"
+        },
+        "south": {
+          "texture": "#warmwood"
+        },
+        "east": {
+          "texture": "#warmwood"
+        },
+        "west": {
+          "texture": "#warmwood"
+        },
+        "up": {
+          "texture": "#warmwood"
+        },
+        "down": {
+          "texture": "#warmwood"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        13.5,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    }
+  ],
+  "ambientocclusion": true
+}

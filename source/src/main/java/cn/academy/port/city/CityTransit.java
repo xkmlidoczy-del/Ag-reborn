@@ -45,6 +45,16 @@ public final class CityTransit {
         return dx >= -86 && dx <= -65;
     }
 
+    /** Reserves whole 48x48 lots touched by any east-west station ground concourse. */
+    public static boolean overlapsLot(int x, int z, int w, int d) {
+        for (var station : TrainLine.STATIONS) {
+            int sx = station.x() - 86;
+            if (x >= sx + 22 || x + w <= sx) continue;
+            if ((z < Z - 11 && z + d > Z - 27) || (z < Z + 28 && z + d > Z + 12)) return true;
+        }
+        return false;
+    }
+
     public static Over[] overlay(int x, int z) {
         int dz = z - Z, side = Math.abs(dz);
         if (x < FIRST_X || x > LAST_X || side > 27) return null;

@@ -37,7 +37,6 @@ public final class CityTemplateSites {
         int bz = (lz - CityPlan.ARTERIAL_HALF) / CityPlan.BLOCK;
         int style = CityDistrictZoning.templateStyle(sample.district(), bx, bz);
         int variant = (int) Long.remainderUnsigned(hash >>> 22, 10) + 1;
-        if (sample.district() == 7 || sample.district() == 20) variant = new int[]{1, 2, 7, 9}[(variant - 1) % 4];
         return new Site(STYLES[style] + "_" + (variant < 10 ? "0" : "") + variant, ox, oz, 48, 48);
     }
 

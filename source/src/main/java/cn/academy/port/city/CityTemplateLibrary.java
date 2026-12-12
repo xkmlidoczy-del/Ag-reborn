@@ -32,14 +32,18 @@ final class CityTemplateLibrary {
         return at(x,z,site,false);
     }
     static Column at(int x,int z,CityTemplateSites.Site site,boolean interiors) {
+        return at(x, z, site, interiors, 7, 0L);
+    }
+    static Column at(int x,int z,CityTemplateSites.Site site,boolean interiors,int district,long lotHash) {
         if (site == null) return null;
         Template template = CACHE.computeIfAbsent((interiors ? "v1/" : "")+site.id(), CityTemplateLibrary::load);
         int insetX = (site.reservedWidth() - template.width) / 2;
         int insetZ = (site.reservedDepth() - template.depth) / 2;
-        return new Column(template, x - site.originX() - insetX, z - site.originZ() - insetZ);
+        boolean remap = !site.id().equals("grand_complex") && district >= 1 && district <= 23;
+        return new Column(template, x - site.originX() - insetX, z - site.originZ() - insetZ, remap ? district : 0, lotHash);
     }
 
-    record Column(Template template, int x, int z) {
+    record Column(Template template, int x, int z, int district, long lotHash) {
         int top() { return template.height - 2; }
         /** Only the unoccupied strip north of a normal 48×48 building lot. */
         boolean northSetback() { return z < 0 && template.width <= 48 && template.depth <= 48; }
@@ -54,7 +58,8 @@ final class CityTemplateLibrary {
                 String slab = value.is(CityBlocks.block("brushed_steel")) ? "steel_slab" : "white_panel_slab";
                 return CityBlocks.block(slab).defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
             }
-            return value == null ? Blocks.AIR.defaultBlockState() : value;
+            if (value == null) return Blocks.AIR.defaultBlockState();
+            return district > 0 ? CityPalette.remapTemplateBlock(value, district, lotHash) : value;
         }
     }
 

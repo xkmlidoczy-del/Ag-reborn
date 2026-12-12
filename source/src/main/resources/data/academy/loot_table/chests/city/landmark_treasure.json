@@ -1,0 +1,202 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"electromaster\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"meltdowner\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"teleporter\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"vecmanip\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"mental_out\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"aero_hand\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"dark_matter\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"hydro_hand\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:induction_factor",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_custom_data",
+              "tag": "{\"academy:induction_category\": \"paper_psychokinesis\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 2,
+        "max": 3
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "academy:crystal_pure",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:energy_unit",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:matrix_core_1",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:matrix_core_2",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:wireless_node_standard",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:city_coin",
+          "weight": 7,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 25,
+                "max": 40
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "academy:portable_developer",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:fish_computer",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "academy:magnetic_coil",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 14
+        }
+      ]
+    }
+  ]
+}

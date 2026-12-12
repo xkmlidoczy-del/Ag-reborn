@@ -1,0 +1,206 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "academy:blocks/city/interior_foliage",
+    "housing": "academy:blocks/city/interior_housing",
+    "metal": "academy:blocks/city/interior_metal",
+    "oak": "academy:blocks/city/interior_oak",
+    "fabric": "academy:blocks/city/interior_fabric",
+    "screen": "academy:blocks/city/interior_screen",
+    "lens": "academy:blocks/city/interior_lens",
+    "ceramic": "academy:blocks/city/interior_ceramic",
+    "vending": "academy:blocks/city/interior_vending",
+    "fridge": "academy:blocks/city/interior_fridge",
+    "safe": "academy:blocks/city/interior_safe",
+    "biopod": "academy:blocks/city/interior_biopod",
+    "holo": "academy:blocks/city/interior_holo",
+    "server": "academy:blocks/city/interior_server",
+    "blackboard": "academy:blocks/city/interior_blackboard",
+    "foliage": "academy:blocks/city/interior_foliage",
+    "warmwood": "academy:blocks/city/interior_warm_wood",
+    "glass": "academy:blocks/city/curtain_glass_clear",
+    "blue_panel": "academy:blocks/city/blue_panel_wall"
+  },
+  "elements": [
+    {
+      "from": [
+        3.5,
+        0,
+        3.5
+      ],
+      "to": [
+        12.5,
+        8.5,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    },
+    {
+      "from": [
+        3.0,
+        8.0,
+        3.0
+      ],
+      "to": [
+        13.0,
+        9.5,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ceramic"
+        },
+        "south": {
+          "texture": "#ceramic"
+        },
+        "east": {
+          "texture": "#ceramic"
+        },
+        "west": {
+          "texture": "#ceramic"
+        },
+        "up": {
+          "texture": "#ceramic"
+        },
+        "down": {
+          "texture": "#ceramic"
+        }
+      }
+    },
+    {
+      "from": [
+        4.2,
+        8.5,
+        4.2
+      ],
+      "to": [
+        11.8,
+        9.2,
+        11.8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#oak"
+        },
+        "south": {
+          "texture": "#oak"
+        },
+        "east": {
+          "texture": "#oak"
+        },
+        "west": {
+          "texture": "#oak"
+        },
+        "up": {
+          "texture": "#oak"
+        },
+        "down": {
+          "texture": "#oak"
+        }
+      }
+    },
+    {
+      "from": [
+        1.0,
+        9.0,
+        8.0
+      ],
+      "to": [
+        15.0,
+        29.0,
+        8.01
+      ],
+      "faces": {
+        "north": {
+          "texture": "#foliage"
+        },
+        "south": {
+          "texture": "#foliage"
+        },
+        "east": {
+          "texture": "#foliage"
+        },
+        "west": {
+          "texture": "#foliage"
+        },
+        "up": {
+          "texture": "#foliage"
+        },
+        "down": {
+          "texture": "#foliage"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          9,
+          8
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        1.0,
+        9.0,
+        8.0
+      ],
+      "to": [
+        15.0,
+        29.0,
+        8.01
+      ],
+      "faces": {
+        "north": {
+          "texture": "#foliage"
+        },
+        "south": {
+          "texture": "#foliage"
+        },
+        "east": {
+          "texture": "#foliage"
+        },
+        "west": {
+          "texture": "#foliage"
+        },
+        "up": {
+          "texture": "#foliage"
+        },
+        "down": {
+          "texture": "#foliage"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          9,
+          8
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    }
+  ],
+  "ambientocclusion": true,
+  "render_type": "minecraft:cutout"
+}

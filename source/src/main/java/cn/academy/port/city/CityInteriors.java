@@ -39,22 +39,27 @@ public final class CityInteriors {
     private static JsonObject readCatalog(){try(var stream=CityInteriors.class.getResourceAsStream("/data/academy/city/interior_shells_v1.json")){
         if(stream==null)throw new IllegalStateException("Missing city interior shell catalog");return JsonParser.parseReader(new InputStreamReader(stream,StandardCharsets.UTF_8)).getAsJsonObject();
     }catch(IOException e){throw new IllegalStateException(e);}}
-    public record Group(String id,CityInteriorPlan.Rect reservation,List<CityInteriorPlan> parts,Map<BlockPos,BlockState> accents,Map<BlockPos,String> notices,int top){
+    public record Group(String id,CityInteriorPlan.Rect reservation,List<CityInteriorPlan> parts,Map<BlockPos,BlockState> accents,Map<BlockPos,String> notices,int top,int clearTop,int district){
         public Group(String id,CityInteriorPlan.Rect reservation,List<CityInteriorPlan> parts){this(id,reservation,parts,Map.of(),Map.of());}
-        public Group(String id,CityInteriorPlan.Rect reservation,List<CityInteriorPlan> parts,Map<BlockPos,BlockState> accents,Map<BlockPos,String> notices){this(id,reservation,parts,accents,notices,0);}
-        public Group{parts=List.copyOf(parts);accents=Map.copyOf(accents);notices=Map.copyOf(notices);top=Math.max(parts.stream().mapToInt(CityInteriorPlan::ceiling).max().orElse(0),accents.keySet().stream().mapToInt(BlockPos::getY).max().orElse(0));}
+        public Group(String id,CityInteriorPlan.Rect reservation,List<CityInteriorPlan> parts,Map<BlockPos,BlockState> accents,Map<BlockPos,String> notices){this(id,reservation,parts,accents,notices,0,0,7);}
+        public Group{parts=List.copyOf(parts);accents=Map.copyOf(accents);notices=Map.copyOf(notices);top=Math.max(parts.stream().mapToInt(CityInteriorPlan::ceiling).max().orElse(0),accents.keySet().stream().mapToInt(BlockPos::getY).max().orElse(0));if(id.startsWith("lowrise:")&&!parts.isEmpty())top=Math.max(top,parts.stream().mapToInt(CityInteriorPlan::ceiling).max().orElse(0)+1);clearTop=Math.max(top,clearTop);district=district<=0?7:district;}
         public BlockState block(int x,int y,int z){
             if(!accents.isEmpty()){BlockState specific=accents.get(new BlockPos(x,y,z));if(specific!=null)return specific;}
             for(var p:parts){BlockState b=p.block(x,y,z);if(b!=null)return b;}
             if(id.startsWith("lowrise:")&&y>=0){
-                for(var p:parts){var r=p.floors.getFirst().rect();if(!r.contains(x,z)||y>p.ceiling())continue;
-                    if(y==p.ceiling())return CityBlocks.block("reinforced_concrete").defaultBlockState();
+                var palette=CityPalette.forDistrict(district);
+                for(var p:parts){var r=p.floors.getFirst().rect();if(!r.contains(x,z)||y>p.ceiling()+1)continue;
                     boolean edge=x==r.x0()||x==r.x1()||z==r.z0()||z==r.z1();
+                    if(y==p.ceiling()+1)return edge?palette.spandrel():Blocks.AIR.defaultBlockState();
+                    if(y==p.ceiling())return CityBlocks.block("reinforced_concrete").defaultBlockState();
                     if(edge){if(z==r.z0()&&Math.abs(x-(r.x0()+r.x1())/2)<=1&&y<3)return Blocks.AIR.defaultBlockState();
-                        return CityBlocks.block(y%5==0?"blue_panel_wall":y%5==2||y%5==3?"curtain_glass_clear":"white_panel_wall").defaultBlockState();}
+                        if(y%5==0)return y==0?palette.podiumWall():palette.spandrel();
+                        if(y%5==2||y%5==3)return palette.primaryGlass();
+                        return palette.primaryWall();}
                     return Blocks.AIR.defaultBlockState();
                 }
-                int a=x-reservation.x0(),b=z-reservation.z0();if(a>=3&&a<=45&&b>=6&&b<=31&&y<=top())return Blocks.AIR.defaultBlockState();
+                int a=x-reservation.x0(),b=z-reservation.z0();
+                if(a>=3&&a<=45&&((b>=6&&b<=31&&y<=clearTop)||(b==5&&y==5&&a!=7&&a!=40)))return Blocks.AIR.defaultBlockState();
             }
             return null;
         }
@@ -78,6 +83,7 @@ public final class CityInteriors {
         public void policy(CityInteriorVersions.Policy p){policy=p;cache.clear();}
         public Group at(int x,int z){
             Group small=smallAt(x,z);if(small!=null)return small;
+            if(CitySpecialBuildings.ownsLot(seed,x,z))return null;
             var site=CityTemplateSites.at(seed,x,z);var land=CityDistrictLandmarks.at(seed,x,z);
             int ox,oz;String key;
             if(site!=null){ox=site.originX();oz=site.originZ();key="lot:"+ox+":"+oz;}
@@ -130,7 +136,8 @@ public final class CityInteriors {
             var accents=new HashMap<BlockPos,BlockState>();
             if(use==CityDistrictZoning.Use.SCIENCE&&parts.size()==2)
                 for(int y:new int[]{5,10})bridge(accents,parts.get(0),parts.get(1),y,false);
-            return new Group("lowrise:"+ox+":"+oz,reservation,parts,accents,Map.of());
+            int maxCeiling=parts.stream().mapToInt(CityInteriorPlan::ceiling).max().orElse(0);
+            return new Group("lowrise:"+ox+":"+oz,reservation,parts,accents,Map.of(),0,Math.max(maxCeiling+1,low.top()),CityPlan.district(ox+24,oz+24));
         }
         private Group landmark(CityDistrictLandmarks.Column l){
             int ox=l.x()-l.a(),oz=l.z()-l.b(),type=l.type();
@@ -256,6 +263,23 @@ public final class CityInteriors {
         if(tile instanceof LecternBlockEntity lectern&&group.id.startsWith("landmark:40:")&&pos.equals(new BlockPos(-216,0,-43)))lectern.setBook(CityGoods.referenceBook("transfer_leaflet"));
         if(tile instanceof LecternBlockEntity lectern&&group.id.startsWith("landmark:32:")&&pos.equals(new BlockPos(-221,0,-95)))lectern.setBook(CityGoods.referenceBook("ability_development_guide"));
         if(tile instanceof SignBlockEntity&&group.notices.containsKey(pos))tile.getPersistentData().putString("academy:interior_sign",group.notices.get(pos));
+        if(tile instanceof CityInteriorContent.StorageEntity box&&box.getLootTable()==null&&box.isEmpty()){
+            String containerId=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(tile.getBlockState().getBlock()).getPath();
+            if(containerId.startsWith("city_"))containerId=containerId.substring(5);
+            String theme="",use="";int floorIndex=0,totalFloors=1;
+            for(var plan:group.parts){
+                if(plan.contains(pos.getX(),pos.getZ())){
+                    theme=plan.theme;
+                    totalFloors=Math.max(1,plan.floors.size());
+                    floorIndex=Math.max(0,plan.floorIndex(pos.getY()));
+                    for(var room:plan.rooms)if(room.floor()==floorIndex&&room.rect().contains(pos.getX(),pos.getZ())){use=room.use();break;}
+                    break;
+                }
+            }
+            long seed=20261103L;
+            CityLootTables.assign(group.id,theme,use,containerId,floorIndex,totalFloors,pos,seed)
+                    .ifPresent(key->box.setLootTable(key,CityLootTables.deterministicSeed(seed,pos)));
+        }
         for(var plan:group.parts){
             if(tile instanceof CityElevatorController ctrl&&plan.lift!=null&&plan.lift.controller().equals(pos))ctrl.configure(plan.lift);
             if(tile instanceof SignBlockEntity){String text=plan.label(pos);if(text!=null)tile.getPersistentData().putString("academy:interior_sign",text);}

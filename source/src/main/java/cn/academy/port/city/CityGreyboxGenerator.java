@@ -94,31 +94,7 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
     private static BlockState academy(String id) { return CityBlocks.block(id).defaultBlockState(); }
 
     private static BlockState wall(int district) {
-        return (switch (district) {
-            case 1 -> Blocks.WHITE_CONCRETE;
-            case 2 -> Blocks.GRAY_CONCRETE;
-            case 3 -> Blocks.CYAN_CONCRETE;
-            case 4 -> Blocks.ORANGE_CONCRETE;
-            case 5 -> Blocks.LIGHT_BLUE_CONCRETE;
-            case 6 -> Blocks.MAGENTA_CONCRETE;
-            case 7 -> Blocks.YELLOW_CONCRETE;
-            case 8 -> Blocks.LIGHT_BLUE_CONCRETE;
-            case 9 -> Blocks.CYAN_CONCRETE;
-            case 10 -> Blocks.ORANGE_CONCRETE;
-            case 11 -> Blocks.BROWN_CONCRETE;
-            case 12 -> Blocks.LIGHT_GRAY_CONCRETE;
-            case 13 -> Blocks.LIME_CONCRETE;
-            case 14 -> Blocks.PINK_CONCRETE;
-            case 15 -> Blocks.PURPLE_CONCRETE;
-            case 16 -> Blocks.BLUE_CONCRETE;
-            case 17 -> Blocks.BROWN_CONCRETE;
-            case 18 -> Blocks.GREEN_CONCRETE;
-            case 19 -> Blocks.PURPLE_CONCRETE;
-            case 20 -> Blocks.LIME_CONCRETE;
-            case 22 -> Blocks.LIGHT_GRAY_CONCRETE;
-            case 23 -> Blocks.BLACK_CONCRETE;
-            default -> Blocks.LIGHT_GRAY_CONCRETE;
-        }).defaultBlockState();
+        return CityPalette.accentSpandrel(district);
     }
 
     /** Block at absolute y for one column of the plan. */
@@ -171,7 +147,7 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
                           CityMountainTrail.Column trail, CityDistrictBlocks.Column districtBlock, CityTemplateLibrary.Column template, CityTemplateFrontage.Column frontage, CityAirportCorridor.Column corridor,
                           CityCampusPark.Column campusPark, CityD7CentralGardens.Column centralGardens, CityD7PlazaLandscape.Column plazaLandscape, CityCommercialStreets.Column commercialStreets,
                           CityMountainNature.Column mountainNature, CityAirportApron.Column airportApron,
-                          CityNeighborhoodSpaces.Column neighborhoodSpaces, CityServicePlan.Column service,CityLifeRooms.Column life, int x,int z,CityInteriors.Group interior) {
+                          CityNeighborhoodSpaces.Column neighborhoodSpaces, CityServicePlan.Column service,CityLifeRooms.Column life, CitySpecialBuildings.Column special, int x,int z,CityInteriors.Group interior) {
         BlockState block(int y, int minY) {
             if (interior != null && landmark != null && landmark.type() == 32) {
                 BlockState lab = CityLabPlan.blockAt(landmark.x(), y, landmark.z());if(lab!=null)return lab;
@@ -281,6 +257,10 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
                 String spec = frontage.block(y);
                 if (spec != null) return parse(spec);
             }
+            if (special != null) {
+                BlockState state = special.block(y);
+                if (state != null) return state;
+            }
             if (template != null) {
                 BlockState state = template.block(y);
                 if (state != null) return state;
@@ -321,6 +301,7 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
             if (neighborhoodSpaces != null) top = Math.max(top, neighborhoodSpaces.top());
             if (service != null) top = Math.max(top, service.top());
             if (life != null) top = Math.max(top, life.top());
+            if (special != null) top = Math.max(top, special.top());
             return street == null ? top : Math.max(top, street.top());
         }
 
@@ -341,19 +322,20 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
         var sample = CityPlan.sample(seed, x, z);
         var zone = sample.kind() == CityPlan.Kind.BUILDING ? CityDistrictZoning.at(sample.district(), x, z) : null;
         var site = CityTemplateSites.at(seed, x, z);
-        var districtBlock = CityDistrictBlocks.at(seed, x, z, site);
-        var interior = interiors.at(x,z);
+        var special = site == null ? CitySpecialBuildings.at(seed, x, z) : null;
+        var districtBlock = special == null ? CityDistrictBlocks.at(seed, x, z, site) : null;
+        var interior = special == null ? interiors.at(x, z) : null;
         // R5's last procedural storey had a two-block roof clearance. New buildings gain
         // one roof block of height so every four-block storey can remain usable.
         if(interior!=null&&interior.id().startsWith("procedural:"))sample=new CityPlan.Sample(sample.kind(),sample.district(),sample.height()+1,sample.a(),sample.b(),sample.bw(),sample.bd(),sample.hash());
-        var template = districtBlock == null ? CityTemplateLibrary.at(x, z, site,interior!=null) : null;
+        var template = (districtBlock == null && special == null) ? CityTemplateLibrary.at(x, z, site, interior != null, sample.district(), sample.hash()) : null;
         return new Column(sample, zone, CityTransit.overlay(x, z), CityAirportTransit.overlay(seed, x, z), CityNorthSouthTransit.overlay(seed, x, z), CityRingTransit.overlay(seed, x, z), CityMetroAirportTransit.overlay(x, z), CityMetroNorthTransit.overlay(x, z), CityMetroTransit.overlay(x, z),
                 CitySampleRoute.at(x, z), CityStreetProps.at(seed, x, z),
                 CityNeighborhoodProps.at(seed, x, z), CityDistrictLandmarks.at(seed, x, z), mountainTrail.at(x, z),
-                districtBlock, template, CityTemplateFrontage.at(seed, x, z, sample, template), CityAirportCorridor.at(seed, x, z, sample),
+                districtBlock, template, special == null ? CityTemplateFrontage.at(seed, x, z, sample, template) : null, CityAirportCorridor.at(seed, x, z, sample),
                 CityCampusPark.at(seed, x, z, sample), CityD7CentralGardens.at(seed, x, z, sample), CityD7PlazaLandscape.at(seed, x, z, sample), CityCommercialStreets.at(seed, x, z, sample),
                 mountainNature.at(x, z), CityAirportApron.at(x, z),
-                CityNeighborhoodSpaces.at(seed, x, z, sample), CityServicePlan.at(x, z),CityLifeRooms.at(x,z),x,z,interior);
+                CityNeighborhoodSpaces.at(seed, x, z, sample), CityServicePlan.at(x, z),CityLifeRooms.at(x,z), special, x,z,interior);
     }
 
     // ------------------------------------------------------------------ generation
@@ -382,6 +364,7 @@ public final class CityGreyboxGenerator extends ChunkGenerator {
                                 CityLabPlan.initialize(entity.getBlockPos(), entity);
                             if (column.service() != null) CityServicePlan.initialize(entity.getBlockPos(), entity);
                             if (column.life() != null) CityLifeRooms.initialize(entity.getBlockPos(), entity);
+                            if (column.special() != null) CitySpecialBuildings.initialize(column.special(), entity.getBlockPos(), entity);
                             if(column.interior()!=null)CityInteriors.initialize(column.interior(),entity.getBlockPos(),entity);
                             chunk.setBlockEntity(entity);
                         }

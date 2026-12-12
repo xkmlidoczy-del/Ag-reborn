@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "academy:block/city_kitchen_hood",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "academy:block/city_kitchen_hood",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "academy:block/city_kitchen_hood",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "academy:block/city_kitchen_hood",
+      "y": 270
+    }
+  }
+}

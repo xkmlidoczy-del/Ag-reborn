@@ -2,10 +2,15 @@ package cn.academy.port.city;
 
 import com.mojang.serialization.MapCodec;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
@@ -24,7 +29,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.*;
 
-/** Static baked furniture, non-ticking storage, occupied-only seats and a small active elevator controller. */
+/** Static baked furniture, non-ticking storage, vending machine, occupied-only seats and active elevator controller. */
 public final class CityInteriorContent {
     public static final BooleanProperty LIT=BlockStateProperties.LIT,OPEN=BlockStateProperties.OPEN,RIGHT=BooleanProperty.create("right");
     public static final IntegerProperty SLIDE=IntegerProperty.create("slide",0,12);
@@ -33,18 +38,51 @@ public final class CityInteriorContent {
     private static final DeferredRegister<BlockEntityType<?>> TILES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,"academy");
     private static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(Registries.ENTITY_TYPE,"academy");
     public static final Map<String,DeferredBlock<? extends Block>> FURNITURE=new LinkedHashMap<>();
-    public static final List<String> IDS=List.of("study_desk","office_desk","chair","bench","sofa","counter","lab_bench","equipment_rack","wall_monitor","notice_board","sink","toilet","cabinet","locker","bedside","interior_lamp","wall_light","elevator_shell","elevator_panel","elevator_gate","elevator_controller");
+    public static final List<String> IDS=List.of(
+            "study_desk","office_desk","chair","bench","sofa","counter","lab_bench","equipment_rack",
+            "wall_monitor","notice_board","sink","toilet","cabinet","locker","bedside",
+            "interior_lamp","wall_light","elevator_shell","elevator_panel","elevator_gate","elevator_controller",
+            "vending_machine","display_fridge","retail_shelf","security_safe","bio_pod","holo_table",
+            "server_cabinet","blackboard","kitchen_hood","wall_shelf","cafe_counter","bar_stool",
+            "tall_potted_plant","room_divider");
+    private static final Set<String> STORAGE_IDS=Set.of("cabinet","locker","bedside","display_fridge","retail_shelf","security_safe");
+    private static final String[] VENDING_DRINKS={
+            "campus_milk","training_barley_tea","ginger_soda","probiotic_drink","yuzu_soda",
+            "iced_latte","osmanthus_oolong","hojicha_milkshake","orange_electrolyte_water","cold_brew_green_tea"
+    };
     static{
         for(String id:IDS){
             DeferredBlock<? extends Block> block;
-            if(Set.of("cabinet","locker","bedside").contains(id))block=BLOCKS.register("city_"+id,()->new Storage(id,BlockBehaviour.Properties.of().strength(2).sound(SoundType.WOOD).noOcclusion()));
+            if(STORAGE_IDS.contains(id)){
+                BlockBehaviour.Properties props=switch(id){
+                    case "security_safe" -> BlockBehaviour.Properties.of().strength(4.5F,12.0F).sound(SoundType.METAL).noOcclusion().lightLevel(s->4);
+                    case "display_fridge" -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.GLASS).noOcclusion().lightLevel(s->7);
+                    default -> BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD).noOcclusion();
+                };
+                block=BLOCKS.register("city_"+id,()->new Storage(id,props));
+            }
+            else if(id.equals("vending_machine"))block=BLOCKS.register("city_"+id,()->new VendingMachine(BlockBehaviour.Properties.of().strength(2.5F).sound(SoundType.METAL).noOcclusion().lightLevel(s->7)));
             else if(id.equals("elevator_controller"))block=BLOCKS.register("city_"+id,()->new Controller(BlockBehaviour.Properties.of().strength(5).sound(SoundType.METAL)));
             else if(id.equals("elevator_gate"))block=BLOCKS.register("city_"+id,()->new Gate(BlockBehaviour.Properties.of().strength(4).sound(SoundType.METAL).noOcclusion()));
-            else block=BLOCKS.register("city_"+id,()->new Furnishing(id,BlockBehaviour.Properties.of().strength(2).sound(SoundType.METAL).noOcclusion().lightLevel(s->(id.equals("interior_lamp")||id.equals("wall_light"))&&s.getValue(LIT)?15:0)));
+            else{
+                int fixedLight=switch(id){
+                    case "bio_pod" -> 9;
+                    case "holo_table" -> 8;
+                    case "server_cabinet" -> 5;
+                    default -> 0;
+                };
+                SoundType sound=switch(id){
+                    case "blackboard","cafe_counter","wall_shelf","room_divider" -> SoundType.WOOD;
+                    case "tall_potted_plant" -> SoundType.GRASS;
+                    default -> SoundType.METAL;
+                };
+                block=BLOCKS.register("city_"+id,()->new Furnishing(id,BlockBehaviour.Properties.of().strength(2).sound(sound).noOcclusion().lightLevel(s->(id.equals("interior_lamp")||id.equals("wall_light"))?(s.getValue(LIT)?15:0):fixedLight)));
+            }
             FURNITURE.put(id,block);ITEMS.registerSimpleBlockItem("city_"+id,block);
         }
     }
-    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<StorageEntity>> STORAGE=TILES.register("city_furniture_storage",()->BlockEntityType.Builder.of(StorageEntity::new,block("cabinet"),block("locker"),block("bedside")).build(null));
+    public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<StorageEntity>> STORAGE=TILES.register("city_furniture_storage",()->BlockEntityType.Builder.of(StorageEntity::new,
+            block("cabinet"),block("locker"),block("bedside"),block("display_fridge"),block("retail_shelf"),block("security_safe")).build(null));
     public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<CityElevatorController>> ELEVATOR=TILES.register("city_elevator_controller",()->BlockEntityType.Builder.of(CityElevatorController::new,block("elevator_controller")).build(null));
     public static final DeferredHolder<EntityType<?>,EntityType<CitySeatEntity>> SEAT=ENTITIES.register("city_interior_seat",()->EntityType.Builder.<CitySeatEntity>of(CitySeatEntity::new,MobCategory.MISC).sized(.2F,.2F).clientTrackingRange(6).build("academy:city_interior_seat"));
     public static final DeferredHolder<EntityType<?>,EntityType<CityElevatorEntity>> CABIN=ENTITIES.register("city_elevator",()->EntityType.Builder.<CityElevatorEntity>of(CityElevatorEntity::new,MobCategory.MISC).sized(1.9F,2.8F).clientTrackingRange(12).updateInterval(1).build("academy:city_elevator"));
@@ -59,8 +97,20 @@ public final class CityInteriorContent {
         case "study_desk","counter","lab_bench" -> Shapes.or(Block.box(0,12,0,16,15,16),Block.box(1,0,1,3,12,15),Block.box(13,0,1,15,12,15));
         case "toilet" -> Shapes.or(Block.box(4,0,5,12,4,13),Block.box(1,3,3,15,8,14),Block.box(2,8,12,14,18,16));
         case "wall_monitor","notice_board","elevator_panel" -> Block.box(1,2,13,15,15,16);
-        case "interior_lamp","wall_light","elevator_shell" -> Shapes.block();
+        case "interior_lamp","wall_light","elevator_shell","cafe_counter" -> Shapes.block();
         case "elevator_gate" -> Block.box(0,0,0,16,16,2);
+        case "vending_machine","server_cabinet" -> Block.box(1,0,1.5,15,24,15);
+        case "display_fridge" -> Block.box(1,0,1,15,24,15);
+        case "retail_shelf" -> Block.box(1,0,2,15,24,14);
+        case "security_safe" -> Block.box(.5,0,.5,15.5,15.5,15.5);
+        case "bio_pod" -> Block.box(1.5,0,1.5,14.5,24,14.5);
+        case "holo_table" -> Shapes.or(Block.box(3.5,0,3.5,12.5,8.5,12.5),Block.box(.5,8.5,.5,15.5,12,15.5));
+        case "blackboard" -> Block.box(0,0,13,16,16,16);
+        case "kitchen_hood" -> Shapes.or(Block.box(0,3,0,16,9,16),Block.box(4,9,4,12,16,12));
+        case "wall_shelf" -> Block.box(0,6,8,16,15,16);
+        case "bar_stool" -> Shapes.or(Block.box(4.5,0,4.5,11.5,11.5,11.5),Block.box(3.2,11.5,3.2,12.8,14.6,12.8));
+        case "tall_potted_plant" -> Block.box(3,0,3,13,24,13);
+        case "room_divider" -> Block.box(0,0,6.5,16,24,9.5);
         default -> Block.box(0,0,0,16,id.equals("bedside")?12:16,16);
     };}
     private static VoxelShape rotate(VoxelShape shape,Direction d){
@@ -78,9 +128,71 @@ public final class CityInteriorContent {
         @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos pos,Player p,BlockHitResult hit){
             if(w.isClientSide)return InteractionResult.SUCCESS;
             if(id.equals("interior_lamp")||id.equals("wall_light")){boolean lit=!s.getValue(LIT);w.setBlock(pos,s.setValue(LIT,lit),3);if(id.equals("wall_light")&&w instanceof net.minecraft.server.level.ServerLevel server)CityInteriors.roomLighting(server,pos,lit);return InteractionResult.CONSUME;}
-            if(id.equals("chair")||id.equals("bench")||id.equals("sofa")){CitySeatEntity.sit(p,pos);return InteractionResult.CONSUME;}
+            if(id.equals("chair")||id.equals("bench")||id.equals("sofa")||id.equals("bar_stool")){CitySeatEntity.sit(p,pos);return InteractionResult.CONSUME;}
             if(id.equals("elevator_panel")||id.equals("elevator_gate")){CityElevators.open(p,pos);return InteractionResult.CONSUME;}
             return InteractionResult.PASS;
+        }
+    }
+    public static final class VendingMachine extends HorizontalDirectionalBlock {
+        private static final Map<BlockPos,Long> KICK_COOLDOWN=new ConcurrentHashMap<>();
+        public VendingMachine(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH));}
+        @Override protected MapCodec<? extends HorizontalDirectionalBlock> codec(){return simpleCodec(VendingMachine::new);}
+        @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING);}
+        @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}
+        @Override protected VoxelShape getShape(BlockState s,BlockGetter w,BlockPos p,CollisionContext c){return CityInteriorContent.rotate(shape("vending_machine"),s.getValue(FACING));}
+        private static ItemStack randomDrink(Level w){
+            String id=VENDING_DRINKS[w.random.nextInt(VENDING_DRINKS.length)];
+            var item=BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("academy",id));
+            return new ItemStack(item);
+        }
+        private static void giveDrink(Level w,BlockPos pos,Player p,ItemStack drink,String msgKey){
+            if(!p.getInventory().add(drink))p.drop(drink,false);
+            w.playSound(null,pos,SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.BLOCKS,0.65F,1.25F);
+            p.displayClientMessage(Component.translatable(msgKey,drink.getHoverName()),true);
+        }
+        @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level w,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
+            if(!stack.is(CityGoods.CITY_COIN.get()))return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            if(!w.isClientSide){
+                if(!p.isCreative()&&stack.getCount()<2){
+                    p.displayClientMessage(Component.translatable("academy.vending.hint"),true);
+                    return ItemInteractionResult.CONSUME;
+                }
+                if(!p.isCreative())stack.shrink(2);
+                giveDrink(w,pos,p,randomDrink(w),"academy.vending.bought");
+            }
+            return ItemInteractionResult.sidedSuccess(w.isClientSide);
+        }
+        @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos pos,Player p,BlockHitResult hit){
+            if(w.isClientSide)return InteractionResult.SUCCESS;
+            if(p.isShiftKeyDown()){
+                long now=w.getGameTime();
+                Long until=KICK_COOLDOWN.get(pos);
+                if(until!=null&&now<until){
+                    p.displayClientMessage(Component.translatable("academy.vending.kick_cooldown"),true);
+                    return InteractionResult.CONSUME;
+                }
+                if(KICK_COOLDOWN.size()>4096)KICK_COOLDOWN.clear();
+                KICK_COOLDOWN.put(pos.immutable(),now+6000L);
+                w.playSound(null,pos,SoundEvents.METAL_HIT,SoundSource.BLOCKS,0.8F,0.9F);
+                if(w.random.nextFloat()<0.15F)giveDrink(w,pos,p,randomDrink(w),"academy.vending.kick_success");
+                else p.displayClientMessage(Component.translatable("academy.vending.kick_fail"),true);
+                return InteractionResult.CONSUME;
+            }
+            int coins=p.getInventory().countItem(CityGoods.CITY_COIN.get());
+            if(p.isCreative()||coins>=2){
+                if(!p.isCreative()){
+                    int need=2;
+                    for(int i=0;i<p.getInventory().getContainerSize()&&need>0;i++){
+                        ItemStack slot=p.getInventory().getItem(i);
+                        if(slot.is(CityGoods.CITY_COIN.get())){int take=Math.min(need,slot.getCount());slot.shrink(take);need-=take;}
+                    }
+                    p.getInventory().setChanged();
+                }
+                giveDrink(w,pos,p,randomDrink(w),"academy.vending.bought");
+                return InteractionResult.CONSUME;
+            }
+            p.displayClientMessage(Component.translatable("academy.vending.hint"),true);
+            return InteractionResult.CONSUME;
         }
     }
     public static final class Gate extends HorizontalDirectionalBlock {
@@ -100,7 +212,13 @@ public final class CityInteriorContent {
         @Override protected RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
         @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new StorageEntity(p,s);}
         @Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING,c.getHorizontalDirection().getOpposite());}
-        @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos pos,Player p,BlockHitResult hit){if(!w.isClientSide&&w.getBlockEntity(pos)instanceof StorageEntity box)p.openMenu(box);return InteractionResult.sidedSuccess(w.isClientSide);}
+        @Override protected InteractionResult useWithoutItem(BlockState s,Level w,BlockPos pos,Player p,BlockHitResult hit){
+            if(!w.isClientSide&&w.getBlockEntity(pos)instanceof StorageEntity box){
+                if(id.equals("security_safe"))w.playSound(null,pos,SoundEvents.IRON_DOOR_OPEN,SoundSource.BLOCKS,0.7F,1.15F);
+                p.openMenu(box);
+            }
+            return InteractionResult.sidedSuccess(w.isClientSide);
+        }
         @Override protected void onRemove(BlockState s,Level w,BlockPos p,BlockState next,boolean moving){if(!s.is(next.getBlock())&&w.getBlockEntity(p)instanceof StorageEntity box)Containers.dropContents(w,p,box);super.onRemove(s,w,p,next,moving);}
     }
     public static final class StorageEntity extends RandomizableContainerBlockEntity {

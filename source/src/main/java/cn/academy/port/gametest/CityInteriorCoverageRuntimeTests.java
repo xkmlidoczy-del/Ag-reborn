@@ -96,4 +96,73 @@ public final class CityInteriorCoverageRuntimeTests {
         for(var p:points){var c=a.getBaseColumn(p[0],p[1],bounds,rand);var d=r5.getBaseColumn(p[0],p[1],bounds,rand);for(int y=-1;y<=32;y++)h.assertTrue(c.getBlock(y).equals(d.getBlock(y)),"whole school retains exact R5 generation after one old chunk");}
         h.succeed();
     }
+    @GameTest(template=T,batch="interior_coverage",timeoutTicks=200)public static void special_buildings_loot_tables_and_lowrise_clearance(GameTestHelper h){
+        var biome=h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME).getOrThrow(Biomes.PLAINS);
+        var generator=new CityGreyboxGenerator(new FixedBiomeSource(biome),SEED);
+        generator.interiorPolicy(CityInteriorVersions.Policy.fresh());
+        var bounds=LevelHeightAccessor.create(-64,1024);var rand=h.getLevel().getChunkSource().randomState();
+
+        // 1. All 6 special building types spawn across D1-D20 with live blocks & furniture
+        var seenTypes=EnumSet.noneOf(CitySpecialBuildings.Type.class);
+        boolean foundHydroponic=false, foundCooker=false, foundSafe=false;
+        for(int row=0;row<5;row++)for(int col=0;col<5;col++){
+            int left=-CityPlan.HALF+col*CityPlan.CELL,north=-CityPlan.HALF+row*CityPlan.CELL;
+            int d=CityPlan.district(left+400,north+400);
+            if(d<1||d>20)continue;
+            for(int bx=0;bx<12;bx++)for(int bz=0;bz<12;bz++){
+                int x=left+24+bx*64+24,z=north+24+bz*64+24;
+                var sp=CitySpecialBuildings.at(SEED,x,z);
+                if(sp==null)continue;
+                seenTypes.add(sp.type());
+                if(sp.type()==CitySpecialBuildings.Type.HYDROPONIC_TOWER&&!foundHydroponic){
+                    for(int dx=-6;dx<=6;dx++)for(int dz=0;dz<=14;dz++){
+                        if(generator.getBaseColumn(sp.ox()+24+dx,sp.oz()+20+dz,bounds,rand).getBlock(0).is(cn.academy.port.agri.AgriContent.HYDROPONIC_PLANTER.get()))foundHydroponic=true;
+                    }
+                }
+                if(sp.type()==CitySpecialBuildings.Type.CULINARY_CORNER&&!foundCooker){
+                    for(int ax=14;ax<=35;ax++)if(generator.getBaseColumn(sp.ox()+ax,sp.oz()+37,bounds,rand).getBlock(0).is(cn.academy.port.agri.AgriContent.INDUCTION_COOKER.get()))foundCooker=true;
+                }
+                if(sp.type()==CitySpecialBuildings.Type.DARK_ABANDONED_LAB&&!foundSafe){
+                    if(generator.getBaseColumn(sp.ox()+36,sp.oz()+36,bounds,rand).getBlock(10).is(CityInteriorContent.block("security_safe")))foundSafe=true;
+                }
+            }
+        }
+        h.assertTrue(seenTypes.size()==CitySpecialBuildings.Type.values().length,"all 6 special building types must spawn: "+seenTypes);
+        h.assertTrue(foundHydroponic,"HYDROPONIC_TOWER contains live Hydroponic Planters");
+        h.assertTrue(foundCooker,"CULINARY_CORNER contains live Induction Cooker");
+        h.assertTrue(foundSafe,"DARK_ABANDONED_LAB contains F3 security_safe");
+
+        // 2. Low-rise clearance removes floating industrial chimneys & shop canopies
+        var planner=new CityInteriors.Planner(SEED);planner.policy(CityInteriorVersions.Policy.fresh());
+        int checkedLow=0, checkedIndustrial=0;
+        for(int row=0;row<5&&checkedLow<40;row++)for(int col=0;col<5&&checkedLow<40;col++){
+            int left=-2000+col*800,north=-2000+row*800;
+            for(int bx=0;bx<12&&checkedLow<40;bx++)for(int bz=0;bz<12&&checkedLow<40;bz++){
+                int ox=left+24+bx*64,oz=north+24+bz*64;
+                var group=planner.at(ox+24,oz+24);
+                if(group==null||!group.id().startsWith("lowrise:"))continue;
+                h.assertTrue(group.clearTop()>=group.top(),"lowrise clearTop covers old exterior top");
+                if(group.clearTop()>=23){
+                    h.assertTrue(generator.getBaseColumn(ox+35,oz+14,bounds,rand).getBlock(22).isAir(),"old industrial chimney cleared above lowrise");
+                    checkedIndustrial++;
+                }
+                checkedLow++;
+            }
+        }
+        h.assertTrue(checkedLow>0&&checkedIndustrial>0,"verified low-rise and industrial chimney clearance");
+
+        // 3. All 10 city loot tables resolve and generate items in a live ServerLevel StorageEntity
+        for(String id:CityLootTables.ALL_IDS){
+            var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("academy","chests/city/"+id));
+            var table=h.getLevel().getServer().reloadableRegistries().getLootTable(key);
+            h.assertTrue(table!=net.minecraft.world.level.storage.loot.LootTable.EMPTY,"loaded live chest loot table "+id);
+        }
+        BlockPos safePos=h.absolutePos(new BlockPos(2,2,2));
+        h.getLevel().setBlockAndUpdate(safePos,CityInteriorContent.state("security_safe"));
+        var safeBe=(CityInteriorContent.StorageEntity)h.getLevel().getBlockEntity(safePos);
+        safeBe.setLootTable(CityLootTables.LANDMARK_TREASURE,12345L);
+        safeBe.unpackLootTable(null);
+        h.assertTrue(!safeBe.isEmpty(),"security_safe generates real items from LANDMARK_TREASURE");
+        h.succeed();
+    }
 }
