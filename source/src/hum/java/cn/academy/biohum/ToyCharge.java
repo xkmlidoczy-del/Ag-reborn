@@ -34,7 +34,7 @@ public final class ToyCharge extends Entity {
         creator = npc.getUUID();
         issuer = player;
         radius = skill.radius();
-        power = (float) skill.power();
+        power = RosterBalance.skillPower(npc, skill);
         dueTick = level().getGameTime() + skill.duration();
         setPos(position);
     }
@@ -67,7 +67,7 @@ public final class ToyCharge extends Entity {
         Abilities.particles(level, position().add(0, .37, 0), ParticleTypes.FLAME, 19);
         Payloads.cue(npc,"toy_charge",Payloads.Cue.IMPACT,position(),position(),(float)radius);
         WorldEffects.area(level,WorldEffects.Source.of(npc,issuer),position(),radius,radius*.45,
-                WorldEffects.Change.BREAK,power/4,160);
+                WorldEffects.Change.BREAK,Math.min(18.0,power/4.0),160);
         level.playSound(null, blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.NEUTRAL, .65f, .85f);
         discard();
     }

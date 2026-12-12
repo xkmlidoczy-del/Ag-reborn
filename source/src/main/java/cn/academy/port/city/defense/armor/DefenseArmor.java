@@ -79,6 +79,10 @@ public final class DefenseArmor {
         if (isO5BareHandStrike(event.getSource(), event.getEntity())) {
             ServerPlayer attacker = (ServerPlayer) event.getSource().getDirectEntity();
             long nextOrdinal = Math.min(50L, playerConfirmedHits(attacker) + 1L);
+            if (nextOrdinal >= 35L && event.getEntity().invulnerableTime > 10) {
+                event.setCanceled(true);
+                return;
+            }
             event.setAmount(O5OperativeEntity.factorialDamage((int) nextOrdinal));
         }
     }
@@ -125,6 +129,27 @@ public final class DefenseArmor {
 
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            syncPlayerO5ArmorState(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerClone(PlayerEvent.Clone event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            syncPlayerO5ArmorState(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            syncPlayerO5ArmorState(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncPlayerO5ArmorState(player);
         }

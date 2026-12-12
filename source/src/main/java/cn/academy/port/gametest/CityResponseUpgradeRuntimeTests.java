@@ -244,9 +244,29 @@ public final class CityResponseUpgradeRuntimeTests {
                         &&(p.getHealth()<2000f||HighPowerCombat.shield(p).doubleValue()<600.0),
                         "ordinary combat damage resumes after removing a piece");
 
-                // Re-equip full O5, advance to 49 hits, and verify 50th erases an invulnerable non-player
+                // Re-equip full O5, check Float.MAX_VALUE invuln-window hit throttling (36 -> 37), and 50th erasure
                 DefenseArmor.equip(p,true);
                 DefenseArmor.syncPlayerO5ArmorState(p);
+                var dummy=EntityType.HUSK.create(w);
+                dummy.moveTo(s.at.x+6.5,s.at.y,s.at.z,0,0);
+                dummy.setNoAi(true);
+                dummy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                dummy.setHealth(1000);
+                w.addFreshEntity(dummy);
+                try{
+                    p.getPersistentData().putLong(DefenseArmor.NBT_PLAYER_O5_HITS,36L);
+                    dummy.invulnerableTime=20;
+                    p.attack(dummy);
+                    h.assertTrue(DefenseArmor.playerConfirmedHits(p)==36L&&dummy.isAlive(),
+                            "saturated 37th hit during vanilla i-frame must not increment count");
+                    dummy.invulnerableTime=0;
+                    p.attack(dummy);
+                    h.assertTrue(DefenseArmor.playerConfirmedHits(p)==37L,
+                            "saturated 37th hit outside i-frame increments count to 37");
+                }finally{
+                    dummy.discard();
+                }
+
                 s.enemy.setInvulnerable(true);
                 p.getPersistentData().putLong(DefenseArmor.NBT_PLAYER_O5_HITS,49L);
                 p.attack(s.enemy);
