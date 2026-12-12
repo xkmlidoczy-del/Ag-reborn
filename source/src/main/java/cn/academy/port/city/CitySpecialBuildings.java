@@ -243,14 +243,17 @@ public final class CitySpecialBuildings {
                     if (f == 0 && k == 0 && a == 8 && b == 9) return furn("tall_potted_plant");
                     return AIR;
                 }
-                // Exterior green terrace ring around setbacks f = 1..3
+                // Exterior 2-block setback green terrace ring for f = 1..3: white planter curb on outer rim, grass + trees on inner rim
                 if (f >= 1) {
                     int px0 = 4 + (f - 1) * 2, px1 = 43 - (f - 1) * 2, pz0 = 6 + (f - 1) * 2, pz1 = 41 - (f - 1) * 2;
-                    if (between(a, px0 + 1, px1 - 1) && between(b, pz0 + 1, pz1 - 1)) {
-                        if (k == 0) return Blocks.GRASS_BLOCK.defaultBlockState();
-                        if (k == 1) {
-                            if ((a + b) % 5 == 0) return leaves(AgriContent.FRUIT_LEAVES.get(f == 1 ? "citrus" : f == 2 ? "osmanthus" : "plum").get());
-                            if ((a == px0 + 1 || a == px1 - 1) && (b == pz0 + 1 || b == pz1 - 1)) return lantern();
+                    if (between(a, px0, px1) && between(b, pz0, pz1)) {
+                        boolean curb = a == px0 || a == px1 || b == pz0 || b == pz1;
+                        if (curb) {
+                            if (k == 0) return city("white_panel_wall");
+                            if (k == 1 && (a == px0 || a == px1) && (b == pz0 || b == pz1)) return lantern();
+                        } else {
+                            if (k == 0) return Blocks.GRASS_BLOCK.defaultBlockState();
+                            if (k == 1 && (a + b) % 3 == 0) return leaves(AgriContent.FRUIT_LEAVES.get(f == 1 ? "citrus" : f == 2 ? "osmanthus" : "plum").get());
                         }
                     }
                 }
@@ -303,7 +306,7 @@ public final class CitySpecialBuildings {
                 if (f == 0 && (between(a, 21, 24) && b == 6 || (a + b == 16 && between(a, 6, 9))) && k <= 2) return AIR;
                 if (f == 1 && b == 12 && between(a, 24, 26) && k <= 2) return AIR; // terrace door
                 if (f == 0 && k >= 1 && k <= 2) return city("curtain_glass_clear");
-                if (f == 0 && k == 3) return city("led_screen");
+                if (f == 0 && k == 3) return (b == 6 && between(a, 18, 30)) ? city("led_screen") : city("white_panel_wall");
                 if (k == 0) return f == 0 ? city("dark_panel_wall") : Blocks.SMOOTH_QUARTZ.defaultBlockState();
                 return k <= 2 ? city("curtain_glass_clear") : city("white_panel_wall");
             }
@@ -385,7 +388,7 @@ public final class CitySpecialBuildings {
             }
             int x0 = west ? 4 : 28, x1 = west ? 19 : 43;
             boolean edge = a == x0 || a == x1 || b == 8 || b == 39;
-            if (y == 29) return edge ? STEEL : CONCRETE;
+            if (y == 29) return edge ? STEEL : (a % 5 == 0 && b % 6 == 0) ? furn("interior_lamp") : CONCRETE;
             if (edge) {
                 // Skybridge portal cutouts at F3 (y=10..12) and F5 (y=20..22)
                 if ((f == 2 || f == 4) && ((west && a == 19) || (east && a == 28)) && between(b, 21, 26) && k <= 2) return AIR;
@@ -399,7 +402,9 @@ public final class CitySpecialBuildings {
                 if (a == (west ? 6 : 41) && between(b, 18, 35) && b % 3 == 0) {
                     return furn((b % 6 == 0) ? "bio_pod" : "server_cabinet", west ? Direction.EAST : Direction.WEST);
                 }
-                if (a == (west ? 12 : 35) && b == 28 && f % 2 == 0) return furn("holo_table");
+                if (a == (west ? 12 : 35) && b == 28 && (f % 2 == 0 || f == 5)) return furn("holo_table");
+                if (east && f == 5 && a == 32 && (b == 31 || b == 32)) return furn("room_divider", Direction.EAST);
+                if (east && f == 5 && b == 32 && (a == 35 || a == 38)) return furn(a == 35 ? "equipment_rack" : "lab_bench", Direction.NORTH);
                 if (east && f == 5 && a == 35 && b == 35) return furn("security_safe", Direction.NORTH);
                 if (east && f == 5 && a == 38 && b == 35) return MachineDevelopers.NORMAL.get().defaultBlockState();
                 if (west && f == 0 && a == 17 && b == 12) return furn("vending_machine", Direction.WEST);
@@ -510,10 +515,11 @@ public final class CitySpecialBuildings {
             boolean edge = a == 4 || a == 43 || b == 6 || b == 41;
             if (edge) {
                 if (b == 6 && between(a, 18, 29) && y <= 6) return AIR; // Hangar main gate
+                if (b == 6 && (a == 17 || a == 30) && y <= 7) return STEEL;
                 if (b == 6 && between(a, 18, 29) && y == 7) return city("neon_amber");
                 if (a % 8 == 4 || b % 8 == 6) return city("pillar_dark");
                 if (y == 0) return CONCRETE;
-                return y >= 8 && y <= 10 ? city("curtain_glass_smoke") : city("dark_panel_wall");
+                return y >= 8 && y <= 10 ? city("curtain_glass_teal") : city("dark_panel_wall");
             }
             // Raised mezzanine steel catwalk at y = 5
             boolean mezz = (between(a, 5, 11) || between(a, 36, 42) || between(b, 33, 40));
@@ -559,7 +565,7 @@ public final class CitySpecialBuildings {
                     long crack = Math.floorMod(hash + a * 31L + b * 17L + y * 13L, 7L);
                     return crack == 0 ? AIR : city("curtain_glass_smoke");
                 }
-                return ((a + b + y) % 9 == 0) ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState() : city("dark_panel_wall");
+                return Math.floorMod(hash + a * 37L + b * 53L + y * 19L, 11L) == 0 ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState() : city("dark_panel_wall");
             }
             if (k == 4) {
                 if (a % 8 == 0 && b % 8 == 0) return furn("interior_lamp").setValue(CityInteriorContent.LIT, (a + b) % 16 == 0);
@@ -569,6 +575,10 @@ public final class CitySpecialBuildings {
                 if (a == 39 && between(b, 14, 34) && b % 4 == 0) return furn("bio_pod", Direction.WEST);
                 if (a == 36 && b == 36 && f < 2) return furn("cabinet", Direction.NORTH);
                 // F3 inner dark-side archive vault
+                if (f == 2 && b == 28 && between(a, 24, 34) && a % 3 == 0) return furn(a % 2 == 0 ? "server_cabinet" : "equipment_rack", Direction.SOUTH);
+                if (f == 2 && a == 28 && b == 33) return furn("holo_table");
+                if (f == 2 && a == 22 && between(b, 30, 35) && b % 2 == 0) return furn("room_divider", Direction.EAST);
+                if (f == 2 && a == 30 && b == 36) return furn("lab_bench", Direction.NORTH);
                 if (f == 2 && a == 36 && b == 36) return furn("security_safe", Direction.NORTH);
                 if (f == 2 && a == 33 && b == 36) return Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH).setValue(LecternBlock.HAS_BOOK, true);
                 if (f == 0 && a == 24 && b == 24) return furn("holo_table");
