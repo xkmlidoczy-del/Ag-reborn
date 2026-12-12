@@ -122,7 +122,9 @@ def humJar = tasks.register('humJar', Jar) {
     archiveVersion = '0.9.1'
     archiveClassifier = 'embedded'
     manifest { attributes('Automatic-Module-Name': 'cn.academy.biohum') }
-    from sourceSets.hum.output
+    from(sourceSets.hum.output) {
+        exclude('cn/academy/biohum/BioHumCombatRuntimeTests*.class')
+    }
     into('META-INF') { from('integration/aca-hum/NOTICE.md') }
 }
 def omnitrixVersion = '0.8.4'
