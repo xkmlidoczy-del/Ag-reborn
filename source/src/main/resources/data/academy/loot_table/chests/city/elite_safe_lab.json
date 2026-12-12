@@ -308,6 +308,429 @@
           "weight": 36
         }
       ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 1,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:golden_apple",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:enchanted_golden_apple",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:totem_of_undying",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 5
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_scrap",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:ender_pearl",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 4,
+                "max": 8
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:golden_carrot",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 6,
+                "max": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:experience_bottle",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 6,
+                "max": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_sword",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:sharpness": 8,
+                "minecraft:unbreaking": 6,
+                "minecraft:looting": 5,
+                "minecraft:sweeping_edge": 5,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 量子高周波刃",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_pickaxe",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:efficiency": 8,
+                "minecraft:fortune": 5,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 晶体高频采掘镐",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_pickaxe",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:efficiency": 8,
+                "minecraft:silk_touch": 1,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 无损采样精准镐",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_helmet",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 7,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1,
+                "minecraft:respiration": 4,
+                "minecraft:aqua_affinity": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · AIM 脑波传感盔",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_chestplate",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 7,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1,
+                "minecraft:thorns": 4
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 反应力场胸甲",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_leggings",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 7,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1,
+                "minecraft:swift_sneak": 4
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 潜行阻尼护腿",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_boots",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 7,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1,
+                "minecraft:feather_falling": 6,
+                "minecraft:depth_strider": 4
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 矢量缓冲战靴",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bow",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:power": 8,
+                "minecraft:punch": 4,
+                "minecraft:flame": 1,
+                "minecraft:infinity": 1,
+                "minecraft:unbreaking": 6
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 超电磁狙击弓",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:mace",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:density": 7,
+                "minecraft:breach": 5,
+                "minecraft:wind_burst": 3,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 重力冲击重锤",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:trident",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:impaling": 7,
+                "minecraft:loyalty": 5,
+                "minecraft:channeling": 1,
+                "minecraft:unbreaking": 6,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "研究试作 · 离子电弧三叉戟",
+                "color": "aqua",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 52
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aca_omnitrix:ascalon",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aca_omnitrix:omnitrix",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aca_omnitrix:alien_x_watch",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aca_infinity:sanctuary_beacon",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:loot_table",
+          "value": "academy:chests/city/sets/black_gold_armor_set",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:loot_table",
+          "value": "academy:chests/city/sets/special_police_armor_set",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 994
+        }
+      ]
     }
   ]
 }

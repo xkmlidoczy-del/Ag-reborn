@@ -197,6 +197,436 @@
           "weight": 14
         }
       ]
+    },
+    {
+      "rolls": 2,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:golden_apple",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 6
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:enchanted_golden_apple",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:totem_of_undying",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_ingot",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 6,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 4,
+                "max": 8
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:golden_carrot",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 8,
+                "max": 16
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:ender_chest",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_sword",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:sharpness": 10,
+                "minecraft:looting": 6,
+                "minecraft:sweeping_edge": 5,
+                "minecraft:fire_aspect": 4,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 零号断钢剑",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_pickaxe",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:efficiency": 10,
+                "minecraft:fortune": 6,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 裂地高频镐",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_axe",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:sharpness": 10,
+                "minecraft:efficiency": 10,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 苍穹断界斧",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bow",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:power": 10,
+                "minecraft:punch": 5,
+                "minecraft:flame": 1,
+                "minecraft:infinity": 1,
+                "minecraft:unbreaking": 8
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 超电磁轨道弓",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:mace",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:density": 10,
+                "minecraft:breach": 6,
+                "minecraft:wind_burst": 3,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 崩域质量锤",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:trident",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:impaling": 9,
+                "minecraft:loyalty": 5,
+                "minecraft:channeling": 1,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 天雷掣电戟",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_helmet",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 8,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1,
+                "minecraft:respiration": 5,
+                "minecraft:aqua_affinity": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 统括演算头盔",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_chestplate",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 8,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1,
+                "minecraft:thorns": 5
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 不灭壁垒胸甲",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_leggings",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 8,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1,
+                "minecraft:swift_sneak": 4
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 极影瞬步护腿",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:netherite_boots",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:protection": 8,
+                "minecraft:unbreaking": 8,
+                "minecraft:mending": 1,
+                "minecraft:feather_falling": 8,
+                "minecraft:depth_strider": 5,
+                "minecraft:soul_speed": 4
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 风翼矢量战靴",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:elytra",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:unbreaking": 10,
+                "minecraft:mending": 1
+              },
+              "add": false
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "text": "书库绝密 · 天羽永续鞘翅",
+                "color": "gold",
+                "italic": false
+              },
+              "target": "item_name"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 18
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aca_omnitrix:ascalon",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aca_omnitrix:omnitrix",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aca_omnitrix:alien_x_watch",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aca_infinity:sanctuary_beacon",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:loot_table",
+          "value": "academy:chests/city/sets/black_gold_armor_set",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:loot_table",
+          "value": "academy:chests/city/sets/special_police_armor_set",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 985
+        }
+      ]
     }
   ]
 }

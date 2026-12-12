@@ -106,23 +106,68 @@ public final class CityArchitectureLootRegressionTest {
             check(enUs.has("block.academy." + full), "en_us missing " + full);
         }
 
-        // 4. Validate all 10 chest loot tables and every referenced item ID
+        // 4. Validate all 10 chest loot tables, nested armor set tables, over-level enchants & ultra-rare mythic odds
         Set<String> validItems = buildValidItemRegistry(assets);
-        for (String tableId : CityLootTables.ALL_IDS) {
+        List<String> allTables = new java.util.ArrayList<>(CityLootTables.ALL_IDS);
+        allTables.add("sets/black_gold_armor_set");
+        allTables.add("sets/special_police_armor_set");
+        Set<String> highEnchTables = new HashSet<>();
+        for (String tableId : allTables) {
             Path p = data.resolve("loot_table/chests/city/" + tableId + ".json");
             check(Files.isRegularFile(p), "Missing loot table: " + p);
             JsonObject lt = JsonParser.parseString(Files.readString(p)).getAsJsonObject();
             check("minecraft:chest".equals(lt.get("type").getAsString()), "Loot table type must be minecraft:chest: " + tableId);
+            boolean hasOverLevel = false;
+            boolean hasMythicPool = false;
             for (JsonElement poolEl : lt.getAsJsonArray("pools")) {
+                long poolTotalWeight = 0;
+                long poolNonEmptyWeight = 0;
+                boolean sawAscalon = false;
                 for (JsonElement entryEl : poolEl.getAsJsonObject().getAsJsonArray("entries")) {
                     JsonObject entry = entryEl.getAsJsonObject();
-                    if ("minecraft:item".equals(entry.get("type").getAsString())) {
+                    String type = entry.get("type").getAsString();
+                    int w = entry.has("weight") ? entry.get("weight").getAsInt() : 1;
+                    poolTotalWeight += w;
+                    if (!"minecraft:empty".equals(type)) poolNonEmptyWeight += w;
+                    if ("minecraft:item".equals(type)) {
                         String itemId = entry.get("name").getAsString();
                         check(validItems.contains(itemId), "Unknown item ID in " + tableId + ": " + itemId);
+                        if ("aca_omnitrix:ascalon".equals(itemId)) sawAscalon = true;
+                        if (entry.has("functions")) {
+                            for (JsonElement fnEl : entry.getAsJsonArray("functions")) {
+                                JsonObject fn = fnEl.getAsJsonObject();
+                                if ("minecraft:set_enchantments".equals(fn.get("function").getAsString())) {
+                                    JsonObject enchs = fn.getAsJsonObject("enchantments");
+                                    for (var me : enchs.entrySet()) {
+                                        int lvl = me.getValue().getAsInt();
+                                        if (lvl >= 6) hasOverLevel = true;
+                                        if ("minecraft:quick_charge".equals(me.getKey())) check(lvl <= 4, "quick_charge must stay <= 4 in " + tableId);
+                                        if ("minecraft:wind_burst".equals(me.getKey())) check(lvl <= 3, "wind_burst must stay <= 3 in " + tableId);
+                                        if ("minecraft:swift_sneak".equals(me.getKey())) check(lvl <= 4, "swift_sneak must stay <= 4 in " + tableId);
+                                    }
+                                }
+                            }
+                        }
+                    } else if ("minecraft:loot_table".equals(type)) {
+                        String ref = entry.get("value").getAsString();
+                        check(ref.startsWith("academy:"), "Nested loot table must stay under academy namespace: " + ref);
+                        Path nestedPath = data.resolve("loot_table/" + ref.substring("academy:".length()) + ".json");
+                        check(Files.isRegularFile(nestedPath), "Missing nested loot table " + ref + " from " + tableId);
                     }
                 }
+                if (sawAscalon) {
+                    double rate = poolTotalWeight > 0 ? (double) poolNonEmptyWeight / poolTotalWeight : 1.0;
+                    check(rate > 0.0 && rate < 0.02, "Mythic pool drop rate must stay < 2% in " + tableId + ", got " + rate);
+                    hasMythicPool = true;
+                }
+            }
+            if (hasOverLevel) highEnchTables.add(tableId);
+            if ("elite_safe_lab".equals(tableId) || "elite_safe_hangar".equals(tableId) || "landmark_treasure".equals(tableId)) {
+                check(hasMythicPool, "High-tier safe/treasure table missing ultra-rare mythic pool: " + tableId);
             }
         }
+        check(highEnchTables.containsAll(List.of("school_library", "elite_safe_lab", "elite_safe_hangar", "landmark_treasure")),
+                "Missing over-level enchantments in expected tables: " + highEnchTables);
 
         // 5. Verify CityLootTables sparsity & L3/L4 targeting
         int l1Filled = 0;
@@ -180,7 +225,22 @@ public final class CityArchitectureLootRegressionTest {
     private static Set<String> buildValidItemRegistry(Path assets) throws Exception {
         Set<String> ids = new HashSet<>(Set.of(
                 "minecraft:paper", "minecraft:book", "minecraft:bone_meal", "minecraft:honey_bottle",
-                "minecraft:golden_apple", "minecraft:experience_bottle",
+                "minecraft:golden_apple", "minecraft:enchanted_golden_apple", "minecraft:totem_of_undying",
+                "minecraft:experience_bottle", "minecraft:bread", "minecraft:cooked_beef",
+                "minecraft:cooked_porkchop", "minecraft:baked_potato", "minecraft:cooked_salmon",
+                "minecraft:pumpkin_pie", "minecraft:cake", "minecraft:sweet_berries",
+                "minecraft:golden_carrot", "minecraft:glistering_melon_slice", "minecraft:torch",
+                "minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:copper_ingot",
+                "minecraft:coal", "minecraft:redstone", "minecraft:lapis_lazuli", "minecraft:amethyst_shard",
+                "minecraft:bucket", "minecraft:milk_bucket", "minecraft:clock", "minecraft:compass",
+                "minecraft:spyglass", "minecraft:name_tag", "minecraft:lead", "minecraft:shears",
+                "minecraft:saddle", "minecraft:ender_pearl", "minecraft:firework_rocket",
+                "minecraft:emerald", "minecraft:diamond", "minecraft:netherite_scrap",
+                "minecraft:netherite_ingot", "minecraft:obsidian", "minecraft:ender_chest",
+                "minecraft:netherite_sword", "minecraft:netherite_pickaxe", "minecraft:netherite_axe",
+                "minecraft:netherite_helmet", "minecraft:netherite_chestplate",
+                "minecraft:netherite_leggings", "minecraft:netherite_boots",
+                "minecraft:bow", "minecraft:crossbow", "minecraft:mace", "minecraft:trident", "minecraft:elytra",
                 "academy:city_coin", "academy:portable_developer", "academy:induction_factor",
                 "academy:magnetic_coil", "academy:coin", "academy:needle", "academy:iron_sand",
                 "academy:silbarn", "academy:fish_computer", "academy:energy_unit",
@@ -193,7 +253,14 @@ public final class CityArchitectureLootRegressionTest {
                 "academy:light_cell", "academy:heavy_cell",
                 "academy:g01_energy_magazine", "academy:g02_energy_magazine", "academy:g03_energy_magazine",
                 "academy:v03_campus_scooter_crate", "academy:v04_patrol_suv_crate",
-                "academy:hydroponic_planter", "academy:prep_board", "academy:induction_cooker"
+                "academy:hydroponic_planter", "academy:prep_board", "academy:induction_cooker",
+                "academy:black_gold_helmet", "academy:black_gold_chestplate",
+                "academy:black_gold_leggings", "academy:black_gold_boots",
+                "academy:special_police_helmet", "academy:special_police_chestplate",
+                "academy:special_police_leggings", "academy:special_police_boots",
+                "aca_omnitrix:ascalon", "aca_omnitrix:omnitrix", "aca_omnitrix:alien_x_watch",
+                "aca_infinity:sanctuary_beacon",
+                "acamech:atlas_crate", "acamech:aether_crate", "acamech:seraph_crate"
         ));
         for (var crop : AgriCatalog.CROPS) {
             ids.add("academy:" + crop.seedId());

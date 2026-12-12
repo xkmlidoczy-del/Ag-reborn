@@ -240,12 +240,42 @@ public final class CityInteriorCoverageRuntimeTests {
         }
         h.assertTrue(checkedLow>0&&checkedIndustrial>0,"verified low-rise and industrial chimney clearance");
 
-        // 3. All 10 city loot tables resolve and generate items in a live ServerLevel StorageEntity
+        // 3. All 10 city loot tables & nested armor sets resolve and generate items in a live ServerLevel StorageEntity
+        var registries=h.getLevel().getServer().reloadableRegistries();
         for(String id:CityLootTables.ALL_IDS){
             var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("academy","chests/city/"+id));
-            var table=h.getLevel().getServer().reloadableRegistries().getLootTable(key);
-            h.assertTrue(table!=net.minecraft.world.level.storage.loot.LootTable.EMPTY,"loaded live chest loot table "+id);
+            h.assertTrue(registries.getLootTable(key)!=net.minecraft.world.level.storage.loot.LootTable.EMPTY,"loaded live chest loot table "+id);
         }
+        var lootParams=new net.minecraft.world.level.storage.loot.LootParams.Builder(h.getLevel())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,net.minecraft.world.phys.Vec3.ZERO)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        for(String setId:List.of("black_gold_armor_set","special_police_armor_set")){
+            var key=net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("academy","chests/city/sets/"+setId));
+            var setTable=registries.getLootTable(key);
+            h.assertTrue(setTable!=net.minecraft.world.level.storage.loot.LootTable.EMPTY,"loaded nested armor set "+setId);
+            var pieces=setTable.getRandomItems(lootParams,20261103L);
+            h.assertTrue(pieces.size()==4&&pieces.stream().noneMatch(net.minecraft.world.item.ItemStack::isEmpty),"armor set "+setId+" yields 4 pieces");
+        }
+        for(String mythicId:List.of("aca_omnitrix:ascalon","aca_omnitrix:omnitrix","aca_omnitrix:alien_x_watch",
+                "aca_infinity:sanctuary_beacon","acamech:atlas_crate","acamech:aether_crate","acamech:seraph_crate",
+                "academy:black_gold_chestplate","academy:special_police_chestplate")){
+            var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(mythicId));
+            h.assertTrue(item!=net.minecraft.world.item.Items.AIR,"resolved mythic item "+mythicId);
+        }
+        var landmarkTable=registries.getLootTable(CityLootTables.LANDMARK_TREASURE);
+        boolean sawOverLevelEnch=false,sawVanillaRare=false;
+        for(long s=1L;s<=40L;s++){
+            for(var stack:landmarkTable.getRandomItems(lootParams,s)){
+                if(stack.is(net.minecraft.world.item.Items.GOLDEN_APPLE)
+                        ||stack.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE)
+                        ||stack.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING))sawVanillaRare=true;
+                var ench=stack.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                        net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+                for(var entry:ench.entrySet())if(entry.getIntValue()>=6)sawOverLevelEnch=true;
+            }
+        }
+        h.assertTrue(sawOverLevelEnch,"LANDMARK_TREASURE generated at least one over-level enchantment across 40 rolls");
+        h.assertTrue(sawVanillaRare,"LANDMARK_TREASURE generated golden apple or totem across 40 rolls");
         BlockPos safePos=h.absolutePos(new BlockPos(2,2,2));
         h.getLevel().setBlockAndUpdate(safePos,CityInteriorContent.state("security_safe"));
         var safeBe=(CityInteriorContent.StorageEntity)h.getLevel().getBlockEntity(safePos);
