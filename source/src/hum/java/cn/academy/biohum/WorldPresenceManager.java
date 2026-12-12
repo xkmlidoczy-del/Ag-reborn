@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.util.Mth;
@@ -225,6 +226,10 @@ public final class WorldPresenceManager {
                     if (v.y > -0.85) {
                         foe.setDeltaMovement(v.x * 0.90, Math.min(v.y - 0.10 * falloff, v.y - 0.05), v.z * 0.90);
                         foe.hurtMarked = true;
+                        if (now % 4 == 0) {
+                            level.sendParticles(ParticleTypes.WAX_ON, foe.getX(), foe.getY() + 0.8, foe.getZ(),
+                                    4, 0.35, 0.5, 0.35, 0.02);
+                        }
                     }
                 }
                 for (var pr : level.getEntitiesOfClass(Projectile.class, zone, p -> isExternalProjectile(caster, p))) {
@@ -243,6 +248,10 @@ public final class WorldPresenceManager {
                     mob.setDeltaMovement(0.0, Math.min(0.0, mob.getDeltaMovement().y), 0.0);
                     mob.hurtMarked = true;
                     mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 5, true, false), caster);
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, mob.getX(), mob.getY() + 0.9, mob.getZ(),
+                            6, 0.45, 0.5, 0.45, 0.01);
+                    level.sendParticles(ParticleTypes.END_ROD, mob.getX(), mob.getY() + 1.1, mob.getZ(),
+                            2, 0.35, 0.4, 0.35, 0.01);
                 }
             }
 
@@ -269,6 +278,10 @@ public final class WorldPresenceManager {
                     if (v.lengthSqr() > 0.04) {
                         pr.setDeltaMovement(v.scale(0.84));
                         pr.hasImpulse = true;
+                        if (now % 4 == 0) {
+                            level.sendParticles(ParticleTypes.ENCHANT, pr.getX(), pr.getY(), pr.getZ(),
+                                    3, 0.15, 0.15, 0.15, 0.02);
+                        }
                     }
                 }
             }
@@ -290,6 +303,8 @@ public final class WorldPresenceManager {
                 for (var monster : level.getEntitiesOfClass(Monster.class, zone, Entity::isAlive)) {
                     monster.setTarget(null);
                     monster.setLastHurtByMob(null);
+                    level.sendParticles(ParticleTypes.END_ROD, monster.getX(), monster.getY() + 1.2, monster.getZ(),
+                            2, 0.3, 0.3, 0.3, 0.01);
                 }
             }
 
@@ -301,6 +316,8 @@ public final class WorldPresenceManager {
                         Vec3 v = animal.getDeltaMovement();
                         animal.setDeltaMovement(v.x, 0.28, v.z);
                         animal.hurtMarked = true;
+                        level.sendParticles(ParticleTypes.NOTE, animal.getX(), animal.getY() + 1.1, animal.getZ(),
+                                1, 0.2, 0.2, 0.2, 0.0);
                     }
                 }
             }
