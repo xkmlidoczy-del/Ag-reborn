@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -22,6 +23,9 @@ public final class UnderLineHudOverlay {
     private static volatile List<BioHumArsenalBridge.RadarTarget> latestTargets = Collections.emptyList();
     private static volatile double clientShield = 0.0;
     private static volatile double clientMaxShield = 0.0;
+    private static volatile int clientDrPercent = 0;
+    private static volatile String clientSuitId = "";
+    private static volatile int clientSkillCdTicks = 0;
 
     private UnderLineHudOverlay() {}
 
@@ -32,12 +36,18 @@ public final class UnderLineHudOverlay {
     public static void updateShield(ArsenalPayloads.ShieldSync sync) {
         clientShield = sync.shield();
         clientMaxShield = sync.maxShield();
+        clientDrPercent = sync.drPercent();
+        clientSuitId = sync.suitId() == null ? "" : sync.suitId();
+        clientSkillCdTicks = sync.skillCooldownTicks();
     }
 
     public static void clearAll() {
         latestTargets = Collections.emptyList();
         clientShield = 0.0;
         clientMaxShield = 0.0;
+        clientDrPercent = 0;
+        clientSuitId = "";
+        clientSkillCdTicks = 0;
     }
 
     public static void onRenderGui(RenderGuiEvent.Post event) {
@@ -52,14 +62,38 @@ public final class UnderLineHudOverlay {
 
         // 1. Arsenal Exosuit / Regalia Independent Shield Gauge
         if (clientMaxShield > 0.5) {
-            int barW = 126;
+            int barW = 148;
             int bx = sw / 2 - barW / 2;
-            int by = sh - 54;
+            int by = sh - 55;
             float frac = (float) Mth.clamp(clientShield / clientMaxShield, 0.0, 1.0);
-            g.fill(bx - 1, by - 1, bx + barW + 1, by + 8, 0xB009131C);
-            g.fill(bx, by, bx + Math.round(barW * frac), by + 7, 0xDC38E4FF);
+            g.fill(bx - 2, by - 2, bx + barW + 2, by + 10, 0xC0061018);
+            g.fill(bx - 1, by - 1, bx + barW + 1, by, 0xFF3CE8FF);
+            g.fill(bx - 1, by + 9, bx + barW + 1, by + 10, 0x883CE8FF);
+            g.fill(bx, by, bx + Math.round(barW * frac), by + 8, 0xE02CD4FF);
             String txt = String.format("AIM SHIELD  %.0f / %.0f", clientShield, clientMaxShield);
-            g.drawString(font, txt, sw / 2 - font.width(txt) / 2, by, 0xFFEAFBFF, true);
+            g.drawString(font, txt, sw / 2 - font.width(txt) / 2, by, 0xFFF2FCFF, true);
+        }
+
+        // 1b. Compact Bottom-Right Worn Suit Tactical Status Badge
+        if (!clientSuitId.isEmpty() || clientDrPercent > 0) {
+            String suitTitle = clientSuitId.isEmpty() ? "武装护甲" : Component.translatable("item.academy." + clientSuitId).getString();
+            String drStr = String.format("独立减伤 %d%%  ·  护甲 %.0f", clientDrPercent, (double) player.getArmorValue());
+            boolean hasUlt = "vector_pack".equals(clientSuitId) || "powered_suit".equals(clientSuitId)
+                    || "dm_wings_rig".equals(clientSuitId) || "aaa_exosuit".equals(clientSuitId)
+                    || "saint_regalia".equals(clientSuitId) || "hi_nu_shield_wing".equals(clientSuitId)
+                    || "kamen_belt".equals(clientSuitId);
+            String cdStr = hasUlt
+                    ? (clientSkillCdTicks <= 0 ? "[V] 装甲大招 · 就绪" : String.format("[V] 充能中 %.1fs", clientSkillCdTicks / 20.0f))
+                    : "被动增益生效中";
+            int bw = Math.max(132, Math.max(font.width(suitTitle), Math.max(font.width(drStr), font.width(cdStr))) + 14);
+            int bh = 36;
+            int bx = sw - bw - 8;
+            int by = 10;
+            g.fill(bx, by, bx + bw, by + bh, 0xB408121C);
+            g.fill(bx, by, bx + bw, by + 1, 0xFF42E6FF);
+            g.drawString(font, suitTitle, bx + 7, by + 4, 0xFFFFD868, false);
+            g.drawString(font, drStr, bx + 7, by + 14, 0xFFA6ECFF, false);
+            g.drawString(font, cdStr, bx + 7, by + 24, clientSkillCdTicks <= 0 ? 0xFF68FF9C : 0xFFFFA85C, false);
         }
 
         // 2. Under_Line 64m Nano-Recon HUD

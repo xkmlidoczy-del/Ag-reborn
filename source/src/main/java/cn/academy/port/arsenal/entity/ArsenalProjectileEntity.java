@@ -54,6 +54,12 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
             SynchedEntityData.defineId(ArsenalProjectileEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> BEHAVIOR =
             SynchedEntityData.defineId(ArsenalProjectileEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> LAUNCH_DELAY =
+            SynchedEntityData.defineId(ArsenalProjectileEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> STUCK_TICKS =
+            SynchedEntityData.defineId(ArsenalProjectileEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ELEMENT_TAG =
+            SynchedEntityData.defineId(ArsenalProjectileEntity.class, EntityDataSerializers.INT);
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private final Set<UUID> hitTargets = new HashSet<>();
@@ -63,6 +69,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
     private int bouncesLeft = 0;
     private boolean returning = false;
     private int hoverTicks = 0;
+    private Vec3 storedLaunchVel = Vec3.ZERO;
     private CompoundTag capturedEntityData;
 
     public ArsenalProjectileEntity(EntityType<? extends ArsenalProjectileEntity> type, Level level) {
@@ -85,6 +92,34 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
         this.capturedEntityData = entityTag == null ? null : entityTag.copy();
     }
 
+    public void configureBabylonBlade(int delayTicks, int elementTag, Vec3 launchVel) {
+        entityData.set(LAUNCH_DELAY, Math.max(0, delayTicks));
+        entityData.set(STUCK_TICKS, 0);
+        entityData.set(ELEMENT_TAG, elementTag);
+        this.storedLaunchVel = launchVel == null ? Vec3.ZERO : launchVel;
+        if (delayTicks > 0) {
+            this.noPhysics = true;
+            setDeltaMovement(Vec3.ZERO);
+        }
+    }
+
+    public int launchDelay() { return entityData.get(LAUNCH_DELAY); }
+    public int stuckTicks() { return entityData.get(STUCK_TICKS); }
+    public int elementTag() { return entityData.get(ELEMENT_TAG); }
+
+    public void detonateStuckBabylonBlade(ServerLevel sl, LivingEntity owner) {
+        Vec3 at = position();
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4.5),
+                e -> e != owner && e.isAlive() && (owner == null || !e.isAlliedTo(owner)))) {
+            float dmg = ArsenalBalanceCap.clampDamage(tier, baseDamage * 1.45, owner, foe);
+            foe.invulnerableTime = 0;
+            hurtTarget(owner, foe, dmg);
+        }
+        ArsenalPayloads.broadcastVfx(sl, "BABYLON_PILLAR_BURST", at, at.add(0, 7.5, 0), 3.6f, 24, 0xFFE866, 0xFFAC28);
+        sl.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 1.35f);
+        discard();
+    }
+
     public String visualItemId() {
         String id = entityData.get(VISUAL_ID);
         return id == null || id.isEmpty() ? "coil_pistol" : id;
@@ -98,6 +133,9 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(VISUAL_ID, "coil_pistol");
         builder.define(BEHAVIOR, "coil_bolt");
+        builder.define(LAUNCH_DELAY, 0);
+        builder.define(STUCK_TICKS, 0);
+        builder.define(ELEMENT_TAG, 0);
     }
 
     @Override
@@ -105,6 +143,37 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
         super.tick();
         String beh = behavior();
         Entity owner = getOwner();
+
+        int delay = launchDelay();
+        if (delay > 0) {
+            if (!level().isClientSide) {
+                if (delay == 1 && level() instanceof ServerLevel sl) {
+                    entityData.set(LAUNCH_DELAY, 0);
+                    this.noPhysics = false;
+                    setDeltaMovement(storedLaunchVel);
+                    hasImpulse = true;
+                    tickCount = 0;
+                    sl.playSound(null, blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.45f, 1.45f + (elementTag() * 0.1f));
+                } else {
+                    entityData.set(LAUNCH_DELAY, delay - 1);
+                    Vec3 slide = storedLaunchVel.lengthSqr() > 1e-5 ? storedLaunchVel.normalize().scale(0.045) : Vec3.ZERO;
+                    setPos(getX() + slide.x, getY() + slide.y, getZ() + slide.z);
+                }
+            }
+            return;
+        }
+
+        int stuck = stuckTicks();
+        if (stuck > 0) {
+            if (!level().isClientSide) {
+                if (stuck <= 1) {
+                    discard();
+                } else {
+                    entityData.set(STUCK_TICKS, stuck - 1);
+                }
+            }
+            return;
+        }
 
         if (!level().isClientSide && level() instanceof ServerLevel sl) {
             if (tickCount > maxAge) {
@@ -320,6 +389,28 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                         discard();
                     }
                 }
+                case "babylon_blade" -> {
+                    int elem = elementTag();
+                    float mult = elem == 0 ? 1.15f : 1.0f;
+                    float bdmg = ArsenalBalanceCap.clampDamage(tier, baseDamage * mult, owner, target);
+                    hurtTarget(owner, target, bdmg);
+                    if (elem == 0) {
+                        float sh = cn.academy.port.arsenal.compat.BioHumArsenalBridge.getHumShield(target);
+                        if (sh > 0) cn.academy.port.arsenal.compat.BioHumArsenalBridge.setHumShield(target, Math.max(0f, sh - bdmg * 0.55f));
+                        ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.position(), target.position().add(0, 0.6, 0), 2.2f, 14, 0xFFE856, 0xFFFFFF);
+                    } else if (elem == 1) {
+                        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                                ArsenalBalanceCap.clampControlTicksAgainstTarget(target, 70), 3));
+                        target.setTicksFrozen(Math.max(target.getTicksFrozen(), 140));
+                        ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", target.position(), target.position().add(0, 1.5, 0), 2.2f, 16, 0x62E8FF, 0xFFFFFF);
+                    } else if (elem == 2) {
+                        ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", target.position().add(0, 7, 0), target.position(), 1.8f, 14, 0x70E0FF, 0xFFE866);
+                    } else {
+                        target.igniteForSeconds(5);
+                        ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", target.position(), target.position().add(0, 1.2, 0), 2.2f, 14, 0xFF6A28, 0xFFD858);
+                    }
+                    discard();
+                }
                 default -> {
                     hurtTarget(owner, target, dmg);
                     discard();
@@ -347,6 +438,12 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
         } else if ("rebellion_spin".equals(beh)) {
             hoverTicks = 35;
             setDeltaMovement(Vec3.ZERO);
+        } else if ("babylon_blade".equals(beh)) {
+            entityData.set(STUCK_TICKS, 90);
+            Vec3 hitAt = result.getLocation();
+            setPos(hitAt.x, hitAt.y + 0.12, hitAt.z);
+            setDeltaMovement(Vec3.ZERO);
+            sl.sendParticles(ParticleTypes.CRIT, hitAt.x, hitAt.y + 0.25, hitAt.z, 8, 0.2, 0.2, 0.2, 0.08);
         } else {
             discard();
         }

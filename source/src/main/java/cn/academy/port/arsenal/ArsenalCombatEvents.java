@@ -69,9 +69,12 @@ public final class ArsenalCombatEvents {
         long now = sl.getGameTime();
         var data = PlayerArsenalData.get(player);
 
-        // 1. Evaluate equipped Arsenal Armor / Exosuits / Wings & Energy Shield ceiling
+        // 1. Evaluate equipped Arsenal Armor / Exosuits / Wings, DR% & Energy Shield ceiling
         ArsenalTier highestArmorTier = ArsenalTier.MK_0;
         double totalRequestedShield = 0.0;
+        double totalDr = 0.0;
+        String activeSuitId = "";
+        int activeSkillCd = 0;
         boolean hasFlightGear = false;
         boolean hasGlideGear = false;
         boolean hasNvg = false;
@@ -80,6 +83,7 @@ public final class ArsenalCombatEvents {
         boolean hasPuritanCoat = false;
         boolean hasPoweredSuit = false;
         boolean hasKamenBelt = false;
+        boolean hasBambooCopter = false;
 
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             ItemStack eq = player.getItemBySlot(slot);
@@ -87,8 +91,16 @@ public final class ArsenalCombatEvents {
                 ArsenalSpec sp = armor.spec();
                 if (sp.tier().level > highestArmorTier.level) highestArmorTier = sp.tier();
                 totalRequestedShield += sp.bonusShield();
+                totalDr = Math.min(0.48, totalDr + ArsenalArmorItem.damageReductionFraction(sp.id()));
                 String id = sp.id();
-                if ("bamboo_copter".equals(id) || "dm_wings_rig".equals(id) || "aaa_exosuit".equals(id) || "saint_regalia".equals(id)) {
+                if (ArsenalArmorItem.hasActiveUltimate(id)) {
+                    activeSuitId = id;
+                    activeSkillCd = Math.round(player.getCooldowns().getCooldownPercent(armor, 0.0f) * sp.cooldownTicks());
+                } else if (activeSuitId.isEmpty()) {
+                    activeSuitId = id;
+                }
+                if ("bamboo_copter".equals(id)) hasBambooCopter = true;
+                if ("bamboo_copter".equals(id) || "dm_wings_rig".equals(id) || "aaa_exosuit".equals(id) || "saint_regalia".equals(id) || "hi_nu_shield_wing".equals(id)) {
                     hasFlightGear = true;
                 }
                 if ("vector_pack".equals(id) || "cloak_of_levitation".equals(id)) {
@@ -103,7 +115,16 @@ public final class ArsenalCombatEvents {
             }
         }
 
-        double newMaxShield = ArsenalBalanceCap.clampBonusShield(highestArmorTier, player.getMaxHealth(), totalRequestedShield);
+        // Auto-sync gained MaxHealth when putting on health-boosting Arsenal armors
+        float curMaxHp = player.getMaxHealth();
+        float prevMaxHp = player.getPersistentData().getFloat("ArsenalLastMaxHp");
+        if (prevMaxHp > 1.0f && curMaxHp > prevMaxHp + 2.0f) {
+            player.heal(curMaxHp - prevMaxHp);
+        }
+        player.getPersistentData().putFloat("ArsenalLastMaxHp", curMaxHp);
+        player.getPersistentData().putDouble("ArsenalWornDrFrac", totalDr);
+
+        double newMaxShield = ArsenalBalanceCap.clampBonusShield(highestArmorTier, curMaxHp, totalRequestedShield);
         boolean shieldChanged = Math.abs(newMaxShield - data.maxShield) > 0.5;
         data.maxShield = newMaxShield;
         if (data.shield > data.maxShield) {
@@ -113,8 +134,9 @@ public final class ArsenalCombatEvents {
             data.shield = Math.min(data.maxShield, data.shield + Math.max(15.0, data.maxShield * 0.035));
             shieldChanged = true;
         }
-        if ((shieldChanged || now % 40 == 0) && player instanceof ServerPlayer sp) {
-            PacketDistributor.sendToPlayer(sp, new ArsenalPayloads.ShieldSync(data.shield, data.maxShield));
+        if ((shieldChanged || now % 10 == 0) && player instanceof ServerPlayer sp) {
+            PacketDistributor.sendToPlayer(sp, new ArsenalPayloads.ShieldSync(
+                    data.shield, data.maxShield, (int) Math.round(totalDr * 100.0), activeSuitId, activeSkillCd));
         }
 
         // 2. Safe Flight Management
@@ -160,9 +182,20 @@ public final class ArsenalCombatEvents {
             }
         }
 
-        // 5. Puritan Coat Passive Recovery & Kamen Rider Zero-One Henshin / Rising Hopper Passive
+        // 5. Puritan Coat Passive Recovery + Cleanse, Bamboo Copter Arrow Gust, & Kamen Rider Zero-One Henshin
         if (hasPuritanCoat && now % 60 == 0) {
-            player.heal(1.5f);
+            player.heal(2.0f);
+            player.removeEffect(MobEffects.POISON);
+            player.removeEffect(MobEffects.WITHER);
+            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        }
+        if (hasBambooCopter && now % 4 == 0) {
+            for (Projectile arrow : sl.getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(2.4),
+                    p -> p.isAlive() && p.getOwner() != player)) {
+                Vec3 away = arrow.position().subtract(player.position()).normalize();
+                arrow.setDeltaMovement(away.scale(1.1).add(0, 0.25, 0));
+                arrow.hasImpulse = true;
+            }
         }
 
         boolean wasZeroOne = player.getPersistentData().getBoolean("ArsenalZeroOneActive");
@@ -212,17 +245,23 @@ public final class ArsenalCombatEvents {
             }
         }
 
-        // 6. Sonic Shoes Water-Running & Sonic Boom Trail
+        // 6. Sonic Shoes Water/Lava-Running, Ramming Knockback & Sonic Boom Trail
         if (hasSonicShoes && player.isSprinting()) {
             player.fallDistance = 0.0f;
             BlockPos below = BlockPos.containing(player.getX(), player.getY() - 0.15, player.getZ());
-            if (sl.getFluidState(below).is(Fluids.WATER) && player.getDeltaMovement().y <= 0.05) {
+            if ((!sl.getFluidState(below).isEmpty()) && player.getDeltaMovement().y <= 0.05) {
                 Vec3 v = player.getDeltaMovement();
                 player.setDeltaMovement(v.x * 1.08, 0.04, v.z * 1.08);
                 player.hurtMarked = true;
             }
             if (now % 6 == 0) {
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 0.1, player.getZ(), 4, 0.2, 0.05, 0.2, 0.04);
+            }
+            for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(0.8),
+                    e -> e != player && e.isAlive() && (e instanceof Enemy) && BioHumArsenalBridge.getTierRank(e) <= 2)) {
+                Vec3 ram = foe.position().subtract(player.position()).multiply(1, 0, 1).normalize();
+                foe.setDeltaMovement(ram.x * 1.0, 0.45, ram.z * 1.0);
+                foe.hurtMarked = true;
             }
         }
 
@@ -331,10 +370,21 @@ public final class ArsenalCombatEvents {
                 held.moveTo(holdAt.x, holdAt.y - 0.35, holdAt.z);
                 held.setDeltaMovement(Vec3.ZERO);
                 held.fallDistance = 0.0f;
+                if (now % 2 == 0) {
+                    Vec3 look = player.getLookAngle().normalize();
+                    Vec3 right = new Vec3(-look.z, 0, look.x);
+                    right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
+                    Vec3 muzzle = player.getEyePosition().add(look.scale(0.65)).add(right.scale(0.30)).add(0, -0.16, 0);
+                    ArsenalPayloads.broadcastVfx(sl, "TETHER_FILAMENT", muzzle, held.getBoundingBox().getCenter(),
+                            1.0f, 8, 0xFF7B18, 0xFFE882);
+                }
             } else {
                 data.heldGravityEntity = null;
             }
         }
+
+        // Timed Small-Light shrink auto-restore with headroom safety
+        Phase999ItemLogic.tryTickShrinkExpiry(sl, player);
 
         if (now % 200 == 0) {
             PlayerArsenalData.saveToPlayer(player);
@@ -472,22 +522,43 @@ public final class ArsenalCombatEvents {
 
     @SubscribeEvent
     public static void onDamagePre(LivingDamageEvent.Pre event) {
-        // Kamen Rider Zero-One Airborne Sprint-Attack -> Rising Impact bonus surge!
-        if (event.getSource().getEntity() instanceof Player attacker
-                && attacker.level() instanceof ServerLevel atkSl
-                && isWearing(attacker, EquipmentSlot.LEGS, "kamen_belt")
-                && !attacker.onGround() && attacker.getDeltaMovement().y < -0.05) {
-            long nowAtk = atkSl.getGameTime();
-            long kickCd = attacker.getPersistentData().getLong("ArsenalZeroOneKickCd");
-            if (nowAtk >= kickCd) {
-                attacker.getPersistentData().putLong("ArsenalZeroOneKickCd", nowAtk + 80L);
-                ArsenalSpec kb = ArsenalCatalog.get("kamen_belt");
-                if (kb != null) {
-                    float bonus = ArsenalBalanceCap.clampDamage(kb.tier(), event.getNewDamage() + kb.baseDamage() * 0.65, attacker, event.getEntity());
-                    event.setNewDamage(bonus);
-                    ArsenalPayloads.broadcastVfx(atkSl, "SHOCKWAVE_RING", event.getEntity().position(),
-                            event.getEntity().position().add(0, 0.5, 0), 3.0f, 18, 0xD8F624, 0xFF2838);
-                    atkSl.playSound(null, event.getEntity().blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.65f, 1.55f);
+        if (event.getSource().getEntity() instanceof Player attacker && attacker.level() instanceof ServerLevel atkSl) {
+            LivingEntity victim = event.getEntity();
+            // 1. Tactical Goggles +12% vs marked glowing targets
+            if (isWearing(attacker, EquipmentSlot.HEAD, "tac_goggles") && victim.hasEffect(MobEffects.GLOWING)) {
+                event.setNewDamage(event.getNewDamage() * 1.12f);
+            }
+            // 2. Stealth Box / Optic Cloak ambush strike bonus
+            if (isWearing(attacker, EquipmentSlot.CHEST, "stealth_box") && attacker.isShiftKeyDown()) {
+                event.setNewDamage(event.getNewDamage() * 1.60f);
+                atkSl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.0, victim.getZ(), 14, 0.3, 0.3, 0.3, 0.15);
+            } else if (isWearing(attacker, EquipmentSlot.CHEST, "optic_cloak") && attacker.hasEffect(MobEffects.INVISIBILITY)) {
+                event.setNewDamage(event.getNewDamage() * 1.45f);
+                atkSl.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.0, victim.getZ(), 18, 0.4, 0.4, 0.4, 0.18);
+            }
+            // 3. Saint Regalia holy break-through bonus
+            if (isWearing(attacker, EquipmentSlot.CHEST, "saint_regalia")) {
+                ArsenalSpec sr = ArsenalCatalog.get("saint_regalia");
+                if (sr != null) {
+                    float cap = ArsenalBalanceCap.clampDamage(sr.tier(), event.getNewDamage() + 45.0, attacker, victim);
+                    event.setNewDamage(cap);
+                }
+            }
+            // 4. Kamen Rider Zero-One Airborne Sprint-Attack -> Rising Impact bonus surge!
+            if (isWearing(attacker, EquipmentSlot.LEGS, "kamen_belt")
+                    && !attacker.onGround() && attacker.getDeltaMovement().y < -0.05) {
+                long nowAtk = atkSl.getGameTime();
+                long kickCd = attacker.getPersistentData().getLong("ArsenalZeroOneKickCd");
+                if (nowAtk >= kickCd) {
+                    attacker.getPersistentData().putLong("ArsenalZeroOneKickCd", nowAtk + 80L);
+                    ArsenalSpec kb = ArsenalCatalog.get("kamen_belt");
+                    if (kb != null) {
+                        float bonus = ArsenalBalanceCap.clampDamage(kb.tier(), event.getNewDamage() + kb.baseDamage() * 0.65, attacker, victim);
+                        event.setNewDamage(bonus);
+                        ArsenalPayloads.broadcastVfx(atkSl, "SHOCKWAVE_RING", victim.position(),
+                                victim.position().add(0, 0.5, 0), 3.0f, 18, 0xD8F624, 0xFF2838);
+                        atkSl.playSound(null, victim.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.65f, 1.55f);
+                    }
                 }
             }
         }
@@ -498,6 +569,18 @@ public final class ArsenalCombatEvents {
         var data = PlayerArsenalData.get(player);
         float incoming = event.getNewDamage();
         if (incoming <= 0.0f) return;
+
+        // Apply independent worn armor Damage Reduction % (15%-40% per suit, capped at 48% total)
+        double wornDr = Math.min(0.48, Math.max(0.0, player.getPersistentData().getDouble("ArsenalWornDrFrac")));
+        if (wornDr > 0.0) {
+            incoming *= (float) (1.0 - wornDr);
+        }
+
+        // Puritan Coat extra 25% magic/fire mitigation
+        if (isWearing(player, EquipmentSlot.CHEST, "puritan_coat")
+                && (event.getSource().is(DamageTypeTags.IS_FIRE) || event.getSource().is(DamageTypeTags.WITCH_RESISTANT_TO))) {
+            incoming *= 0.75f;
+        }
 
         // Powered Suit shock-absorbing heavy frame mitigates fall & explosion impacts
         if (isWearing(player, EquipmentSlot.CHEST, "powered_suit")

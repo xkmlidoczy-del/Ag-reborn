@@ -100,15 +100,38 @@ public final class Phase999ItemLogic {
                 }
             }
             case "master_sword" -> {
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.4f, 12, 0x5CE8FF, 0xFFFFFF);
                 if (attacker instanceof Player p && p.getHealth() >= p.getMaxHealth() * 0.9f) {
                     ScienceItemLogic.fireProjectile(sl, p, "master_sword", "master_beam", spec, 1.85f, 35, 2);
+                }
+            }
+            case "lightsaber" -> {
+                int mode = ArsenalGeoItem.getMode(stack, 4);
+                int c1 = switch (mode) { case 1 -> 0x34FF78; case 2 -> 0xB84CFF; case 3 -> 0xFFD448; default -> 0x3CE8FF; };
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.5f, 12, c1, 0xFFFFFF);
+                sl.playSound(null, target.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.45f, 1.85f);
+                if (mode == 1) { // Emerald: Force push
+                    Vec3 kb = target.position().subtract(attacker.position()).multiply(1, 0, 1).normalize().scale(1.1);
+                    target.push(kb.x, 0.36, kb.z);
+                    target.hurtMarked = true;
+                } else if (mode == 2) { // Amethyst: Armor / Shield crush
+                    float sh = BioHumArsenalBridge.getHumShield(target);
+                    if (sh > 0) BioHumArsenalBridge.setHumShield(target, Math.max(0f, sh - 60f));
+                    target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+                } else if (mode == 3) { // Gold: Temple cleave & plasma burn
+                    target.igniteForSeconds(4);
+                    ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.position().add(0, 0.8, 0), target.position().add(0, 0.8, 0), 2.8f, 14, 0xFFD448, 0xFFFFFF);
+                } else { // Cyan: deflect spark arc
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1.0, target.getZ(), 10, 0.25, 0.35, 0.25, 0.08);
                 }
             }
             case "rebellion_sword" -> {
                 target.push(0.0, 0.58, 0.0);
                 target.hurtMarked = true;
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.6f, 12, 0xFF3850, 0xFFB078);
             }
             case "dark_moon_gs" -> {
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.8f, 14, 0x62E6FF, 0xD8F8FF);
                 if (attacker.getPersistentData().getLong("ArsenalDarkMoonUntil") > sl.getGameTime() && attacker instanceof Player p) {
                     ScienceItemLogic.fireProjectile(sl, p, "dark_moon_gs", "moon_wave", spec, 1.75f, 38, 3);
                 }
@@ -225,10 +248,13 @@ public final class Phase999ItemLogic {
                     Vec3 away = m.position().subtract(player.position()).multiply(1, 0, 1).normalize();
                     m.getNavigation().moveTo(m.getX() + away.x * 10.0, m.getY(), m.getZ() + away.z * 10.0, 1.45);
                     m.push(away.x * 0.5, 0.25, away.z * 0.5);
+                    m.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
                 }
                 sl.playSound(null, player.blockPosition(), SoundEvents.CHICKEN_HURT, SoundSource.PLAYERS, 1.2f, 0.65f);
                 ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.position().add(0, 1, 0), player.position().add(0, 1, 0),
                         10.0f, 22, 0xFFEC6C, 0xFF6094);
+                ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", player.position().add(0, 0.4, 0), player.position().add(0, 0.4, 0),
+                        8.0f, 16, 0xFF6094, 0xFFFFFF);
                 return true;
             }
             case "red_brick" -> {
@@ -252,6 +278,7 @@ public final class Phase999ItemLogic {
                 player.removeEffect(MobEffects.WITHER);
                 player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
                 sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.0, player.getZ(), 16, 0.4, 0.5, 0.4, 0.05);
+                ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", player.position().add(0, 0.9, 0), player.position().add(0, 0.9, 0), 2.0f, 18, 0x4CFF88, 0xB6FFCC);
                 if (!player.isCreative()) stack.shrink(1);
                 return true;
             }
@@ -287,6 +314,7 @@ public final class Phase999ItemLogic {
                 int targets = sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(r),
                         e -> e != player && e.isAlive() && (BioHumArsenalBridge.getTierRank(e) >= 3 || e.getMaxHealth() >= 100)).size();
                 sl.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, 1.75f);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), (float) Math.min(20.0, r * 0.25), 22, 0x38FF8C, 0xE8FF78);
                 player.displayClientMessage(Component.literal(String.format("§a[龙珠雷达 · %.0fm档] 嘀嘀！侦测到 %d 处高能反应", r, targets)), true);
                 return true;
             }
@@ -345,6 +373,7 @@ public final class Phase999ItemLogic {
                 player.getFoodData().eat(6, 0.6f);
                 player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 2));
                 sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.2, player.getZ(), 14, 0.4, 0.4, 0.4, 0.02);
+                ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", player.position(), player.position().add(0, 1.8, 0), 2.2f, 24, 0x9CEBFF, 0xFFFFFF);
                 player.displayClientMessage(Component.literal("§b[摸鱼抱枕] Zzz... 原地小憩焕发精神！(未更改重生点)"), true);
                 return true;
             }
@@ -380,10 +409,27 @@ public final class Phase999ItemLogic {
                 return false;
             }
             case "lightsaber" -> {
-                int c = ArsenalGeoItem.cycleMode(stack, 4);
-                String col = switch (c) { case 0 -> "§b天行者湛蓝"; case 1 -> "§a绝地翠绿"; case 2 -> "§d温杜紫晶"; default -> "§6圣殿耀金"; };
-                player.displayClientMessage(Component.literal("[等离子光剑] 凯伯水晶调谐: " + col), true);
-                sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.8f, 1.6f);
+                if (player.isShiftKeyDown()) {
+                    int c = ArsenalGeoItem.cycleMode(stack, 4);
+                    int rgb = switch (c) { case 1 -> 0x34FF78; case 2 -> 0xB84CFF; case 3 -> 0xFFD448; default -> 0x3CE8FF; };
+                    String col = switch (c) { case 0 -> "§b天行者湛蓝"; case 1 -> "§a绝地翠绿"; case 2 -> "§d温杜紫晶"; default -> "§6圣殿耀金"; };
+                    player.displayClientMessage(Component.literal("[等离子光剑] 凯伯水晶调谐: " + col), true);
+                    sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.8f, 1.6f);
+                    ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 2.2f, 14, rgb, 0xFFFFFF);
+                    return true;
+                }
+                CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+                CompoundTag tag = cd == null ? new CompoundTag() : cd.copyTag();
+                boolean current = !tag.contains("ArsenalIgnited") || tag.getBoolean("ArsenalIgnited");
+                boolean next = !current;
+                tag.putBoolean("ArsenalIgnited", next);
+                stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                int mode = ArsenalGeoItem.getMode(stack, 4);
+                int rgb = switch (mode) { case 1 -> 0x34FF78; case 2 -> 0xB84CFF; case 3 -> 0xFFD448; default -> 0x3CE8FF; };
+                sl.playSound(null, player.blockPosition(), next ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE,
+                        SoundSource.PLAYERS, 0.65f, next ? 1.85f : 1.15f);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), next ? 1.8f : 1.0f, 10, rgb, 0xFFFFFF);
+                player.displayClientMessage(Component.literal(next ? "§b[等离子光剑] 光刃已展开" : "§7[等离子光剑] 光刃已收束"), true);
                 return true;
             }
             case "portal_gun" -> {
@@ -436,13 +482,20 @@ public final class Phase999ItemLogic {
                     float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), raw, player, foe);
                     foe.hurt(sl.damageSources().playerAttack(player), dmg);
                 }
+                ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", player.position().add(0, 1.0, 0), player.position().add(0, 1.0, 0), 4.4f, 14, 0x5CE8FF, 0xFFFFFF);
                 ScienceItemLogic.fireProjectile(sl, player, "master_sword", "master_beam", spec, 1.95f, 40, 3);
                 return true;
             }
             case "small_light" -> {
                 if (player.isShiftKeyDown()) {
-                    toggleEntityShrink(player);
-                    player.displayClientMessage(Component.literal("§b[缩小灯] 已切换自身微缩体型状态！"), true);
+                    boolean shrunk = toggleEntityShrink(player);
+                    if (shrunk) {
+                        player.getPersistentData().putLong("ArsenalShrinkUntil", sl.getGameTime() + 400L);
+                        player.displayClientMessage(Component.literal("§b[缩小灯] 已切换自身微缩体型 (20秒)！"), true);
+                    } else {
+                        player.getPersistentData().remove("ArsenalShrinkUntil");
+                    }
+                    ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 2.2f, 16, 0x58E8FF, 0xFFF288);
                     return true;
                 }
                 LivingEntity hit = findAimedLiving(sl, player, 16.0);
@@ -450,6 +503,7 @@ public final class Phase999ItemLogic {
                     toggleEntityShrink(hit);
                     hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 300, 1));
                     ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition(), hit.getBoundingBox().getCenter(), 1.1f, 16, 0x58E8FF, 0xFFF288);
+                    ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", hit.getBoundingBox().getCenter(), hit.getBoundingBox().getCenter(), 1.8f, 14, 0x58E8FF, 0xFFFFFF);
                     return true;
                 }
                 return false;
@@ -459,9 +513,11 @@ public final class Phase999ItemLogic {
                     if (BioHumArsenalBridge.getTierRank(mob) <= 3) {
                         mob.setTarget(null);
                         mob.setLastHurtByMob(null);
+                        sl.sendParticles(ParticleTypes.FIREWORK, mob.getX(), mob.getEyeY() + 0.4, mob.getZ(), 8, 0.25, 0.25, 0.25, 0.04);
                     }
                 }
                 ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 14.0f, 16, 0xFFFFFF, 0x80D8FF);
+                ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", player.position(), player.position().add(0, 2.5, 0), 6.0f, 14, 0xFFFFFF, 0x80D8FF);
                 sl.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.PLAYERS, 1.0f, 1.6f);
                 return true;
             }
@@ -496,6 +552,7 @@ public final class Phase999ItemLogic {
                 return true;
             }
             case "rebellion_sword" -> {
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", player.getEyePosition(), player.getEyePosition().add(player.getLookAngle().scale(4.5)), 2.8f, 12, 0xFF3850, 0xFFD27A);
                 ScienceItemLogic.fireProjectile(sl, player, "rebellion_sword", "rebellion_spin", spec, 1.35f, 95, 0);
                 return true;
             }
@@ -576,23 +633,19 @@ public final class Phase999ItemLogic {
                 return true;
             }
             case "gate_of_babylon" -> {
-                Vec3 back = player.position().add(0, 1.8, 0);
-                for (int i = 0; i < 8; i++) {
-                    double ox = (i - 3.5) * 0.75;
-                    double oy = 0.6 + (i % 3) * 0.45;
-                    Vec3 right = new Vec3(-player.getLookAngle().z, 0, player.getLookAngle().x).normalize();
-                    Vec3 portalPos = back.add(right.scale(ox)).add(0, oy, 0);
-                    var blade = ArsenalEntities.PROJECTILE.get().create(sl);
-                    if (blade != null) {
-                        blade.moveTo(portalPos.x, portalPos.y, portalPos.z, player.getYRot(), player.getXRot());
-                        blade.configure(player, "excalibur", "babylon_blade", spec.tier(), (float) (spec.baseDamage() * 0.28), 65, 0);
-                        blade.setDeltaMovement(player.getLookAngle().normalize().scale(2.35));
-                        sl.addFreshEntity(blade);
-                    }
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 4);
+                    String label = switch (m) {
+                        case 0 -> "王律齐射 · 宝具雨";
+                        case 1 -> "天之锁 · 恩奇都缚阵";
+                        case 2 -> "王之守御 · 防空截击阵";
+                        default -> "剑林归墟 · 终焉引爆";
+                    };
+                    player.displayClientMessage(Component.literal("§6[王之财宝] 模式切换: §e" + label), true);
+                    sl.playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 0.8f, 1.35f);
+                    return true;
                 }
-                ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", back, back.add(player.getLookAngle().scale(4.0)), 4.5f, 32, 0xFFE056, 0xFFAC28);
-                sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 1.0f, 1.25f);
-                return true;
+                return castGateOfBabylon(sl, player, ArsenalGeoItem.getMode(stack, 4), spec);
             }
             case "time_stop_watch" -> {
                 // 3.5s (70 ticks) 16m local Chronos sphere; T6/T7 strictly anti-cheesed via clampControlTicksAgainstTarget!
@@ -622,6 +675,7 @@ public final class Phase999ItemLogic {
                         .toList()
                         .forEach(player::removeEffect);
                 sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.6, 0.4, 0.15);
+                ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", player.position().add(0, 0.9, 0), player.position().add(0, 0.9, 0), 2.5f, 20, 0xFFE866, 0x74FF9C);
                 return true;
             }
             case "mjolnir" -> {
@@ -669,6 +723,8 @@ public final class Phase999ItemLogic {
                             foe.hurt(sl.damageSources().playerAttack(player), dmg);
                         }
                         ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", from.add(0, 1, 0), dest.add(0, 1, 0), 1.4f, 20, 0xFFE256, 0xFFFFFF);
+                        ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", from.add(0, 1, 0), dest.add(0, 1, 0), 1.6f, 16, 0xFFE256, 0x5CE8FF);
+                        ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", dest.add(0, 0.6, 0), dest.add(0, 0.6, 0), 3.2f, 14, 0xFFE256, 0xFFFFFF);
                         sl.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.45f);
                         return true;
                     }
@@ -685,6 +741,8 @@ public final class Phase999ItemLogic {
                     if (hitFoe != null) kunai.setLinkedEntity(hitFoe.getUUID());
                     sl.addFreshEntity(kunai);
                     data.activeKunaiId = kunai.getUUID();
+                    ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE_GROUND", land, land.add(0, 0.2, 0), 1.8f, 36, 0xFFE256, 0xFFFFFF);
+                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.getEyePosition(), land.add(0, 0.5, 0), 0.9f, 12, 0xFFE256, 0xFFFFFF);
                     return true;
                 }
                 return false;
@@ -870,6 +928,102 @@ public final class Phase999ItemLogic {
         return true;
     }
 
+    private static boolean castGateOfBabylon(ServerLevel sl, Player player, int mode, ArsenalSpec spec) {
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 right = new Vec3(-look.z, 0, look.x);
+        right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
+        Vec3 back = player.position().add(0, 1.85, 0).subtract(look.scale(1.1));
+
+        if (mode == 1) { // Enkidu Chains
+            LivingEntity foe = findAimedLiving(sl, player, 26.0);
+            if (foe == null) {
+                foe = sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(24.0),
+                                e -> e != player && e.isAlive() && !e.isAlliedTo(player))
+                        .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+            }
+            if (foe == null) {
+                player.displayClientMessage(Component.literal("§6[王之财宝 · 天之锁] 视野 26m 内未锁定目标"), true);
+                return false;
+            }
+            var chainField = ArsenalEntities.FIELD.get().create(sl);
+            if (chainField != null) {
+                chainField.moveTo(foe.getX(), foe.getY(), foe.getZ(), 0, 0);
+                chainField.configure(player.getUUID(), "gate_of_babylon", "enkidu_chains", 2.8f, 120, 0);
+                chainField.setLinkedEntity(foe.getUUID());
+                sl.addFreshEntity(chainField);
+            }
+            ArsenalPayloads.broadcastVfx(sl, "ENKIDU_CHAINS", player.getEyePosition(), foe.getBoundingBox().getCenter(), 3.0f, 70, 0xFFE678, 0xFFF6C2);
+            sl.playSound(null, foe.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.1f, 0.85f);
+            return true;
+        }
+
+        if (mode == 2) { // Royal Defense Array
+            var def = ScienceItemLogic.deployField(sl, player, "gate_of_babylon", "babylon_defense", 5.2f, 240, 0);
+            if (def != null) {
+                ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", player.position().add(0, 1.6, 0),
+                        player.position().add(look.scale(3.0)), 4.6f, 40, 0xFFE056, 0xFFFFFF);
+                sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.25f);
+                return true;
+            }
+            return false;
+        }
+
+        if (mode == 3) { // Sword Forest Detonation (or Sky Rain fallback)
+            List<cn.academy.port.arsenal.entity.ArsenalProjectileEntity> stuck = sl.getEntitiesOfClass(
+                    cn.academy.port.arsenal.entity.ArsenalProjectileEntity.class,
+                    player.getBoundingBox().inflate(36.0),
+                    p -> p.isAlive() && "babylon_blade".equals(p.behavior()) && p.getOwner() == player && p.stuckTicks() > 0);
+            if (!stuck.isEmpty()) {
+                for (var blade : stuck) {
+                    blade.detonateStuckBabylonBlade(sl, player);
+                }
+                player.displayClientMessage(Component.literal("§6[王之财宝 · 剑林归墟] 引爆 " + stuck.size() + " 柄驻留宝具！"), true);
+                return true;
+            }
+            Vec3 aimSpot = ScienceItemLogic.raytraceBlocks(sl, player, 24.0).getLocation();
+            Vec3 skyCenter = aimSpot.add(0, 11.0, 0);
+            String[] pool = {"excalibur", "ascalon_sword", "shichiten_blade", "rebellion_sword", "master_sword", "dark_moon_gs", "hf_katana", "phase_cleaver"};
+            for (int i = 0; i < 16; i++) {
+                double ang = (Math.PI * 2.0 * i) / 16.0;
+                double rad = 1.6 + (i % 4) * 1.15;
+                Vec3 portalPos = skyCenter.add(Math.cos(ang) * rad, (i % 3) * 0.7, Math.sin(ang) * rad);
+                var blade = ArsenalEntities.PROJECTILE.get().create(sl);
+                if (blade != null) {
+                    blade.moveTo(portalPos.x, portalPos.y, portalPos.z, player.getYRot(), 90.0f);
+                    blade.configure(player, pool[i % pool.length], "babylon_blade", spec.tier(), (float) (spec.baseDamage() * 0.24), 95, 0);
+                    Vec3 dropVel = aimSpot.subtract(portalPos).normalize().scale(2.15);
+                    blade.configureBabylonBlade(2 + i, i % 4, dropVel);
+                    sl.addFreshEntity(blade);
+                }
+            }
+            ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", skyCenter, aimSpot, 6.2f, 44, 0xFFE866, 0xFFAC28);
+            ArsenalPayloads.broadcastVfx(sl, "BABYLON_PILLAR_BURST", aimSpot, skyCenter, 4.8f, 24, 0xFFE866, 0xFFFFFF);
+            sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.9f, 1.35f);
+            return true;
+        }
+
+        // Mode 0: Staggered 14-gate barrage behind shoulders with 8 rotating canonical/fantasy 3D weapons!
+        String[] visuals = {"excalibur", "ascalon_sword", "shichiten_blade", "rebellion_sword", "master_sword", "dark_moon_gs", "hf_katana", "phase_cleaver"};
+        LivingEntity locked = findAimedLiving(sl, player, 32.0);
+        Vec3 focusTarget = locked != null ? locked.getBoundingBox().getCenter() : player.getEyePosition().add(look.scale(26.0));
+        for (int i = 0; i < 14; i++) {
+            double col = (i % 7 - 3) * 0.72;
+            double row = (i / 7) * 0.85 + ((i % 2 == 0) ? 0.35 : -0.05);
+            Vec3 portalPos = back.add(right.scale(col)).add(0, row, 0);
+            Vec3 aimVel = focusTarget.subtract(portalPos).normalize().scale(2.45);
+            var blade = ArsenalEntities.PROJECTILE.get().create(sl);
+            if (blade != null) {
+                blade.moveTo(portalPos.x, portalPos.y, portalPos.z, player.getYRot(), player.getXRot());
+                blade.configure(player, visuals[i % visuals.length], "babylon_blade", spec.tier(), (float) (spec.baseDamage() * 0.24), 90, 0);
+                blade.configureBabylonBlade(3 + i, i % 4, aimVel);
+                sl.addFreshEntity(blade);
+            }
+        }
+        ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", back, focusTarget, 5.2f, 42, 0xFFE056, 0xFFAC28);
+        sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 1.0f, 1.25f);
+        return true;
+    }
+
     private static boolean useGravityGun(ServerLevel sl, Player player, ArsenalSpec spec) {
         var data = PlayerArsenalData.get(player);
         if (data.heldGravityEntity != null) {
@@ -884,6 +1038,8 @@ public final class Phase999ItemLogic {
                     float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, l);
                     l.hurt(sl.damageSources().playerAttack(player), dmg);
                 }
+                ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition(), held.getBoundingBox().getCenter(), 1.3f, 12, 0xFF9E2C, 0xFFF2AA);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 2.2f, 12, 0xFF9E2C, 0xFFFFFF);
                 sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.7f, 1.5f);
                 return true;
             }
@@ -896,6 +1052,12 @@ public final class Phase999ItemLogic {
             Vec3 holdAt = player.getEyePosition().add(player.getLookAngle().scale(2.4));
             grab.moveTo(holdAt.x, holdAt.y - 0.4, holdAt.z);
             grab.setDeltaMovement(Vec3.ZERO);
+            Vec3 look = player.getLookAngle().normalize();
+            Vec3 right = new Vec3(-look.z, 0, look.x);
+            right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
+            Vec3 muzzle = player.getEyePosition().add(look.scale(0.65)).add(right.scale(0.30)).add(0, -0.16, 0);
+            ArsenalPayloads.broadcastVfx(sl, "TETHER_FILAMENT", muzzle, grab.getBoundingBox().getCenter(), 1.1f, 12, 0xFF7B18, 0xFFE882);
+            sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.65f, 1.75f);
             return true;
         }
         return false;
@@ -904,6 +1066,8 @@ public final class Phase999ItemLogic {
     private static boolean castElderWandSpell(ServerLevel sl, Player player, int mode, ArsenalSpec spec) {
         if (mode == 0) { // Lumos
             player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0));
+            ScienceItemLogic.deployField(sl, player, "elder_wand", "elder_lumos", 1.5f, 600, 0);
+            ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 2.4f, 18, 0xFFF4B2, 0x8CE8FF);
             sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getEyeY(), player.getZ(), 16, 0.5, 0.5, 0.5, 0.04);
             return true;
         }
@@ -912,19 +1076,23 @@ public final class Phase999ItemLogic {
             if (hit != null) {
                 float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, hit);
                 hit.hurt(sl.damageSources().indirectMagic(player, player), dmg);
+                hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
                 Vec3 kb = hit.position().subtract(player.position()).normalize().scale(1.35);
                 hit.push(kb.x, 0.42, kb.z);
                 hit.hurtMarked = true;
                 ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition(), hit.getBoundingBox().getCenter(), 1.0f, 14, 0xFF4848, 0xFFD27A);
+                ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", hit.getBoundingBox().getCenter(), hit.getBoundingBox().getCenter(), 2.2f, 12, 0xFF4848, 0xFFD27A);
                 return true;
             }
             return false;
         }
         if (mode == 2) { // Apparition
+            Vec3 from = player.position().add(0, 1.0, 0);
             Vec3 dest = player.position().add(player.getLookAngle().scale(12.0));
             sl.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.4, 0.6, 0.4, 0.04);
             player.teleportTo(dest.x, dest.y + 0.1, dest.z);
             player.fallDistance = 0.0f;
+            ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", from, dest.add(0, 1.0, 0), 1.3f, 16, 0x181020, 0x6E5894);
             return true;
         }
         // Patronus
@@ -980,13 +1148,45 @@ public final class Phase999ItemLogic {
         return false;
     }
 
-    private static void toggleEntityShrink(LivingEntity entity) {
-        var scaleAttr = entity.getAttribute(Attributes.SCALE);
-        if (scaleAttr == null) return;
-        if (scaleAttr.hasModifier(SHRINK_MOD_ID)) {
+    public static void tryTickShrinkExpiry(ServerLevel sl, Player player) {
+        long until = player.getPersistentData().getLong("ArsenalShrinkUntil");
+        if (until <= 0L || sl.getGameTime() < until) return;
+        var scaleAttr = player.getAttribute(Attributes.SCALE);
+        if (scaleAttr == null || !scaleAttr.hasModifier(SHRINK_MOD_ID)) {
+            player.getPersistentData().remove("ArsenalShrinkUntil");
+            return;
+        }
+        if (hasNormalHeadroom(player)) {
             scaleAttr.removeModifier(SHRINK_MOD_ID);
+            player.getPersistentData().remove("ArsenalShrinkUntil");
+            player.displayClientMessage(Component.literal("§7[缩小灯] 时效结束，已恢复正常体型"), true);
+        }
+    }
+
+    private static boolean hasNormalHeadroom(LivingEntity entity) {
+        double sc = Math.max(0.1, entity.getScale());
+        double r = (entity.getBbWidth() / sc) * 0.5;
+        double h = entity.getBbHeight() / sc;
+        AABB normalBox = new AABB(entity.getX() - r, entity.getY(), entity.getZ() - r,
+                entity.getX() + r, entity.getY() + h, entity.getZ() + r);
+        return entity.level().noCollision(entity, normalBox.deflate(0.02));
+    }
+
+    private static boolean toggleEntityShrink(LivingEntity entity) {
+        var scaleAttr = entity.getAttribute(Attributes.SCALE);
+        if (scaleAttr == null) return false;
+        if (scaleAttr.hasModifier(SHRINK_MOD_ID)) {
+            if (!hasNormalHeadroom(entity)) {
+                if (entity instanceof Player p) {
+                    p.displayClientMessage(Component.literal("§e[缩小灯] 头顶空间不足，暂维持微缩体型防卡墙！"), true);
+                }
+                return true;
+            }
+            scaleAttr.removeModifier(SHRINK_MOD_ID);
+            return false;
         } else {
             scaleAttr.addTransientModifier(new AttributeModifier(SHRINK_MOD_ID, -0.60, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            return true;
         }
     }
 

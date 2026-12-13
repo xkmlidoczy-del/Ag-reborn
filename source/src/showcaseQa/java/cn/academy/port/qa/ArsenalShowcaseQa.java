@@ -59,6 +59,105 @@ public final class ArsenalShowcaseQa {
                 triggerItemUsageSecondary(sl, sp, base, arg.substring("rec_act2:".length()));
                 return;
             }
+            if (arg.startsWith("hand_hold:")) {
+                String hid = arg.substring("hand_hold:".length());
+                sp.closeContainer();
+                sp.stopRiding();
+                sl.setDayTime(2500L);
+                sp.setDeltaMovement(Vec3.ZERO);
+                sp.getInventory().clearContent();
+                for (EquipmentSlot slot : EquipmentSlot.values()) sp.setItemSlot(slot, ItemStack.EMPTY);
+                var arenaBox = new net.minecraft.world.phys.AABB(base).inflate(45.0);
+                for (var ent : sl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, arenaBox, e -> e != sp)) {
+                    ent.discard();
+                }
+                sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, 0.0f);
+                for (int dx = -8; dx <= 8; dx++) {
+                    for (int dz = -6; dz <= 10; dz++) {
+                        boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 4 == 0);
+                        sl.setBlock(base.offset(dx, -1, dz),
+                                (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                        for (int dy = 0; dy <= 10; dy++) sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+                Item hit = ArsenalRegistries.item(hid);
+                if (hit != null) {
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(hit));
+                    if ("riot_shield".equals(hid)) sp.startUsingItem(InteractionHand.MAIN_HAND);
+                    else sp.stopUsingItem();
+                }
+                return;
+            }
+            if (arg.startsWith("hand_cycle:")) {
+                String[] parts = arg.substring("hand_cycle:".length()).split(":");
+                String hid = parts[0];
+                int times = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
+                prepareItemUsageStage(sl, sp, base, hid);
+                sp.getInventory().clearContent();
+                Item hit = ArsenalRegistries.item(hid);
+                if (hit != null) {
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(hit));
+                    sp.setShiftKeyDown(true);
+                    for (int i = 0; i < times; i++) {
+                        sp.getCooldowns().removeCooldown(hit);
+                        hit.use(sl, sp, InteractionHand.MAIN_HAND);
+                    }
+                    sp.setShiftKeyDown(false);
+                }
+                return;
+            }
+            if (arg.startsWith("wear_hud:")) {
+                String suitId = arg.substring("wear_hud:".length());
+                prepareItemUsageStage(sl, sp, base, suitId);
+                Item suitItem = ArsenalRegistries.item(suitId);
+                if (suitItem instanceof ArsenalArmorItem armor) {
+                    sp.setItemSlot(armor.getEquipmentSlot(), new ItemStack(armor));
+                    var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                    data.shield = data.maxShield * 0.82f;
+                }
+                return;
+            }
+            if (arg.startsWith("gate_demo:")) {
+                int mode = Integer.parseInt(arg.substring("gate_demo:".length()));
+                prepareItemUsageStage(sl, sp, base, "gate_of_babylon");
+                sp.setXRot(mode == 0 ? 14.0f : 4.0f);
+                ItemStack stack = sp.getMainHandItem();
+                if (!stack.isEmpty()) {
+                    for (int i = 0; i < mode; i++) {
+                        cn.academy.port.arsenal.item.ArsenalGeoItem.cycleMode(stack, 4);
+                    }
+                    sp.getCooldowns().removeCooldown(stack.getItem());
+                    stack.getItem().use(sl, sp, InteractionHand.MAIN_HAND);
+                }
+                return;
+            }
+            if (arg.startsWith("gate_cast:")) {
+                int mode = Integer.parseInt(arg.substring("gate_cast:".length()));
+                ItemStack stack = sp.getMainHandItem();
+                if (!stack.isEmpty()) {
+                    var tag = new net.minecraft.nbt.CompoundTag();
+                    tag.putInt("ArsenalMode", mode);
+                    stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                            net.minecraft.world.item.component.CustomData.of(tag));
+                    sp.getCooldowns().removeCooldown(stack.getItem());
+                    stack.getItem().use(sl, sp, InteractionHand.MAIN_HAND);
+                }
+                return;
+            }
+            if ("shrink_demo".equals(arg)) {
+                prepareItemUsageStage(sl, sp, base, "small_light");
+                sp.setXRot(5.0f);
+                sp.getCooldowns().removeCooldown(sp.getMainHandItem().getItem());
+                sp.getMainHandItem().getItem().use(sl, sp, InteractionHand.MAIN_HAND);
+                return;
+            }
+            if ("gravity_demo".equals(arg)) {
+                prepareItemUsageStage(sl, sp, base, "gravity_gun");
+                sp.setXRot(6.0f);
+                sp.getCooldowns().removeCooldown(sp.getMainHandItem().getItem());
+                sp.getMainHandItem().getItem().use(sl, sp, InteractionHand.MAIN_HAND);
+                return;
+            }
 
             switch (arg) {
                 case "stage_plaza" -> {
@@ -1233,6 +1332,7 @@ public final class ArsenalShowcaseQa {
             sp.stopRiding();
             sl.setDayTime(2500L);
             sl.setWeatherParameters(6000, 0, false, false);
+            sl.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
             sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             sp.removeAllEffects();
             sp.setShiftKeyDown(false);
@@ -1613,6 +1713,21 @@ public final class ArsenalShowcaseQa {
                 return;
             }
 
+            if ("lightsaber".equals(itemId)) {
+                var nearest = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(6.0), e -> e != sp)
+                        .stream()
+                        .min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(sp)))
+                        .orElse(null);
+                if (nearest != null) {
+                    item.hurtEnemy(stack, nearest, sp);
+                    nearest.hurt(sl.damageSources().playerAttack(sp), 18.0f);
+                }
+                sp.getCooldowns().removeCooldown(item);
+                sp.setShiftKeyDown(true);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                sp.setShiftKeyDown(false);
+                return;
+            }
             if (spec.baseDamage() > 20.0 || "frying_pan".equals(itemId) || "red_brick".equals(itemId)
                     || "arc_baton".equals(itemId) || "kihara_gauntlet".equals(itemId)) {
                 var nearest = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(6.0), e -> e != sp)
@@ -1658,6 +1773,30 @@ public final class ArsenalShowcaseQa {
                 sp.teleportTo(sl, 0.5, 64.0, 7.5, 0.0f, 0.0f);
                 sl.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
                         0.5, 65.0, 7.5, 28, 0.4, 0.8, 0.4, 0.08);
+                return;
+            }
+            if ("lightsaber".equals(itemId)) {
+                ItemStack st = sp.getMainHandItem();
+                sp.swing(InteractionHand.MAIN_HAND, true);
+                sp.setShiftKeyDown(true);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                sp.setShiftKeyDown(false);
+                var nearest = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(6.0), e -> e != sp)
+                        .stream()
+                        .min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(sp)))
+                        .orElse(null);
+                if (nearest != null && !st.isEmpty()) {
+                    item.hurtEnemy(st, nearest, sp);
+                }
+                return;
+            }
+            if ("gate_of_babylon".equals(itemId)) {
+                sp.swing(InteractionHand.MAIN_HAND, true);
+                sp.setShiftKeyDown(true);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                sp.setShiftKeyDown(false);
+                sp.getCooldowns().removeCooldown(item);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
                 return;
             }
             if (REC_REPEAT_ACT2.contains(itemId)) {

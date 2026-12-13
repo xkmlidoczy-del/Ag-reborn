@@ -59,6 +59,7 @@ public final class ArsenalClientInit {
         installBridges();
         NeoForge.EVENT_BUS.addListener(ArsenalWorldVfxRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(UnderLineHudOverlay::onRenderGui);
+        NeoForge.EVENT_BUS.addListener(ArsenalHandPoseHandler::onRenderPlayerPre);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             ArsenalWorldVfxRenderer.clearAll();
             UnderLineHudOverlay.clearAll();

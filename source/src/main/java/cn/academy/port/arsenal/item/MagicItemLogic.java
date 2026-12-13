@@ -78,6 +78,8 @@ public final class MagicItemLogic {
                     float bonus = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * 0.35, attacker, target);
                     target.invulnerableTime = 0;
                     if (attacker instanceof Player p) target.hurt(sl.damageSources().playerAttack(p), bonus);
+                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.8f, 14, 0xFFD04A, 0xFFF7D6);
+                    ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 3.0f, 14, 0xFFD04A, 0xFF8C2A);
                 }
             }
             default -> {}
@@ -150,6 +152,7 @@ public final class MagicItemLogic {
                     player.removeEffect(MobEffects.WITHER);
                     player.removeEffect(MobEffects.WEAKNESS);
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 1));
+                    ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", player.position().add(0, 0.9, 0), player.position().add(0, 0.9, 0), 2.2f, 20, 0xFFD858, 0x7AE8FF);
                     sl.playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 0.9f, 1.1f);
                 }
                 return true;
@@ -225,7 +228,10 @@ public final class MagicItemLogic {
                 for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, beam, e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
                     if (foe.getBoundingBox().inflate(1.3).clip(start, end).isEmpty()) continue;
                     int foeTier = BioHumArsenalBridge.getTierRank(foe);
-                    double scale = 1.0 + Math.min(3.5, foeTier * 0.55); // scales vs strong foes, still capped by ArsenalBalanceCap!
+                    int stacks = foe.getPersistentData().getInt("ArsenalBlastingStacks");
+                    int nextStacks = Math.min(3, stacks + 1);
+                    foe.getPersistentData().putInt("ArsenalBlastingStacks", nextStacks);
+                    double scale = 1.0 + Math.min(3.5, foeTier * 0.55) + nextStacks * 0.25; // scales with threat & cognitive stacks, strictly capped by ArsenalBalanceCap!
                     float dmg = ArsenalBalanceCap.clampDamage(cn.academy.port.arsenal.ArsenalTier.MK_III, spec.baseDamage() * scale, player, foe);
                     float sh = BioHumArsenalBridge.getHumShield(foe);
                     if (sh > 0) {
@@ -233,6 +239,7 @@ public final class MagicItemLogic {
                     }
                     foe.invulnerableTime = 0;
                     foe.hurt(sl.damageSources().indirectMagic(player, player), dmg);
+                    ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", foe.getBoundingBox().getCenter(), foe.getBoundingBox().getCenter().add(0, 1.2, 0), 1.6f + nextStacks * 0.4f, 18, 0xFF4238, 0xFFD858);
                 }
                 ArsenalPayloads.broadcastVfx(sl, "BLASTING_SHOCK", start, end, 2.2f, 20, 0xF5F2E8, 0xFFD858);
                 sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8f, 1.35f);

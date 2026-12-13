@@ -1,5 +1,7 @@
 package cn.academy.port.arsenal.entity;
 
+import cn.academy.port.arsenal.ArsenalBalanceCap;
+import cn.academy.port.arsenal.ArsenalPayloads;
 import cn.academy.port.arsenal.ArsenalRegistries;
 import cn.academy.port.arsenal.PlayerArsenalData;
 import cn.academy.port.arsenal.compat.BioHumArsenalBridge;
@@ -313,6 +315,75 @@ public class ArsenalFieldEntity extends Entity implements GeoEntity {
                 }
                 for (Player ally : sl.getEntitiesOfClass(Player.class, box, Entity::isAlive)) {
                     ally.getPersistentData().putLong("Arsenal999BubbleProtectedUntil", now + 10L);
+                }
+            }
+            case "enkidu_chains" -> {
+                if (linkedEntityUuid == null) {
+                    discard();
+                    return;
+                }
+                Entity rawTarget = sl.getEntity(linkedEntityUuid);
+                if (!(rawTarget instanceof LivingEntity target) || !target.isAlive()) {
+                    discard();
+                    return;
+                }
+                setPos(target.getX(), target.getY() + target.getBbHeight() * 0.4, target.getZ());
+                int rank = BioHumArsenalBridge.getTierRank(target);
+                if (rank <= 5) {
+                    target.setDeltaMovement(0.0, Math.max(0.0, 0.04 * (target.getY() < getY() + 0.4 ? 1 : -1)), 0.0);
+                    target.hurtMarked = true;
+                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 8));
+                } else {
+                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                            ArsenalBalanceCap.clampControlTicksAgainstTarget(target, 20), 2));
+                    if (tickCount % 4 == 0) BioHumArsenalBridge.tryInterruptCast(target, 6);
+                }
+                if (tickCount % 6 == 0) {
+                    sl.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(),
+                            4, 0.4, 0.4, 0.4, 0.02);
+                }
+            }
+            case "babylon_defense" -> {
+                Player owner = ownerUuid == null ? null : sl.getPlayerByUUID(ownerUuid);
+                if (owner == null || !owner.isAlive()) {
+                    discard();
+                    return;
+                }
+                setPos(owner.getX(), owner.getY() + 1.2, owner.getZ());
+                // Intercept hostile incoming projectiles automatically with golden intercept beams!
+                for (Projectile pr : sl.getEntitiesOfClass(Projectile.class, new AABB(position(), position()).inflate(5.4),
+                        p -> p.isAlive() && !p.onGround() && !(p.getOwner() instanceof Player))) {
+                    ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", position().add(0, 0.6, 0), pr.position(), 0.6f, 8, 0xFFE656, 0xFFFFFF);
+                    sl.sendParticles(ParticleTypes.CRIT, pr.getX(), pr.getY(), pr.getZ(), 6, 0.1, 0.1, 0.1, 0.06);
+                    pr.discard();
+                }
+                // Counter-stab close threats every 14 ticks
+                if (tickCount % 14 == 0) {
+                    LivingEntity foe = sl.getEntitiesOfClass(LivingEntity.class, new AABB(position(), position()).inflate(5.5),
+                                    e -> e != owner && e.isAlive() && !e.isAlliedTo(owner))
+                            .stream().findFirst().orElse(null);
+                    if (foe != null) {
+                        var sp = cn.academy.port.arsenal.ArsenalCatalog.get("gate_of_babylon");
+                        float dmg = sp != null ? ArsenalBalanceCap.clampDamage(sp.tier(), sp.baseDamage() * 0.18, owner, foe) : 120.0f;
+                        foe.invulnerableTime = 0;
+                        foe.hurt(sl.damageSources().playerAttack(owner), dmg);
+                        ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", position().add(0, 0.8, 0), foe.getBoundingBox().getCenter(), 0.7f, 10, 0xFFE856, 0xFFAC28);
+                    }
+                }
+            }
+            case "elder_lumos" -> {
+                Player owner = ownerUuid == null ? null : sl.getPlayerByUUID(ownerUuid);
+                if (owner == null || !owner.isAlive()) {
+                    discard();
+                    return;
+                }
+                Vec3 orb = owner.getEyePosition().add(-owner.getLookAngle().z * 0.55, 0.45, owner.getLookAngle().x * 0.55);
+                setPos(orb.x, orb.y, orb.z);
+                if (tickCount % 5 == 0) {
+                    sl.sendParticles(ParticleTypes.END_ROD, orb.x, orb.y, orb.z, 2, 0.08, 0.08, 0.08, 0.01);
+                }
+                if (tickCount % 20 == 0) {
+                    owner.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 260, 0, true, false));
                 }
             }
             default -> {}

@@ -84,11 +84,22 @@ public final class ArsenalPayloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    public record ShieldSync(double shield, double maxShield) implements CustomPacketPayload {
+    public record ShieldSync(double shield, double maxShield, int drPercent, String suitId, int skillCooldownTicks)
+            implements CustomPacketPayload {
+        public ShieldSync(double shield, double maxShield) {
+            this(shield, maxShield, 0, "", 0);
+        }
+
         public static final Type<ShieldSync> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("academy", "arsenal_shield"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ShieldSync> CODEC = StreamCodec.of(
-                (buf, p) -> { buf.writeDouble(p.shield); buf.writeDouble(p.maxShield); },
-                buf -> new ShieldSync(buf.readDouble(), buf.readDouble())
+                (buf, p) -> {
+                    buf.writeDouble(p.shield);
+                    buf.writeDouble(p.maxShield);
+                    buf.writeVarInt(p.drPercent);
+                    buf.writeUtf(p.suitId == null ? "" : p.suitId, 48);
+                    buf.writeVarInt(p.skillCooldownTicks);
+                },
+                buf -> new ShieldSync(buf.readDouble(), buf.readDouble(), buf.readVarInt(), buf.readUtf(48), buf.readVarInt())
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

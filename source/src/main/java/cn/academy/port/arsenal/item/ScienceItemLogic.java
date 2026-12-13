@@ -78,12 +78,14 @@ public final class ScienceItemLogic {
                 CompoundTag tag = cd == null ? new CompoundTag() : cd.copyTag();
                 tag.putInt("DrillHeat", Math.min(20, tag.getInt("DrillHeat") + 2));
                 stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition().add(0, -0.15, 0), Vec3.atCenterOf(pos), 0.7f, 8, 0xFF9428, 0xFFEE88);
                 if (ArsenalGeoItem.getMode(stack, 2) == 1) {
                     mineAreaSafe(sl, player, stack, pos, 1, false, false);
                 }
             }
             case "laser_multitool" -> {
                 int mode = ArsenalGeoItem.getMode(stack, 3); // 0->1x1, 1->3x3, 2->5x5
+                ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition().add(0, -0.15, 0), Vec3.atCenterOf(pos), 0.85f, 10, 0x38E8FF, 0xFFFFFF);
                 mineAreaSafe(sl, player, stack, pos, mode, true, false);
             }
             case "phase_deconstructor" -> mineAreaSafe(sl, player, stack, pos, 3, true, true);
@@ -106,6 +108,8 @@ public final class ScienceItemLogic {
                 target.push(push.x, 0.25, push.z);
                 target.hurtMarked = true;
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1.0, target.getZ(), 12, 0.3, 0.4, 0.3, 0.08);
+                ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 1.4f, 10, 0x42D8FF, 0xFFFFFF);
+                ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 2.2f, 10, 0x42D8FF, 0xFFFFFF);
             }
             case "kihara_gauntlet" -> {
                 // Kihara pull-back counter: ignores standard vector reflection & pierces shield!
@@ -128,6 +132,7 @@ public final class ScienceItemLogic {
 
     public static boolean onInteractEntity(ServerLevel sl, Player player, LivingEntity target, ItemStack stack, InteractionHand hand, ArsenalSpec spec) {
         if ("nano_medgun".equals(spec.id())) {
+            ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition().add(0, -0.15, 0), target.getBoundingBox().getCenter(), 0.9f, 12, 0x44FF9C, 0xD8FFE8);
             healWithNanoMedgun(sl, target);
             player.getCooldowns().addCooldown(stack.getItem(), spec.cooldownTicks());
             return true;
@@ -235,6 +240,9 @@ public final class ScienceItemLogic {
                 ItemStack off = player.getOffhandItem();
                 if (!off.isEmpty() && off.isDamaged()) {
                     off.setDamageValue(Math.max(0, off.getDamageValue() - 45));
+                    ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", player.getEyePosition().add(0, -0.2, 0),
+                            player.getEyePosition().add(player.getLookAngle().scale(0.8)), 0.7f, 10, 0xFFA838, 0x56E8FF);
+                    ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 1.2f, 10, 0xFFA838, 0xFFFFFF);
                     sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.5f, 1.5f);
                     return true;
                 }
@@ -269,6 +277,7 @@ public final class ScienceItemLogic {
             }
             case "mag_picker" -> {
                 vacuumDropsAndXp(sl, player, 10.0);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.position().add(0, 1.0, 0), player.position().add(0, 1.0, 0), 8.0f, 16, 0x44D6FF, 0xFFFFFF);
                 return true;
             }
             case "agr_beam" -> {
@@ -573,6 +582,7 @@ public final class ScienceItemLogic {
         target.removeEffect(MobEffects.WITHER);
         target.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1));
         sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + 1.0, target.getZ(), 12, 0.35, 0.4, 0.35, 0.05);
+        ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", target.position().add(0, 0.9, 0), target.position().add(0, 0.9, 0), 1.8f, 16, 0x44FF9C, 0xFFFFFF);
     }
 
     public static void vacuumDropsAndXp(ServerLevel sl, Player player, double radius) {
@@ -631,6 +641,7 @@ public final class ScienceItemLogic {
             }
         }
         sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.25, 0.25, 0.25, 0.03);
+        ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition().add(0, -0.15, 0), Vec3.atCenterOf(pos), 0.75f, 10, 0xFF9428, 0x56E8FF);
         return true;
     }
 
@@ -757,6 +768,8 @@ public final class ScienceItemLogic {
             }
         }
         if (placed > 0) {
+            ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition().add(0, -0.15, 0), Vec3.atCenterOf(origin), 1.0f, 14, 0x48D8FF, 0xFFFFFF);
+            ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", Vec3.atBottomCenterOf(origin), Vec3.atBottomCenterOf(origin).add(0, 2.5, 0), 3.0f, 16, 0x48D8FF, 0x90FFE8);
             sl.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5f, 1.6f);
             return true;
         }
@@ -785,6 +798,9 @@ public final class ScienceItemLogic {
                     }
                 }
             }
+        }
+        if (ops > 0) {
+            ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", Vec3.atCenterOf(center), Vec3.atCenterOf(center), 4.0f, 16, 0xFFA838, 0x48D8FF);
         }
         return ops > 0;
     }

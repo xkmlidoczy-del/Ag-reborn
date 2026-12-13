@@ -61,7 +61,57 @@ public final class ArsenalEntityRenderers {
 
             poseStack.pushPose();
             float spin = time * 28.0f;
-            if ("ident_disc".equals(beh) || "vibranium_shield".equals(beh) || "rebellion_spin".equals(beh) || "slippers".equals(beh)) {
+            if ("babylon_blade".equals(beh)) {
+                int elem = entity.elementTag();
+                int glowRgb = switch (elem) {
+                    case 1 -> 0x62E8FF;
+                    case 2 -> 0xFFE656;
+                    case 3 -> 0xFF6A28;
+                    default -> 0xFFD856;
+                };
+                int delay = entity.launchDelay();
+                int stuck = entity.stuckTicks();
+                if (delay > 0) {
+                    // Emerging from golden Babylon portal gate!
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.25, 0.0);
+                    poseStack.mulPose(Axis.YP.rotationDegrees(-Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.0f, 0.56f, 20, 0xC87806, 0.78f * fade, time * 1.5f);
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.0f, 0.28f, 18, 0x220E00, 0.88f * fade, -time * 2.0f);
+                    ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.64f, 0xFFD228, 0.94f * fade, -time * 5.0f);
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.44f, 0.66f, 22, glowRgb, 0.65f * fade, time * 6.0f);
+                    poseStack.popPose();
+                } else if (stuck > 0) {
+                    // Planted glowing sword forest in ground
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.04, 0.0);
+                    ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.52f, glowRgb, 0.85f * fade, time * 3.0f);
+                    poseStack.popPose();
+                    poseStack.mulPose(Axis.YP.rotationDegrees((entity.getId() * 53) % 360));
+                    poseStack.mulPose(Axis.XP.rotationDegrees(165.0f)); // Hilt up, blade buried angled into soil!
+                    poseStack.scale(0.82f, 0.82f, 0.82f);
+                    super.render(entity, entityYaw, partialTick, poseStack, bufferSource, LightTexture.FULL_BRIGHT);
+                    poseStack.popPose();
+                    return;
+                } else {
+                    // High-speed golden trail ribbon along velocity vector!
+                    Vec3 vel = entity.getDeltaMovement();
+                    if (vel.lengthSqr() > 1e-4) {
+                        Vec3 dir = vel.normalize();
+                        Matrix4f mat = poseStack.last().pose();
+                        int tr = (glowRgb >> 16) & 0xFF, tg = (glowRgb >> 8) & 0xFF, tb = glowRgb & 0xFF;
+                        ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureTranslucentLayer()),
+                                mat, dir.scale(-2.1), dir.scale(0.4), 0.11f, tr, tg, tb, Math.round(195 * fade));
+                        ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureAdditiveLayer()),
+                                mat, dir.scale(-1.5), dir.scale(0.5), 0.05f, 255, 245, 195, Math.round(235 * fade));
+                    }
+                }
+                // Orient +Y sword nose-forward along flight yaw & pitch
+                poseStack.mulPose(Axis.YP.rotationDegrees(-Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
+                poseStack.mulPose(Axis.XP.rotationDegrees(90.0f + Mth.lerp(partialTick, entity.xRotO, entity.getXRot())));
+                poseStack.scale(0.82f, 0.82f, 0.82f);
+            } else if ("ident_disc".equals(beh) || "vibranium_shield".equals(beh) || "rebellion_spin".equals(beh) || "slippers".equals(beh)) {
                 poseStack.mulPose(Axis.YP.rotationDegrees(spin));
             } else {
                 poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, entity.yRotO, entity.getYRot()) - 90.0f));
@@ -85,9 +135,9 @@ public final class ArsenalEntityRenderers {
                     Vec3 p0 = dir.scale(-0.65);
                     Vec3 p1 = dir.scale(0.45);
                     Matrix4f mat = poseStack.last().pose();
-                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(AgEffectMaterials.tubeLayer()),
+                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureAdditiveLayer()),
                             mat, p0, p1, 0.055f, 240, 252, 255, Math.round(235 * fade));
-                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(AgEffectMaterials.tubeSoftLayer()),
+                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureTranslucentLayer()),
                             mat, p0.scale(1.25), p1.scale(1.1), 0.135f, r1, g1, b1, Math.round(165 * fade));
                     poseStack.popPose();
                     yield true;
@@ -97,15 +147,15 @@ public final class ArsenalEntityRenderers {
                     poseStack.translate(0.0, 0.25, 0.0);
                     // Dark abyss sphere core + tilted swirling accretion disk
                     ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource,
-                            AgEffectMaterials.impactTranslucentLayer(), 0.42f, 16, 8, 0x160524, 0.92f * fade);
+                            ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.42f, 16, 8, 0x160524, 0.92f * fade);
                     poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
                     ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource,
-                            AgEffectMaterials.impactTranslucentLayer(), 0.42f, 16, 8, 0x160524, 0.92f * fade);
+                            ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.42f, 16, 8, 0x160524, 0.92f * fade);
                     poseStack.mulPose(Axis.XP.rotationDegrees(-162.0f));
                     ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                            AgEffectMaterials.fx4FlowLayer(), 0.44f, 1.05f, 28, 0xA848FF, 0.78f * fade, time * 14.0f);
+                            ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.44f, 1.05f, 28, 0xA848FF, 0.78f * fade, time * 14.0f);
                     ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                            AgEffectMaterials.tubeLayer(), 0.38f, 0.56f, 24, 0x5CE8FF, 0.85f * fade, -time * 10.0f);
+                            ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.38f, 0.56f, 24, 0x5CE8FF, 0.85f * fade, -time * 10.0f);
                     poseStack.popPose();
                     yield true;
                 }
@@ -114,21 +164,20 @@ public final class ArsenalEntityRenderers {
                     poseStack.translate(0.0, 0.15, 0.0);
                     poseStack.mulPose(Axis.YP.rotationDegrees(time * 22.0f));
                     ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                            AgEffectMaterials.fx4HoloLayer(), 0.10f, 0.62f, 20, 0x7CEBFF, 0.80f * fade, time * 8.0f);
+                            ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.10f, 0.62f, 20, 0x7CEBFF, 0.80f * fade, time * 8.0f);
                     poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
                     ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                            AgEffectMaterials.tubeLayer(), 0.36f, 0.54f, 18, 0xE6FAFF, 0.72f * fade, -time * 12.0f);
+                            ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.36f, 0.54f, 18, 0xE6FAFF, 0.72f * fade, -time * 12.0f);
                     poseStack.popPose();
                     yield true;
                 }
                 case "lotus_bolt" -> {
                     poseStack.pushPose();
                     poseStack.translate(0.0, 0.18, 0.0);
-                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                            AgEffectMaterials.glyphLayer(), 0.06f, 0.52f, 20, 0xFF7838, 0.86f * fade, time * 12.0f);
+                    ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.56f, 0xFF7838, 0.88f * fade, time * 12.0f);
                     poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
                     ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                            AgEffectMaterials.tubeLayer(), 0.12f, 0.42f, 20, 0xFFE27A, 0.84f * fade, -time * 15.0f);
+                            ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.12f, 0.42f, 20, 0xFFE27A, 0.84f * fade, -time * 15.0f);
                     poseStack.popPose();
                     yield true;
                 }
@@ -158,13 +207,13 @@ public final class ArsenalEntityRenderers {
                         double ang = -Math.PI * 0.42 + (Math.PI * 0.84 * i) / segs;
                         arc[i] = new Vec3(Math.sin(ang) * span, 0.0, Math.cos(ang) * 0.65 - 0.25);
                     }
-                    VertexConsumer outerVc = bufferSource.getBuffer(AgEffectMaterials.fx4FlowLayer());
+                    VertexConsumer outerVc = bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureTranslucentLayer());
                     for (int i = 0; i < segs; i++) {
                         float taper = Mth.sin((float) Math.PI * ((i + 0.5f) / segs));
                         ArsenalWorldVfxRenderer.emitShaderTube(outerVc, mat, arc[i], arc[i + 1],
                                 0.05f + 0.16f * taper, r1, g1, b1, Math.round(210 * fade));
                     }
-                    VertexConsumer coreVc = bufferSource.getBuffer(AgEffectMaterials.tubeLayer());
+                    VertexConsumer coreVc = bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureAdditiveLayer());
                     for (int i = 0; i < segs; i++) {
                         float taper = Mth.sin((float) Math.PI * ((i + 0.5f) / segs));
                         ArsenalWorldVfxRenderer.emitShaderTube(coreVc, mat, arc[i], arc[i + 1],
@@ -238,19 +287,61 @@ public final class ArsenalEntityRenderers {
 
                 // Layer 1: Dark dimensional abyss interior disc
                 ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                        AgEffectMaterials.impactTranslucentLayer(), 0.0f, 0.72f, 32, coreRgb, 0.86f * camFade, time * 1.5f);
+                        ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.0f, 0.72f, 32, coreRgb, 0.88f * camFade, time * 1.5f);
                 // Layer 2: Counter-rotating organic plasma swirl vortex (pure blue/orange without green shift)
                 ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                        AgEffectMaterials.impactAdditiveLayer(), 0.16f, 0.80f, 32, midRgb, 0.56f * camFade, -time * 5.2f);
+                        ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.16f, 0.80f, 32, midRgb, 0.62f * camFade, -time * 5.2f);
                 // Layer 3: Inner dimensional spiral glyph rings
-                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                        AgEffectMaterials.glyphLayer(), 0.36f, 0.78f, 28, outerRgb, 0.74f * camFade, time * 4.0f);
+                ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.82f, outerRgb, 0.84f * camFade, time * 4.0f);
                 // Layer 4: High-energy crisp plasma rim
                 ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                        AgEffectMaterials.tubeLayer(), 0.74f, 0.94f, 36, outerRgb, 0.84f * camFade, time * 6.5f);
+                        ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.74f, 0.96f, 36, outerRgb, 0.84f * camFade, time * 6.5f);
                 ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
-                        AgEffectMaterials.tubeSoftLayer(), 0.88f, 1.06f, 32, midRgb, 0.44f * camFade, -time * 3.8f);
+                        ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.88f, 1.06f, 32, midRgb, 0.48f * camFade, -time * 3.8f);
                 poseStack.popPose();
+                return;
+            }
+
+            if ("enkidu_chains".equals(kind)) {
+                Matrix4f mat = poseStack.last().pose();
+                Vec3 center = new Vec3(0, 0.85, 0);
+                for (int i = 0; i < 6; i++) {
+                    double ang = (Math.PI * 2.0 * i) / 6.0 + time * 0.06;
+                    Vec3 anchor = new Vec3(Math.cos(ang) * 2.6, 1.15 + ((i % 2 == 0) ? 0.8 : -0.4), Math.sin(ang) * 2.6);
+                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureTranslucentLayer()), mat, anchor, center,
+                            0.068f, 228, 152, 16, Math.round(235 * camFade));
+                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureAdditiveLayer()), mat, anchor, center,
+                            0.036f, 255, 224, 72, Math.round(235 * camFade));
+                    poseStack.pushPose();
+                    poseStack.translate(anchor.x, anchor.y, anchor.z);
+                    poseStack.mulPose(Axis.YP.rotationDegrees((float) -Math.toDegrees(ang) + 90.0f));
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.0f, 0.44f, 18, 0xB86A04, 0.76f * camFade, time * 2.0f);
+                    ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.50f, 0xFFD428, 0.92f * camFade, time * 4.0f);
+                    poseStack.popPose();
+                }
+                return;
+            }
+            if ("babylon_defense".equals(kind)) {
+                for (int i = 0; i < 6; i++) {
+                    double ang = (Math.PI * 2.0 * i) / 6.0 + time * 0.08;
+                    double gx = Math.cos(ang) * 1.85;
+                    double gz = Math.sin(ang) * 1.85;
+                    poseStack.pushPose();
+                    poseStack.translate(gx, 0.25 + 0.18 * Mth.sin(time * 0.2f + i), gz);
+                    poseStack.mulPose(Axis.YP.rotationDegrees((float) -Math.toDegrees(ang) + 90.0f));
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.0f, 0.42f, 18, 0xC87806, 0.76f * camFade, time * 1.5f);
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.0f, 0.22f, 16, 0x220E00, 0.88f * camFade, -time * 2.0f);
+                    ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.48f, 0xFFD228, 0.92f * camFade, -time * 5.0f + i * 22f);
+                    poseStack.popPose();
+                }
+                return;
+            }
+            if ("elder_lumos".equals(kind)) {
+                ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.24f, 12, 6, 0xFFF6C4, 0.92f * camFade);
+                poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
+                ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureAdditiveLayer(), 0.24f, 12, 6, 0xFFF6C4, 0.92f * camFade);
                 return;
             }
 
@@ -259,18 +350,23 @@ public final class ArsenalEntityRenderers {
             super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
             poseStack.popPose();
 
-            if ("anywhere_door".equals(kind)) {
+            if ("hiraishin_kunai".equals(kind)) {
+                poseStack.pushPose();
+                poseStack.translate(0.0, 0.08, 0.0);
+                ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, 0.68f, 0xFFE256, 0.88f * camFade, time * 3.8f);
+                poseStack.popPose();
+            } else if ("anywhere_door".equals(kind)) {
                 poseStack.pushPose();
                 poseStack.translate(0.0, 1.12, 0.0);
                 poseStack.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
                 poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
                 poseStack.scale(0.62f, 1.0f, 1.05f);
-                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4HoloLayer(), 0.05f, 0.78f, 24, 0x98DCFF, 0.45f * camFade, time * 2.2f);
+                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.05f, 0.78f, 24, 0x98DCFF, 0.45f * camFade, time * 2.2f);
                 poseStack.popPose();
             } else if ("plastic_chair".equals(kind) && !entity.getPassengers().isEmpty()) {
                 poseStack.pushPose();
                 poseStack.translate(0.0, 0.06, 0.0);
-                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4FlowLayer(), 0.95f, 1.45f, 28, 0x9CEBFF, 0.42f * camFade, time * 3.6f);
+                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), 0.95f, 1.45f, 28, 0x9CEBFF, 0.42f * camFade, time * 3.6f);
                 poseStack.popPose();
             } else if ("shield_pylon".equals(kind) || "aim_jammer".equals(kind) || "phase_anchor".equals(kind)
                     || "opila_seal".equals(kind) || "cathedral_choir".equals(kind) || "cube999_bubble".equals(kind)
@@ -285,10 +381,13 @@ public final class ArsenalEntityRenderers {
                 };
                 poseStack.pushPose();
                 poseStack.translate(0.0, 0.06, 0.0);
-                RenderType ringType = isMagic ? AgEffectMaterials.glyphLayer() : AgEffectMaterials.fx4HoloLayer();
-                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ringType, r - 0.22f, r, 36, rgb, 0.62f * camFade, time * 1.5f);
+                if (isMagic) {
+                    ArsenalWorldVfxRenderer.drawGlyphQuad(poseStack, bufferSource, r, rgb, 0.72f * camFade, time * 1.5f);
+                } else {
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureAdditiveLayer(), r - 0.22f, r, 36, rgb, 0.62f * camFade, time * 1.5f);
+                }
                 if (r >= 4.0f) {
-                    ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource, AgEffectMaterials.impactTranslucentLayer(), r, 18, 8, rgb, 0.16f * camFade);
+                    ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource, ArsenalWorldVfxRenderer.pureTranslucentLayer(), r, 18, 8, rgb, 0.16f * camFade);
                 }
                 poseStack.popPose();
             }

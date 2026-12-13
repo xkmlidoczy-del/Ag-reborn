@@ -1,6 +1,5 @@
 package cn.academy.port.arsenal.item;
 
-import cn.academy.port.arsenal.ArsenalBalanceCap;
 import cn.academy.port.arsenal.ArsenalRenderBridge;
 import cn.academy.port.arsenal.ArsenalSpec;
 import java.util.List;
@@ -13,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -33,7 +33,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * 3D Wearable GeckoLib Armor/Exosuit/Wing/Curio item.
- * Renders BOTH in 3D on the player's body AND in 3D in hand, GUI, and display stands.
+ * Grants real, distinct 1.21.1 vanilla attribute modifiers (safe from 1024/30/20 clamp)
+ * paired with independent AIM energy shield & percentage DR in ArsenalCombatEvents.
  */
 public class ArsenalArmorItem extends ArmorItem implements GeoItem {
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
@@ -52,6 +53,69 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
         };
     }
 
+    public static double damageReductionFraction(String id) {
+        return switch (id) {
+            case "aaa_exosuit" -> 0.40;
+            case "saint_regalia" -> 0.38;
+            case "dm_wings_rig", "hi_nu_shield_wing", "kamen_belt" -> 0.25;
+            case "vector_pack", "cloak_of_levitation" -> 0.20;
+            case "powered_suit" -> 0.15;
+            case "optic_cloak" -> 0.12;
+            case "invis_cloak" -> 0.10;
+            case "puritan_coat", "sonic_shoes" -> 0.08;
+            case "bamboo_copter", "stealth_box", "slippers" -> 0.05;
+            case "tac_goggles" -> 0.04;
+            default -> 0.0;
+        };
+    }
+
+    public static boolean hasActiveUltimate(String id) {
+        return "vector_pack".equals(id) || "powered_suit".equals(id) || "dm_wings_rig".equals(id)
+                || "aaa_exosuit".equals(id) || "saint_regalia".equals(id)
+                || "hi_nu_shield_wing".equals(id) || "kamen_belt".equals(id);
+    }
+
+    private record ArmorStats(
+            double armor, double tough, double maxHp,
+            double atkDmg, double atkSpdMult, double moveMult,
+            double jumpMult, double stepHeight, double safeFall,
+            double fallMultDelta, double sneakBonus, double reachAdd,
+            double knockRes, double expKnockRes, double burnMultDelta,
+            double subMineMult, double breakSpdMult
+    ) {
+        static ArmorStats of(double arm, double tgh, double hp) {
+            return new ArmorStats(arm, tgh, hp, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        }
+    }
+
+    private static ArmorStats statsFor(ArsenalSpec spec) {
+        return switch (spec.id()) {
+            case "tac_goggles" -> new ArmorStats(4, 1, 6, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0.40, 0);
+            case "bamboo_copter" -> new ArmorStats(5, 2, 10, 0, 0, 0.15, 0, 0, 20.0, -1.0, 0, 0, 0, 0, 0, 0, 0);
+            case "stealth_box" -> new ArmorStats(4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0, 0.20, 0, 0, 0, 0);
+            case "puritan_coat" -> new ArmorStats(6, 2, 12, 0, 0, 0.10, 0, 0, 0, 0, 0, 0, 0.15, 0, -0.50, 0, 0);
+            case "invis_cloak" -> new ArmorStats(8, 4, 20, 0, 0, 0.15, 0, 0, 6.0, -0.50, 0.65, 0, 0.15, 0, 0, 0, 0);
+            case "optic_cloak" -> new ArmorStats(12, 6, 40, 2.0, 0.15, 0.18, 0, 0, 4.0, -0.30, 0.80, 0, 0.25, 0, 0, 0, 0);
+            case "powered_suit" -> new ArmorStats(16, 10, 80, 8.0, 0.10, 0.08, 0.25, 0.6, 8.0, -0.45, 0, 0.5, 0.60, 0.80, 0, 0, 0.35);
+            case "vector_pack" -> new ArmorStats(16, 10, 90, 4.0, 0.20, 0.28, 0.45, 0.6, 28.0, -1.0, 0, 0, 0.45, 0.30, 0, 0, 0);
+            case "dm_wings_rig" -> new ArmorStats(18, 12, 120, 12.0, 0.25, 0.25, 0.35, 0.6, 40.0, -1.0, 0, 1.5, 0.65, 0.50, 0, 0, 0);
+            case "cloak_of_levitation" -> new ArmorStats(16, 10, 100, 4.0, 0.15, 0.22, 0.30, 0.5, 50.0, -1.0, 0, 0.5, 0.50, 0.40, -0.35, 0, 0);
+            case "hi_nu_shield_wing" -> new ArmorStats(18, 12, 110, 10.0, 0.20, 0.20, 0.30, 0.5, 40.0, -1.0, 0, 2.0, 0.75, 0.80, 0, 0, 0);
+            case "aaa_exosuit" -> new ArmorStats(22, 16, 180, 20.0, 0.25, 0.22, 0.35, 1.0, 50.0, -1.0, 0, 2.0, 0.90, 0.90, 0, 0, 0.25);
+            case "saint_regalia" -> new ArmorStats(20, 16, 160, 24.0, 0.45, 0.42, 0.60, 1.0, 50.0, -1.0, 0, 1.5, 0.80, 0.70, -0.60, 0, 0);
+            case "kamen_belt" -> new ArmorStats(16, 12, 120, 16.0, 0.35, 0.35, 0.75, 1.0, 35.0, -1.0, 0, 1.0, 0.70, 0.50, 0, 0, 0);
+            case "slippers" -> new ArmorStats(5, 2, 10, 0, 0.10, 0.18, 0.15, 0, 5.0, -0.60, 0.30, 0, 0, 0, 0, 0, 0);
+            case "sonic_shoes" -> new ArmorStats(7, 3, 16, 0, 0.12, 0.45, 0.30, 1.0, 18.0, -1.0, 0, 0, 0.25, 0, 0, 0, 0);
+            default -> ArmorStats.of(4 + spec.tier().level * 4, 2 + spec.tier().level * 3, 12 + spec.tier().level * 35);
+        };
+    }
+
+    private static void addMod(ItemAttributeModifiers.Builder b, Holder<Attribute> attr, String tag,
+                               double val, AttributeModifier.Operation op, EquipmentSlotGroup grp) {
+        if (Math.abs(val) < 1e-6) return;
+        b.add(attr, new AttributeModifier(ResourceLocation.fromNamespaceAndPath("academy", tag), val, op), grp);
+    }
+
     private static Properties configureArmorProps(Properties props, ArsenalSpec spec) {
         EquipmentSlotGroup grp = switch (spec.armorType()) {
             case HELMET -> EquipmentSlotGroup.HEAD;
@@ -60,33 +124,27 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
             case BOOTS -> EquipmentSlotGroup.FEET;
             default -> EquipmentSlotGroup.ARMOR;
         };
-        double clampedBonusHp = ArsenalBalanceCap.clampBonusMaxHealth(spec.tier(), 20.0, spec.bonusHealth());
-        double armorVal = 4.0 + spec.tier().level * 5.0;
-        double toughVal = 2.0 + spec.tier().level * 4.0;
-        var builder = ItemAttributeModifiers.builder()
-                .add(Attributes.ARMOR, new AttributeModifier(
-                        ResourceLocation.fromNamespaceAndPath("academy", "ars_arm_" + spec.id()),
-                        armorVal, AttributeModifier.Operation.ADD_VALUE), grp)
-                .add(Attributes.ARMOR_TOUGHNESS, new AttributeModifier(
-                        ResourceLocation.fromNamespaceAndPath("academy", "ars_tgh_" + spec.id()),
-                        toughVal, AttributeModifier.Operation.ADD_VALUE), grp);
-        if (clampedBonusHp > 0) {
-            builder.add(Attributes.MAX_HEALTH, new AttributeModifier(
-                    ResourceLocation.fromNamespaceAndPath("academy", "ars_hp_" + spec.id()),
-                    clampedBonusHp, AttributeModifier.Operation.ADD_VALUE), grp);
-        }
-        if (spec.tier().level >= 2) {
-            builder.add(Attributes.KNOCKBACK_RESISTANCE, new AttributeModifier(
-                    ResourceLocation.fromNamespaceAndPath("academy", "ars_kb_" + spec.id()),
-                    Math.min(0.85, 0.20 * spec.tier().level), AttributeModifier.Operation.ADD_VALUE), grp);
-        }
-        if ("puritan_coat".equals(spec.id()) || "sonic_shoes".equals(spec.id()) || "slippers".equals(spec.id())) {
-            double spd = "sonic_shoes".equals(spec.id()) ? 0.38 : 0.10;
-            builder.add(Attributes.MOVEMENT_SPEED, new AttributeModifier(
-                    ResourceLocation.fromNamespaceAndPath("academy", "ars_mspd_" + spec.id()),
-                    spd, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL), grp);
-        }
-        return props.stacksTo(1).attributes(builder.build());
+        String id = spec.id();
+        ArmorStats st = statsFor(spec);
+        var b = ItemAttributeModifiers.builder();
+        addMod(b, Attributes.ARMOR, "ars_arm_" + id, st.armor, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.ARMOR_TOUGHNESS, "ars_tgh_" + id, st.tough, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.MAX_HEALTH, "ars_hp_" + id, st.maxHp, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.ATTACK_DAMAGE, "ars_atk_" + id, st.atkDmg, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.ATTACK_SPEED, "ars_aspd_" + id, st.atkSpdMult, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, grp);
+        addMod(b, Attributes.MOVEMENT_SPEED, "ars_mspd_" + id, st.moveMult, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, grp);
+        addMod(b, Attributes.JUMP_STRENGTH, "ars_jmp_" + id, st.jumpMult, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, grp);
+        addMod(b, Attributes.STEP_HEIGHT, "ars_step_" + id, st.stepHeight, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.SAFE_FALL_DISTANCE, "ars_sfall_" + id, st.safeFall, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.FALL_DAMAGE_MULTIPLIER, "ars_fallm_" + id, st.fallMultDelta, AttributeModifier.Operation.ADD_MULTIPLIED_BASE, grp);
+        addMod(b, Attributes.SNEAKING_SPEED, "ars_sneak_" + id, st.sneakBonus, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.ENTITY_INTERACTION_RANGE, "ars_reach_" + id, st.reachAdd, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.KNOCKBACK_RESISTANCE, "ars_kb_" + id, st.knockRes, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, "ars_ekb_" + id, st.expKnockRes, AttributeModifier.Operation.ADD_VALUE, grp);
+        addMod(b, Attributes.BURNING_TIME, "ars_burn_" + id, st.burnMultDelta, AttributeModifier.Operation.ADD_MULTIPLIED_BASE, grp);
+        addMod(b, Attributes.SUBMERGED_MINING_SPEED, "ars_subm_" + id, st.subMineMult, AttributeModifier.Operation.ADD_MULTIPLIED_BASE, grp);
+        addMod(b, Attributes.BLOCK_BREAK_SPEED, "ars_mine_" + id, st.breakSpdMult, AttributeModifier.Operation.ADD_MULTIPLIED_BASE, grp);
+        return props.stacksTo(1).attributes(b.build());
     }
 
     public ArsenalSpec spec() {
@@ -96,7 +154,6 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        // Active hand abilities on wearable items (e.g., slippers boomerang throw, active dash/salvo when held with shift)
         if ("slippers".equals(spec.id()) && !player.isShiftKeyDown()) {
             if (!level.isClientSide && level instanceof ServerLevel sl) {
                 Phase999ItemLogic.throwBoomerangSlipper(sl, player, spec);
@@ -131,14 +188,12 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
         super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.literal("[" + spec.tier().badge + " · " + spec.track().label + "]").withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("tooltip.academy.arsenal." + spec.id()).withStyle(ChatFormatting.GRAY));
-        if (spec.bonusShield() > 0) {
-            tooltip.add(Component.literal(String.format("· 穿戴赋予独立护盾: +%.0f (总 EHP 硬上限 ≤ %.0f)",
-                    spec.bonusShield(), spec.tier().maxEhp)).withStyle(ChatFormatting.AQUA));
+        double drPct = damageReductionFraction(spec.id()) * 100.0;
+        if (drPct > 0 || spec.bonusShield() > 0) {
+            tooltip.add(Component.literal(String.format("· 穿戴增益: 独立减伤 %.0f%% | AIM护盾 +%.0f (EHP上限≤%.0f)",
+                    drPct, spec.bonusShield(), spec.tier().maxEhp)).withStyle(ChatFormatting.AQUA));
         }
-        String id = spec.id();
-        if ("vector_pack".equals(id) || "powered_suit".equals(id) || "dm_wings_rig".equals(id)
-                || "aaa_exosuit".equals(id) || "saint_regalia".equals(id) || "hi_nu_shield_wing".equals(id)
-                || "kamen_belt".equals(id)) {
+        if (hasActiveUltimate(spec.id())) {
             tooltip.add(Component.literal("· 穿戴后按 [V] 键释放装甲主动大招").withStyle(ChatFormatting.YELLOW));
         }
     }
