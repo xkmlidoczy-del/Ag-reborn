@@ -879,6 +879,7 @@ public final class ArsenalShowcaseQa {
                     });
                 }
                 case "p3_stage_science" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.SCIENCE, "holographic_display");
+                case "p3_stage_magic" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.MAGIC, "arcane_pedestal");
                 default -> {}
             }
         }).join();
@@ -944,7 +945,7 @@ public final class ArsenalShowcaseQa {
             System.out.println("P3_ARMOR " + armorIdx + " " + spec.id() + " " + x + " " + armorRowZ);
             armorIdx++;
         }
-        sp.teleportTo(sl, 0.5, 64.0, -3.0, 0.0f, 0.0f);
+        sp.teleportTo(sl, 0.5, 64.0, -24.0, 0.0f, 0.0f);
     }
 
     private static void placeGalleryGrid(ServerLevel sl, BlockPos base,
