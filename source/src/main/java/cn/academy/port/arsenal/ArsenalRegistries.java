@@ -154,7 +154,7 @@ public final class ArsenalRegistries {
                 if (nextPage == curMenu.page) return;
                 player.openMenu(new SimpleMenuProvider(
                         (cid, inv, p) -> new SpatialStorageMenu(cid, inv, true, nextPage),
-                        Component.literal("量子空间收纳箱 [第 " + (nextPage + 1) + " / 4 页]")
+                        Component.literal("量子空间箱 (" + (nextPage + 1) + "/4)")
                 ), buf -> {
                     buf.writeBoolean(true);
                     buf.writeVarInt(nextPage);

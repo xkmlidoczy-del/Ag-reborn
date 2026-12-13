@@ -226,9 +226,248 @@ public final class ArsenalShowcaseQa {
                         sl.addFreshEntity(getsuga);
                     }
                 }
+                case "live_craft_stage" -> {
+                    // Build clean exhibition + survival manufacturing yard with ALL 17 materials & ALL 10 machines!
+                    sl.setDayTime(1000L);
+                    for (int dx = -20; dx <= 20; dx++) {
+                        for (int dz = -20; dz <= 20; dz++) {
+                            boolean trim = (Math.abs(dx) % 5 == 0) || (Math.abs(dz) % 5 == 0);
+                            sl.setBlock(base.offset(dx, -1, dz),
+                                    (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                            for (int dy = 0; dy <= 10; dy++) {
+                                sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+
+                    // Row A (Z = +7): ALL 17 Crafting Materials mounted on alternating Holographic/Arcane stands!
+                    String[] materials = {
+                            "aim_crystal", "reinforced_alloy", "tactical_chip", "blueprint_chip",
+                            "aim_singularity_em", "aim_singularity_vector", "aim_singularity_dm",
+                            "aim_singularity_thermo", "aim_singularity_imag", "aim_singularity_tree",
+                            "grimoire_page", "phase999_shard",
+                            "arcana_crystal_fire", "arcana_crystal_water", "arcana_crystal_wind",
+                            "arcana_crystal_earth", "arcana_crystal_aether"
+                    };
+                    for (int i = 0; i < materials.length; i++) {
+                        int x = -16 + i * 2;
+                        BlockPos pos = base.offset(x, 0, 7);
+                        String stand = i < 10 ? "holographic_display" : "arcane_pedestal";
+                        sl.setBlock(pos, ArsenalRegistries.block(stand).defaultBlockState(), 3);
+                        if (sl.getBlockEntity(pos) instanceof ArsenalFacilityBlockEntity be) {
+                            Item mat = ArsenalRegistries.item(materials[i]);
+                            if (mat != null) be.setDisplayedStack(new ItemStack(mat));
+                        }
+                    }
+
+                    // Row B (Z = -1): Tier 1-2 Stations + 999 Gacha + Tier 3-4 Multiblock Machines!
+                    String[] smallMachines = {
+                            "aim_assembly_matrix", "singularity_compressor",
+                            "phase999_gacha",
+                            "rune_scribe_desk", "alchemy_astrolabe", "arcana_crucible"
+                    };
+                    int[] smallXs = {-11, -7, 0, 6, 10, 14};
+                    for (int i = 0; i < smallMachines.length; i++) {
+                        BlockPos pos = base.offset(smallXs[i], 0, -1);
+                        sl.setBlock(pos, ArsenalRegistries.block(smallMachines[i]).defaultBlockState(), 3);
+                    }
+
+                    // Row C (Z = -10 & Z = -16): 5x5 Phase Replicator, 9x9 Tree Diagram Forge, 5x5 Astral Altar, 9x9 Sephiroth Forge
+                    BlockPos repPos = base.offset(-9, 0, -10);
+                    sl.setBlock(repPos, ArsenalRegistries.block("phase_replicator").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(20_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                    }
+                    BlockPos treePos = base.offset(-9, 0, -16);
+                    sl.setBlock(treePos, ArsenalRegistries.block("tree_diagram_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(treePos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(50_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                    }
+                    BlockPos altarPos = base.offset(9, 0, -10);
+                    sl.setBlock(altarPos, ArsenalRegistries.block("astral_ritual_altar").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(altarPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                    }
+                    BlockPos sephPos = base.offset(9, 0, -16);
+                    sl.setBlock(sephPos, ArsenalRegistries.block("sephiroth_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(sephPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                    }
+
+                    // Switch player to SURVIVAL & stock exact real survival crafting ingredients for five_over_rail & ascalon_sword!
+                    sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    sp.getInventory().clearContent();
+                    giveRecipeIngredients(sp, "five_over_rail");
+                    giveRecipeIngredients(sp, "ascalon_sword");
+                    sp.getInventory().add(new ItemStack(ArsenalRegistries.item("phase999_shard"), 4));
+                    sp.getInventory().add(new ItemStack(ArsenalRegistries.item("spatial_case"), 1));
+                    sp.teleportTo(sl, -9.0, 64.0, -7.2, 180.0f, 12.0f);
+                }
+                case "live_open_replicator_gui" -> {
+                    BlockPos repPos = base.offset(-9, 0, -10);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.phase_replicator")
+                        ), buf -> {
+                            buf.writeBlockPos(repPos);
+                            buf.writeUtf("phase_replicator", 32);
+                        });
+                    }
+                }
+                case "live_start_survival_crafts" -> {
+                    sp.closeContainer();
+                    // 1. REAL Survival crafting of five_over_rail on Phase Replicator (consumes real survival ingredients!)
+                    BlockPos repPos = base.offset(-9, 0, -10);
+                    boolean repOk = false;
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        repOk = be.startCrafting(sl, sp, "five_over_rail", true);
+                    }
+                    // 2. REAL Survival crafting of ascalon_sword on Astral Ritual Altar (consumes real survival ingredients!)
+                    BlockPos altarPos = base.offset(9, 0, -10);
+                    boolean altarOk = false;
+                    if (sl.getBlockEntity(altarPos) instanceof ArsenalFacilityBlockEntity be) {
+                        altarOk = be.startCrafting(sl, sp, "ascalon_sword", true);
+                    }
+                    // 3. REAL 999 Gacha roll consuming phase999_shard!
+                    BlockPos gachaPos = base.offset(0, 0, -1);
+                    boolean gachaOk = false;
+                    if (sl.getBlockEntity(gachaPos) instanceof ArsenalFacilityBlockEntity be) {
+                        gachaOk = be.startGachaRoll(sl, sp, true);
+                    }
+                    // 4. Also fire Tree Diagram & Sephiroth Apex Forges for visual showcase
+                    if (sl.getBlockEntity(base.offset(-9, 0, -16)) instanceof ArsenalFacilityBlockEntity be) {
+                        be.startCrafting(sl, null, "phase_cleaver", false);
+                    }
+                    if (sl.getBlockEntity(base.offset(9, 0, -16)) instanceof ArsenalFacilityBlockEntity be) {
+                        be.startCrafting(sl, null, "original_grimoire", false);
+                    }
+                    if (!repOk || !altarOk || !gachaOk) {
+                        throw new IllegalStateException("LIVE_CRAFT_FAILED rep=" + repOk + " altar=" + altarOk + " gacha=" + gachaOk);
+                    }
+                    System.out.println("ARSENAL_LIVE_QA_ASSERT survival_craft_started rep=true altar=true gacha=true");
+                }
+                case "live_verify_drops_and_open_spatial" -> {
+                    // Verify real crafted items dropped on ground near machines!
+                    var repDrops = sl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(base.offset(-9, 0, -10)).inflate(4.0),
+                            ie -> ie.getItem().is(ArsenalRegistries.item("five_over_rail")));
+                    var altarDrops = sl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(base.offset(9, 0, -10)).inflate(4.0),
+                            ie -> ie.getItem().is(ArsenalRegistries.item("ascalon_sword")));
+                    System.out.println("ARSENAL_LIVE_QA_ASSERT drops five_over_rail=" + repDrops.size() + " ascalon_sword=" + altarDrops.size());
+                    if (repDrops.isEmpty() || altarDrops.isEmpty()) {
+                        throw new IllegalStateException("Crafted items did not drop! rep=" + repDrops.size() + " altar=" + altarDrops.size());
+                    }
+                    // Open 216-slot Quantum Spatial Case GUI to verify & record!
+                    var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                    data.spatialCase.set(0, new ItemStack(ArsenalRegistries.item("five_over_rail")));
+                    data.spatialCase.set(1, new ItemStack(ArsenalRegistries.item("ascalon_sword")));
+                    data.spatialCase.set(2, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    data.spatialCase.set(3, new ItemStack(ArsenalRegistries.item("portal_gun")));
+                    data.spatialCase.set(4, new ItemStack(ArsenalRegistries.item("plastic_chair")));
+                    sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                            (cid, inv, p) -> new cn.academy.port.arsenal.menu.SpatialStorageMenu(cid, inv, true, 0),
+                            net.minecraft.network.chat.Component.literal("量子空间箱 (1/4)")
+                    ), buf -> {
+                        buf.writeBoolean(true);
+                        buf.writeVarInt(0);
+                    });
+                }
+                case "live_combat_and_usage" -> {
+                    sp.closeContainer();
+                    sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    sp.teleportTo(sl, 0.5, 64.0, 2.0, 0.0f, 0.0f);
+
+                    // 1. Equip Zero-One Driver -> trigger WORN HOTKEY (exosuit_skill) against live Husk target!
+                    sp.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("portal_gun")));
+
+                    var dummy = EntityType.HUSK.create(sl);
+                    if (dummy != null) {
+                        dummy.moveTo(0.5, 64.0, 5.2, 180.0f, 0.0f);
+                        dummy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400.0);
+                        dummy.setHealth(400.0f);
+                        dummy.setNoAi(true);
+                        sl.addFreshEntity(dummy);
+                        sp.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, dummy.getEyePosition());
+                        float hpBefore = dummy.getHealth();
+                        cn.academy.port.arsenal.ArsenalPayloads.SERVER_ACTION_HANDLER.handle(sp,
+                                new cn.academy.port.arsenal.ArsenalPayloads.StationAction(BlockPos.ZERO, "exosuit_skill", "", 0));
+                        System.out.println("ARSENAL_LIVE_QA_ASSERT zero_one_hotkey_kick hp=" + hpBefore + "->" + dummy.getHealth());
+                    }
+
+                    // 2. Spawn linked Blue & Orange animated portals + live Husk walking through!
+                    var blue = cn.academy.port.arsenal.entity.ArsenalEntities.FIELD.get().create(sl);
+                    var orange = cn.academy.port.arsenal.entity.ArsenalEntities.FIELD.get().create(sl);
+                    if (blue != null && orange != null) {
+                        blue.moveTo(-2.8, 64.0, 3.2, 160.0f, 0.0f);
+                        blue.configure(sp.getUUID(), "portal_gun", "portal_blue", 1.25f, 2400, 0);
+                        orange.moveTo(3.8, 64.0, 3.2, 200.0f, 0.0f);
+                        orange.configure(sp.getUUID(), "portal_gun", "portal_orange", 1.25f, 2400, 1);
+                        blue.setLinkedEntity(orange.getUUID());
+                        orange.setLinkedEntity(blue.getUUID());
+                        sl.addFreshEntity(blue);
+                        sl.addFreshEntity(orange);
+                    }
+
+                    // 3. Summon dedicated 3D Astral Wolf & Shadow Clone + fire shader projectiles!
+                    var wolf = cn.academy.port.arsenal.entity.ArsenalEntities.COMPANION.get().create(sl);
+                    if (wolf != null) {
+                        wolf.moveTo(-4.8, 64.0, 5.0, 150.0f, 0.0f);
+                        wolf.configure(sp, "astral_wolf", "summon_flute", 1200, 1200.0f, 450.0f);
+                        wolf.setNoAi(true);
+                        sl.addFreshEntity(wolf);
+                    }
+                    var clone = cn.academy.port.arsenal.entity.ArsenalEntities.COMPANION.get().create(sl);
+                    if (clone != null) {
+                        clone.moveTo(5.8, 64.0, 5.0, 210.0f, 0.0f);
+                        clone.configure(sp, "shadow_clone", "shadow_scroll", 1200, 600.0f, 380.0f);
+                        clone.setNoAi(true);
+                        sl.addFreshEntity(clone);
+                    }
+                    // Fire Singularity Orb & Getsuga & Dark Moon waves forward
+                    var orb = cn.academy.port.arsenal.entity.ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (orb != null) {
+                        orb.moveTo(-1.2, 65.4, 4.8, 0.0f, 0.0f);
+                        orb.configure(sp, "singularity_cannon", "singularity_orb", cn.academy.port.arsenal.ArsenalTier.MK_IV, 100f, 200, 0);
+                        orb.setDeltaMovement(Vec3.ZERO);
+                        sl.addFreshEntity(orb);
+                    }
+                    var getsuga = cn.academy.port.arsenal.entity.ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (getsuga != null) {
+                        getsuga.moveTo(2.2, 65.5, 4.8, 0.0f, 0.0f);
+                        getsuga.configure(sp, "zanpakuto", "zanpakuto_wave", cn.academy.port.arsenal.ArsenalTier.MK_II, 100f, 200, 0);
+                        getsuga.setDeltaMovement(Vec3.ZERO);
+                        sl.addFreshEntity(getsuga);
+                    }
+                }
                 default -> {}
             }
         }).join();
+    }
+
+    private static void giveRecipeIngredients(ServerPlayer sp, String outputId) {
+        var rec = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.byOutput(outputId);
+        if (rec == null) return;
+        for (var ing : rec.ingredients()) {
+            Item it = ing.resolveItem();
+            if (it != net.minecraft.world.item.Items.AIR && ing.count() > 0) {
+                int rem = ing.count();
+                while (rem > 0) {
+                    int take = Math.min(rem, it.getDefaultMaxStackSize());
+                    sp.getInventory().add(new ItemStack(it, take));
+                    rem -= take;
+                }
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
