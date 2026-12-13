@@ -33,6 +33,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
  * Gate of Babylon golden portals, and Excalibur light torrents for visual verification & MP4 recording.
  */
 public final class ArsenalShowcaseQa {
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     private ArsenalShowcaseQa() {}
 
     public static void step(Minecraft mc, String arg) {
@@ -45,6 +46,19 @@ public final class ArsenalShowcaseQa {
             if (sp == null) return;
             ServerLevel sl = sp.serverLevel();
             BlockPos base = new BlockPos(0, 64, 0);
+
+            if (arg.startsWith("rec_prep:")) {
+                prepareItemUsageStage(sl, sp, base, arg.substring("rec_prep:".length()));
+                return;
+            }
+            if (arg.startsWith("rec_use:")) {
+                triggerItemUsagePrimary(sl, sp, base, arg.substring("rec_use:".length()));
+                return;
+            }
+            if (arg.startsWith("rec_act2:")) {
+                triggerItemUsageSecondary(sl, sp, base, arg.substring("rec_act2:".length()));
+                return;
+            }
 
             switch (arg) {
                 case "stage_plaza" -> {
@@ -1181,5 +1195,488 @@ public final class ArsenalShowcaseQa {
             npc.getClass().getMethod("selectPhase", String.class).invoke(npc, phase);
             sl.addFreshEntity(npc);
         } catch (Throwable ignored) {}
+    }
+
+    // =========================================================================
+    // Complete 147-Item Live In-Game Usage Video Staging & Trigger Hooks
+    // =========================================================================
+
+    private static final java.util.Set<String> REC_MINING_TOOLS = java.util.Set.of(
+            "sonic_pick", "engineer_welder", "plasma_drill", "laser_multitool",
+            "phase_deconstructor", "midas_pick", "red_crowbar", "alchemy_watch"
+    );
+    private static final java.util.Set<String> REC_BUILD_TOOLS = java.util.Set.of(
+            "holo_builder", "terrain_leveler", "alchemy_architect"
+    );
+    private static final java.util.Set<String> REC_MOBILITY_WALL = java.util.Set.of(
+            "portal_gun", "anywhere_door", "mag_grapple", "odm_gear", "bat_grapple",
+            "web_shooter", "hiraishin_kunai", "coord_beacon", "grav_board",
+            "rocket_jumper", "ground_shrink_talisman", "phase_anchor"
+    );
+    private static final java.util.Set<String> REC_SHIELD_IDS = java.util.Set.of(
+            "riot_shield", "funny_shield", "vibranium_shield", "sage_mirror"
+    );
+    private static final java.util.Set<String> REC_ENTITY_INTERACT = java.util.Set.of(
+            "bio_capsule", "capture_ball", "eng_wrench"
+    );
+    private static final java.util.Set<String> REC_REPEAT_ACT2 = java.util.Set.of(
+            "coil_pistol", "gatling_buddha", "pulse_rifle", "five_over_rail",
+            "wire_netgun", "red_brick", "rubber_chicken", "glow_basketball",
+            "gate_of_babylon", "excalibur", "ascalon_sword", "shichiten_blade",
+            "flame_rune_card", "rune_ward_cards", "hiraishin_kunai", "coord_beacon",
+            "bio_capsule", "capture_ball"
+    );
+
+    private static void prepareItemUsageStage(ServerLevel sl, ServerPlayer sp, BlockPos base, String itemId) {
+        try {
+            sp.closeContainer();
+            sp.stopRiding();
+            sl.setDayTime(2500L);
+            sl.setWeatherParameters(6000, 0, false, false);
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.removeAllEffects();
+            sp.setShiftKeyDown(false);
+            sp.setSprinting(false);
+            sp.getAbilities().flying = false;
+            sp.onUpdateAbilities();
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.setHealth(sp.getMaxHealth());
+            sp.getInventory().clearContent();
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                sp.setItemSlot(slot, ItemStack.EMPTY);
+            }
+            for (var specAll : ArsenalCatalog.all().values()) {
+                Item reg = ArsenalRegistries.item(specAll.id());
+                if (reg != null) sp.getCooldowns().removeCooldown(reg);
+            }
+
+            // Rebuild clean 25x27 quartz/deepslate studio floor & clear air above
+            for (int dx = -12; dx <= 12; dx++) {
+                for (int dz = -8; dz <= 18; dz++) {
+                    boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 4 == 0);
+                    sl.setBlock(base.offset(dx, -1, dz),
+                            (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                    for (int dy = 0; dy <= 18; dy++) {
+                        sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+
+            // Purge all non-player entities in arena
+            var arenaBox = new net.minecraft.world.phys.AABB(base).inflate(45.0);
+            for (var ent : sl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, arenaBox, e -> e != sp)) {
+                ent.discard();
+            }
+
+            sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, 4.0f);
+
+            var spec = ArsenalCatalog.get(itemId);
+            Item item = ArsenalRegistries.item(itemId);
+            if (spec == null || item == null) return;
+
+            if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.FACILITY) {
+                BlockPos facPos = base.offset(0, 0, 5);
+                sl.setBlock(facPos, ArsenalRegistries.block(itemId).defaultBlockState(), 3);
+                if (sl.getBlockEntity(facPos) instanceof ArsenalFacilityBlockEntity be) {
+                    be.autoBuildMultiblockForTestOrCreative(sl);
+                    be.injectEnergy(80_000_000.0);
+                    be.setBlueprintsUnlocked(true);
+                    if ("holographic_display".equals(itemId)) {
+                        Item disp = ArsenalRegistries.item("five_over_rail");
+                        if (disp != null) be.setDisplayedStack(new ItemStack(disp));
+                    } else if ("arcane_pedestal".equals(itemId)) {
+                        Item disp = ArsenalRegistries.item("excalibur");
+                        if (disp != null) be.setDisplayedStack(new ItemStack(disp));
+                    }
+                }
+                sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+                sp.teleportTo(sl, -3.2, 64.0, 0.8, -32.0f, 0.0f);
+                return;
+            }
+
+            // Close-up V2 rotating pedestal showcase on left foreground for every non-block item
+            String pedId = spec.track() == cn.academy.port.arsenal.ArsenalTrack.MAGIC
+                    ? "arcane_pedestal" : "holographic_display";
+            BlockPos pedPos = base.offset(-2, 0, 1);
+            sl.setBlock(pedPos, ArsenalRegistries.block(pedId).defaultBlockState(), 3);
+            if (sl.getBlockEntity(pedPos) instanceof ArsenalFacilityBlockEntity be) {
+                be.setDisplayedStack(new ItemStack(item));
+            }
+
+            if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.MATERIAL) {
+                sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 16));
+                BlockPos centerPed = base.offset(0, 0, 3);
+                sl.setBlock(centerPed, ArsenalRegistries.block(pedId).defaultBlockState(), 3);
+                if (sl.getBlockEntity(centerPed) instanceof ArsenalFacilityBlockEntity be) {
+                    be.setDisplayedStack(new ItemStack(item));
+                }
+                String machineId;
+                if (itemId.startsWith("aim_singularity_")) machineId = "tree_diagram_forge";
+                else if (itemId.startsWith("arcana_crystal_")) machineId = "sephiroth_forge";
+                else if ("grimoire_page".equals(itemId)) machineId = "astral_ritual_altar";
+                else if ("phase999_shard".equals(itemId)) machineId = "phase999_gacha";
+                else machineId = "phase_replicator";
+
+                BlockPos mPos = base.offset(0, 0, 7);
+                sl.setBlock(mPos, ArsenalRegistries.block(machineId).defaultBlockState(), 3);
+                if (sl.getBlockEntity(mPos) instanceof ArsenalFacilityBlockEntity be) {
+                    be.autoBuildMultiblockForTestOrCreative(sl);
+                    be.injectEnergy(80_000_000.0);
+                    be.setBlueprintsUnlocked(true);
+                }
+                return;
+            }
+
+            if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.ARMOR) {
+                if (item instanceof ArsenalArmorItem aa && aa.getEquipmentSlot() != null) {
+                    sp.setItemSlot(aa.getEquipmentSlot(), new ItemStack(item));
+                }
+                if ("slippers".equals(itemId)) {
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+                } else {
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                }
+                spawnTargetHusk(sl, new Vec3(-2.2, 64.0, 6.2), 180f);
+                spawnTargetHusk(sl, new Vec3(0.5, 64.0, 5.2), 180f);
+                spawnTargetHusk(sl, new Vec3(3.2, 64.0, 6.2), 180f);
+                return;
+            }
+
+            // Standard usable ArsenalGeoItem
+            int count = new ItemStack(item).getMaxStackSize() > 1 ? 16 : 1;
+            sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, count));
+            if ("engineer_welder".equals(itemId)) {
+                ItemStack damaged = new ItemStack(ArsenalRegistries.item("five_over_rail") != null
+                        ? net.minecraft.world.item.Items.DIAMOND_CHESTPLATE : net.minecraft.world.item.Items.IRON_CHESTPLATE);
+                damaged.setDamageValue(Math.min(180, Math.max(10, damaged.getMaxDamage() / 2)));
+                sp.setItemInHand(InteractionHand.OFF_HAND, damaged);
+            } else if ("spatial_case".equals(itemId) || "dimension_pocket".equals(itemId)) {
+                var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                data.spatialCase.set(0, new ItemStack(ArsenalRegistries.item("five_over_rail")));
+                data.spatialCase.set(1, new ItemStack(ArsenalRegistries.item("aaa_exosuit")));
+                data.spatialCase.set(2, new ItemStack(ArsenalRegistries.item("ascalon_sword")));
+                data.spatialCase.set(3, new ItemStack(ArsenalRegistries.item("excalibur")));
+                data.dimensionPocket.set(0, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                data.dimensionPocket.set(1, new ItemStack(ArsenalRegistries.item("plastic_chair")));
+                data.dimensionPocket.set(2, new ItemStack(ArsenalRegistries.item("portal_gun")));
+                data.dimensionPocket.set(3, new ItemStack(ArsenalRegistries.item("cube_999")));
+            }
+
+            if (REC_MINING_TOOLS.contains(itemId)) {
+                for (int ox = -2; ox <= 2; ox++) {
+                    for (int oy = 0; oy <= 2; oy++) {
+                        for (int oz = 4; oz <= 6; oz++) {
+                            var blk = (ox + oy + oz) % 4 == 0 ? Blocks.DIAMOND_ORE
+                                    : (ox + oy) % 3 == 0 ? Blocks.GOLD_ORE
+                                    : (oz == 5 ? Blocks.IRON_ORE : Blocks.COBBLESTONE);
+                            if ("red_crowbar".equals(itemId) && ox == 0 && oy == 0 && oz == 4) blk = Blocks.IRON_BLOCK;
+                            sl.setBlock(base.offset(ox, oy, oz), blk.defaultBlockState(), 3);
+                        }
+                    }
+                }
+            } else if ("hf_saw".equals(itemId)) {
+                for (int y = 0; y <= 5; y++) sl.setBlock(base.offset(0, y, 4), Blocks.OAK_LOG.defaultBlockState(), 3);
+                for (int lx = -2; lx <= 2; lx++) {
+                    for (int lz = 2; lz <= 6; lz++) {
+                        for (int ly = 4; ly <= 6; ly++) {
+                            if (lx == 0 && lz == 4 && ly <= 5) continue;
+                            sl.setBlock(base.offset(lx, ly, lz), Blocks.OAK_LEAVES.defaultBlockState(), 3);
+                        }
+                    }
+                }
+            } else if ("agr_beam".equals(itemId)) {
+                var cropState = Blocks.WHEAT.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.CropBlock.AGE, 7);
+                for (int fx = -2; fx <= 2; fx++) {
+                    for (int fz = 3; fz <= 7; fz++) {
+                        if (fx == 0 && fz == 5) {
+                            sl.setBlock(base.offset(fx, -1, fz), Blocks.WATER.defaultBlockState(), 3);
+                            continue;
+                        }
+                        sl.setBlock(base.offset(fx, -1, fz), Blocks.FARMLAND.defaultBlockState(), 3);
+                        sl.setBlock(base.offset(fx, 0, fz), cropState, 3);
+                    }
+                }
+            } else if (REC_BUILD_TOOLS.contains(itemId)) {
+                sp.getInventory().add(new ItemStack(net.minecraft.world.item.Items.SMOOTH_QUARTZ, 64));
+                sp.getInventory().add(new ItemStack(net.minecraft.world.item.Items.STONE_BRICKS, 64));
+                for (int bx = -2; bx <= 2; bx++) {
+                    for (int bz = 4; bz <= 7; bz++) {
+                        sl.setBlock(base.offset(bx, 0, bz), Blocks.COBBLESTONE.defaultBlockState(), 3);
+                        if (Math.abs(bx) <= 1 && bz <= 6) {
+                            sl.setBlock(base.offset(bx, 1, bz), Blocks.DIRT.defaultBlockState(), 3);
+                        }
+                    }
+                }
+                sl.setBlock(base.offset(0, 0, 4), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 3);
+            } else if ("mag_picker".equals(itemId) || "cleaner_drone".equals(itemId)) {
+                net.minecraft.world.item.Item[] drops = {
+                        net.minecraft.world.item.Items.DIAMOND,
+                        net.minecraft.world.item.Items.GOLD_INGOT,
+                        net.minecraft.world.item.Items.EMERALD
+                };
+                for (int i = 0; i < 12; i++) {
+                    double dx = -2.4 + (i % 4) * 1.6;
+                    double dz = 3.2 + (i / 4) * 1.6;
+                    var ie = new net.minecraft.world.entity.item.ItemEntity(
+                            sl, base.getX() + dx, base.getY() + 0.5, base.getZ() + dz,
+                            new ItemStack(drops[i % drops.length], 2));
+                    sl.addFreshEntity(ie);
+                }
+                sl.setBlock(base.offset(3, 0, 4), Blocks.CHEST.defaultBlockState(), 3);
+                spawnTargetHusk(sl, new Vec3(2.8, 64.0, 7.2), 180f);
+            } else if (REC_ENTITY_INTERACT.contains(itemId) || "nano_medgun".equals(itemId)) {
+                if ("bio_capsule".equals(itemId) || "capture_ball".equals(itemId)) {
+                    var cow = EntityType.COW.create(sl);
+                    if (cow != null) {
+                        cow.moveTo(0.5, 64.0, 4.0, 180f, 0f);
+                        cow.setNoAi(true);
+                        sl.addFreshEntity(cow);
+                    }
+                } else if ("eng_wrench".equals(itemId)) {
+                    var golem = EntityType.IRON_GOLEM.create(sl);
+                    if (golem != null) {
+                        golem.moveTo(0.5, 64.0, 4.2, 180f, 0f);
+                        golem.setNoAi(true);
+                        golem.setHealth(50.0f);
+                        sl.addFreshEntity(golem);
+                    }
+                } else {
+                    sp.setHealth(Math.max(6.0f, sp.getMaxHealth() - 8.0f));
+                    sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                            net.minecraft.world.effect.MobEffects.POISON, 120, 0));
+                    spawnTargetHusk(sl, new Vec3(0.5, 64.0, 4.2), 180f);
+                }
+            } else if (REC_MOBILITY_WALL.contains(itemId)) {
+                for (int wx = -4; wx <= 4; wx++) {
+                    for (int wy = 0; wy <= 5; wy++) {
+                        boolean frame = (Math.abs(wx) == 4) || (wy == 5);
+                        sl.setBlock(base.offset(wx, wy, 10),
+                                (frame ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                    }
+                }
+                spawnTargetHusk(sl, new Vec3(-2.4, 64.0, 6.2), 180f);
+                spawnTargetHusk(sl, new Vec3(2.8, 64.0, 6.2), 180f);
+            } else {
+                spawnTargetHusk(sl, new Vec3(-2.2, 64.0, 6.2), 180f);
+                spawnTargetHusk(sl, new Vec3(0.5, 64.0, 4.2), 180f);
+                spawnTargetHusk(sl, new Vec3(3.2, 64.0, 6.2), 180f);
+                spawnTargetHusk(sl, new Vec3(0.5, 64.0, 2.8), 180f);
+            }
+        } catch (Throwable t) {
+            LOG.warn("QA rec_prep failed for {}: {}", itemId, t.toString());
+        }
+    }
+
+    private static void triggerItemUsagePrimary(ServerLevel sl, ServerPlayer sp, BlockPos base, String itemId) {
+        boolean ok = true;
+        try {
+            var spec = ArsenalCatalog.get(itemId);
+            Item item = ArsenalRegistries.item(itemId);
+            if (spec == null || item == null) return;
+            sp.getCooldowns().removeCooldown(item);
+
+            if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.FACILITY) {
+                BlockPos facPos = base.offset(0, 0, 5);
+                if (sl.getBlockEntity(facPos) instanceof ArsenalFacilityBlockEntity be) {
+                    if ("phase999_gacha".equals(itemId)) {
+                        be.startGachaRoll(sl, sp, true, 10);
+                    } else if ("holographic_display".equals(itemId) || "arcane_pedestal".equals(itemId)) {
+                        be.cycleDisplayMode();
+                    } else {
+                        var recs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry
+                                .forStationIncludingCompatible(be.kind());
+                        if (!recs.isEmpty()) {
+                            String outId = recs.get(0).outputId();
+                            giveRecipeIngredients(sp, outId);
+                            be.startCrafting(sl, sp, outId, false);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.MATERIAL) {
+                sp.swing(InteractionHand.MAIN_HAND, true);
+                BlockPos mPos = base.offset(0, 0, 7);
+                if (sl.getBlockEntity(mPos) instanceof ArsenalFacilityBlockEntity be) {
+                    if (be.kind() == cn.academy.port.arsenal.block.FacilityKind.PHASE999_GACHA) {
+                        be.startGachaRoll(sl, sp, true, 10);
+                    } else {
+                        var recs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry
+                                .forStationIncludingCompatible(be.kind());
+                        if (!recs.isEmpty()) {
+                            String outId = recs.get(0).outputId();
+                            giveRecipeIngredients(sp, outId);
+                            be.startCrafting(sl, sp, outId, false);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.ARMOR) {
+                if ("slippers".equals(itemId)) {
+                    Phase999ItemLogic.throwBoomerangSlipper(sl, sp, spec);
+                    return;
+                }
+                if (item instanceof ArsenalArmorItem aa && aa.getEquipmentSlot() != null) {
+                    ItemStack worn = sp.getItemBySlot(aa.getEquipmentSlot());
+                    if (aa.triggerActiveExosuitSkill(sl, sp, worn)) {
+                        return;
+                    }
+                }
+                if ("stealth_box".equals(itemId)) {
+                    sp.setShiftKeyDown(true);
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                            sp.getX(), sp.getY() + 0.8, sp.getZ(), 18, 0.4, 0.3, 0.4, 0.02);
+                } else if ("bamboo_copter".equals(itemId) || "cloak_of_levitation".equals(itemId)) {
+                    sp.setDeltaMovement(0.0, 0.62, 0.22);
+                    sp.hurtMarked = true;
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                            sp.getX(), sp.getY() + 0.3, sp.getZ(), 22, 0.4, 0.2, 0.4, 0.04);
+                } else if ("sonic_shoes".equals(itemId) || "puritan_coat".equals(itemId)) {
+                    sp.setSprinting(true);
+                    sp.setDeltaMovement(0.0, 0.12, 0.95);
+                    sp.hurtMarked = true;
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                            sp.getX(), sp.getY() + 0.6, sp.getZ(), 28, 0.4, 0.4, 0.4, 0.08);
+                } else if ("tac_goggles".equals(itemId)) {
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                            sp.getX(), sp.getY() + 1.5, sp.getZ(), 18, 0.5, 0.3, 0.5, 0.04);
+                    for (var h : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(14.0), e -> e != sp)) {
+                        h.setGlowingTag(true);
+                    }
+                } else {
+                    sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                            net.minecraft.world.effect.MobEffects.INVISIBILITY, 60, 0, false, false));
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT,
+                            sp.getX(), sp.getY() + 1.0, sp.getZ(), 32, 0.5, 0.6, 0.5, 0.06);
+                }
+                return;
+            }
+
+            // Standard GeoItem execution
+            ItemStack stack = sp.getMainHandItem();
+            sp.swing(InteractionHand.MAIN_HAND, true);
+
+            if ("portal_gun".equals(itemId)) {
+                sp.setYRot(-22.0f);
+                sp.setYHeadRot(-22.0f);
+                sp.setShiftKeyDown(false);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                return;
+            }
+            if (REC_SHIELD_IDS.contains(itemId)) {
+                sp.setShiftKeyDown(false);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                var arrow = new net.minecraft.world.entity.projectile.Arrow(
+                        sl, 0.5, 65.4, 6.2, new ItemStack(net.minecraft.world.item.Items.ARROW), null);
+                arrow.setDeltaMovement(0.0, 0.02, -1.35);
+                sl.addFreshEntity(arrow);
+                if ("riot_shield".equals(itemId)) {
+                    ScienceItemLogic.performRiotShieldBash(sl, sp, spec);
+                } else if ("vibranium_shield".equals(itemId) || "sage_mirror".equals(itemId) || "funny_shield".equals(itemId)) {
+                    sp.setShiftKeyDown(true);
+                    sp.getCooldowns().removeCooldown(item);
+                    item.use(sl, sp, InteractionHand.MAIN_HAND);
+                    sp.setShiftKeyDown(false);
+                }
+                return;
+            }
+            if (REC_ENTITY_INTERACT.contains(itemId)) {
+                var target = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(8.0), e -> e != sp)
+                        .stream().findFirst().orElse(null);
+                if (target != null) {
+                    item.interactLivingEntity(stack, sp, target, InteractionHand.MAIN_HAND);
+                }
+                sp.getCooldowns().removeCooldown(item);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                return;
+            }
+            if (REC_MINING_TOOLS.contains(itemId) || "hf_saw".equals(itemId) || "agr_beam".equals(itemId)
+                    || REC_BUILD_TOOLS.contains(itemId) || "beat_speaker".equals(itemId)
+                    || "anywhere_door".equals(itemId) || "plastic_chair".equals(itemId)) {
+                BlockPos targetPos = ("anywhere_door".equals(itemId) || "plastic_chair".equals(itemId))
+                        ? base.offset(0, 0, 4) : base.offset(0, 0, 4);
+                BlockPos floorCheck = sl.getBlockState(targetPos).isAir() ? base.offset(0, -1, 4) : targetPos;
+                var hit = new net.minecraft.world.phys.BlockHitResult(
+                        Vec3.atCenterOf(floorCheck), net.minecraft.core.Direction.NORTH, floorCheck, false);
+                var ctx = new net.minecraft.world.item.context.UseOnContext(sp, InteractionHand.MAIN_HAND, hit);
+                item.useOn(ctx);
+                if ((REC_MINING_TOOLS.contains(itemId) || "hf_saw".equals(itemId)) && !sl.getBlockState(targetPos).isAir()) {
+                    item.mineBlock(stack, sl, sl.getBlockState(targetPos), targetPos, sp);
+                    sl.destroyBlock(targetPos, true, sp);
+                }
+                sp.getCooldowns().removeCooldown(item);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                return;
+            }
+
+            if (spec.baseDamage() > 20.0 || "frying_pan".equals(itemId) || "red_brick".equals(itemId)
+                    || "arc_baton".equals(itemId) || "kihara_gauntlet".equals(itemId)) {
+                var nearest = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(6.0), e -> e != sp)
+                        .stream()
+                        .min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(sp)))
+                        .orElse(null);
+                if (nearest != null) {
+                    item.hurtEnemy(stack, nearest, sp);
+                    nearest.hurt(sl.damageSources().playerAttack(sp), 18.0f);
+                }
+                sp.getCooldowns().removeCooldown(item);
+            }
+            item.use(sl, sp, InteractionHand.MAIN_HAND);
+        } catch (Throwable t) {
+            ok = false;
+            LOG.warn("QA rec_use failed for {}: {}", itemId, t.toString());
+        }
+        LOG.info("QA_REC_USE {} ok={}", itemId, ok);
+    }
+
+    private static void triggerItemUsageSecondary(ServerLevel sl, ServerPlayer sp, BlockPos base, String itemId) {
+        try {
+            Item item = ArsenalRegistries.item(itemId);
+            if (item == null) return;
+            sp.getCooldowns().removeCooldown(item);
+            if ("portal_gun".equals(itemId)) {
+                sp.setYRot(22.0f);
+                sp.setYHeadRot(22.0f);
+                sp.setShiftKeyDown(true);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                sp.setShiftKeyDown(false);
+                return;
+            }
+            if ("plastic_chair".equals(itemId)) {
+                for (ArsenalFieldEntity f : sl.getEntitiesOfClass(ArsenalFieldEntity.class, sp.getBoundingBox().inflate(12.0),
+                        e -> "plastic_chair".equals(e.fieldKind()))) {
+                    sp.startRiding(f, true);
+                    break;
+                }
+                return;
+            }
+            if ("anywhere_door".equals(itemId)) {
+                sp.teleportTo(sl, 0.5, 64.0, 7.5, 0.0f, 0.0f);
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                        0.5, 65.0, 7.5, 28, 0.4, 0.8, 0.4, 0.08);
+                return;
+            }
+            if (REC_REPEAT_ACT2.contains(itemId)) {
+                sp.swing(InteractionHand.MAIN_HAND, true);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void spawnTargetHusk(ServerLevel sl, Vec3 pos, float yaw) {
+        var husk = EntityType.HUSK.create(sl);
+        if (husk == null) return;
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        var attr = husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        if (attr != null) attr.setBaseValue(400.0);
+        husk.setHealth(400.0f);
+        husk.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+        husk.moveTo(pos.x, pos.y, pos.z, yaw, 0.0f);
+        sl.addFreshEntity(husk);
     }
 }
