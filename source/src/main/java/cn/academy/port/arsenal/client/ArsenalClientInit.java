@@ -4,21 +4,40 @@ import cn.academy.port.arsenal.ArsenalPayloads;
 import cn.academy.port.arsenal.ArsenalRegistries;
 import cn.academy.port.arsenal.ArsenalRenderBridge;
 import cn.academy.port.arsenal.entity.ArsenalEntities;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Client-only MOD bus subscriber for Arsenal-999.
  * Note: Entity renderer registrations and BlockEntity renderer registrations are kept in separate
  * {@code @SubscribeEvent} methods so {@code EntityRendererRegistrationRegressionTest} ASM scanning succeeds cleanly.
  */
+@SuppressWarnings("removal")
 @EventBusSubscriber(modid = "academy", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ArsenalClientInit {
+    public static final KeyMapping KEY_EXOSUIT_SKILL = new KeyMapping(
+            "key.academy.arsenal_exosuit",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_V,
+            "key.categories.academy"
+    );
+
     static {
         installBridges();
     }
@@ -40,6 +59,27 @@ public final class ArsenalClientInit {
         installBridges();
         NeoForge.EVENT_BUS.addListener(ArsenalWorldVfxRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(UnderLineHudOverlay::onRenderGui);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+            ArsenalWorldVfxRenderer.clearAll();
+            UnderLineHudOverlay.clearAll();
+        });
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.screen != null) return;
+            while (KEY_EXOSUIT_SKILL.consumeClick()) {
+                PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(BlockPos.ZERO, "exosuit_skill", "", 0));
+            }
+        });
+    }
+
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(KEY_EXOSUIT_SKILL);
+    }
+
+    @SubscribeEvent
+    public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) rm -> ArsenalGlowingLayer.clearCache());
     }
 
     @SubscribeEvent

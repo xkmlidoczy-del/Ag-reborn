@@ -83,8 +83,20 @@ public final class PlayerArsenalData {
         }
     }
 
+    public static void saveAndEvict(Player player) {
+        if (player.level().isClientSide) return;
+        saveToPlayer(player);
+        SERVER_CACHE.remove(player.getUUID());
+    }
+
+    public static void clearServerCache() {
+        SERVER_CACHE.clear();
+    }
+
     public static void copyOnClone(Player original, Player clone) {
         if (original.level().isClientSide) return;
+        // Flush latest in-memory SpatialCase / DimensionPocket / Blueprints before copying!
+        saveToPlayer(original);
         CompoundTag tag = original.getPersistentData().getCompound(NBT_KEY);
         if (!tag.isEmpty()) {
             clone.getPersistentData().put(NBT_KEY, tag.copy());

@@ -126,8 +126,32 @@ public final class ArsenalRegistries {
         modBus.addListener(ArsenalPayloads::register);
 
         ArsenalPayloads.SERVER_ACTION_HANDLER = (player, action) -> {
+            if ("exosuit_skill".equals(action.action())) {
+                if (!(player.level() instanceof ServerLevel sl)) return;
+                for (var slot : new net.minecraft.world.entity.EquipmentSlot[]{
+                        net.minecraft.world.entity.EquipmentSlot.CHEST,
+                        net.minecraft.world.entity.EquipmentSlot.LEGS,
+                        net.minecraft.world.entity.EquipmentSlot.HEAD,
+                        net.minecraft.world.entity.EquipmentSlot.FEET}) {
+                    ItemStack eq = player.getItemBySlot(slot);
+                    if (eq.getItem() instanceof ArsenalArmorItem armor) {
+                        if (player.getCooldowns().isOnCooldown(armor)) continue;
+                        if (armor.triggerActiveExosuitSkill(sl, player, eq)) {
+                            player.getCooldowns().addCooldown(armor, armor.spec().cooldownTicks());
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
             if ("spatial_page".equals(action.action())) {
+                if (!(player.containerMenu instanceof SpatialStorageMenu curMenu) || !curMenu.isSpatialCase) return;
+                Item sc = item("spatial_case");
+                boolean ownsCase = player.isCreative() || (sc != null && (player.getMainHandItem().is(sc)
+                        || player.getOffhandItem().is(sc) || player.getInventory().contains(new ItemStack(sc))));
+                if (!ownsCase) return;
                 int nextPage = Math.max(0, Math.min(3, action.page()));
+                if (nextPage == curMenu.page) return;
                 player.openMenu(new SimpleMenuProvider(
                         (cid, inv, p) -> new SpatialStorageMenu(cid, inv, true, nextPage),
                         Component.literal("量子空间收纳箱 [第 " + (nextPage + 1) + " / 4 页]")
@@ -138,6 +162,9 @@ public final class ArsenalRegistries {
                 return;
             }
             if (!(player.level() instanceof ServerLevel sl)) return;
+            if (!(player.containerMenu instanceof ArsenalStationMenu stationMenu) || !stationMenu.pos.equals(action.pos())) return;
+            if (!sl.isLoaded(action.pos())) return;
+            if (player.distanceToSqr(action.pos().getX() + 0.5, action.pos().getY() + 0.5, action.pos().getZ() + 0.5) > 64.0) return;
             if (sl.getBlockEntity(action.pos()) instanceof ArsenalFacilityBlockEntity be) {
                 if ("craft".equals(action.action())) {
                     be.startCrafting(sl, player, action.arg(), false);

@@ -62,6 +62,13 @@ public final class ArsenalGeoModels {
 
     public static <T extends GeoAnimatable> GeoModel<T> dynamicByVisualId(Function<T, String> idExtractor, String fallbackId) {
         return new GeoModel<>() {
+            private String resolveDedicatedEntity(T animatable) {
+                String raw = idExtractor.apply(animatable);
+                if (raw == null || raw.isEmpty()) return null;
+                String clean = raw.toLowerCase(Locale.ROOT).replace("academy:", "");
+                return ("astral_wolf".equals(clean) || "shadow_clone".equals(clean)) ? clean : null;
+            }
+
             private ArsenalSpec resolve(T animatable) {
                 String raw = idExtractor.apply(animatable);
                 if (raw != null && !raw.isEmpty()) {
@@ -75,18 +82,22 @@ public final class ArsenalGeoModels {
 
             @Override
             public ResourceLocation getModelResource(T animatable) {
-                return geoPath(resolve(animatable).id());
+                String ded = resolveDedicatedEntity(animatable);
+                return ded != null ? geoPath(ded) : geoPath(resolve(animatable).id());
             }
 
             @Override
             public ResourceLocation getTextureResource(T animatable) {
+                String ded = resolveDedicatedEntity(animatable);
+                if (ded != null) return texPath(ArsenalTrack.PHASE999, ded);
                 ArsenalSpec spec = resolve(animatable);
                 return texPath(spec.track(), spec.id());
             }
 
             @Override
             public ResourceLocation getAnimationResource(T animatable) {
-                return animPath(resolve(animatable).id());
+                String ded = resolveDedicatedEntity(animatable);
+                return ded != null ? animPath(ded) : animPath(resolve(animatable).id());
             }
         };
     }

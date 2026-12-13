@@ -43,7 +43,7 @@ public final class ArsenalScreens {
         @Override
         protected void init() {
             super.init();
-            this.recipes = ArsenalRecipeRegistry.forStation(menu.stationKind);
+            this.recipes = ArsenalRecipeRegistry.forStationIncludingCompatible(menu.stationKind);
             this.selectedIndex = 0;
             this.scrollOffset = 0;
 
@@ -191,6 +191,40 @@ public final class ArsenalScreens {
         public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             super.render(g, mouseX, mouseY, partialTick);
             renderTooltip(g, mouseX, mouseY);
+            // Ingredient hover tooltips with item name & player's live inventory count!
+            if (selectedIndex >= 0 && selectedIndex < recipes.size()) {
+                var rec = recipes.get(selectedIndex);
+                int dx = leftPos + 122;
+                int dy = topPos + 24;
+                int iy = dy + 62;
+                int col = 0;
+                var player = Minecraft.getInstance().player;
+                for (var ing : rec.ingredients()) {
+                    int ix = dx + 4 + (col % 4) * 29;
+                    int iry = iy + 11 + (col / 4) * 22;
+                    if (mouseX >= ix && mouseX < ix + 18 && mouseY >= iry && mouseY < iry + 18) {
+                        Item ingItem = ing.resolveItem();
+                        ItemStack ist = new ItemStack(ingItem, ing.count());
+                        int owned = 0;
+                        if (player != null) {
+                            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                                ItemStack ps = player.getInventory().getItem(i);
+                                if (ps.is(ingItem)) owned += ps.getCount();
+                            }
+                        }
+                        boolean enough = (player != null && player.isCreative()) || owned >= ing.count();
+                        String status = enough
+                                ? ("§a持有: " + owned + " / " + ing.count())
+                                : ("§c持有: " + owned + " / " + ing.count() + " (不足)");
+                        g.renderComponentTooltip(font, List.of(
+                                ist.getHoverName(),
+                                Component.literal(status)
+                        ), mouseX, mouseY);
+                        break;
+                    }
+                    col++;
+                }
+            }
         }
     }
 

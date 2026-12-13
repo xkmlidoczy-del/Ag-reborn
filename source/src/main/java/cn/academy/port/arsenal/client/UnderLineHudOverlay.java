@@ -34,6 +34,12 @@ public final class UnderLineHudOverlay {
         clientMaxShield = sync.maxShield();
     }
 
+    public static void clearAll() {
+        latestTargets = Collections.emptyList();
+        clientShield = 0.0;
+        clientMaxShield = 0.0;
+    }
+
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;

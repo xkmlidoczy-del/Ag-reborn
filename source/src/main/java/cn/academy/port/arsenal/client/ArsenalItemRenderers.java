@@ -119,6 +119,7 @@ public final class ArsenalItemRenderers {
             }
 
             @Override
+            @SuppressWarnings("removal")
             public <T extends LivingEntity> HumanoidModel<?> getGeoArmorRenderer(
                     T livingEntity, ItemStack itemStack, EquipmentSlot equipmentSlot, HumanoidModel<T> original) {
                 if (armorRenderer == null) {

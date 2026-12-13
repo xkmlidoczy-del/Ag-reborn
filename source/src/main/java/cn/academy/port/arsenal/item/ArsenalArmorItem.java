@@ -135,6 +135,12 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
             tooltip.add(Component.literal(String.format("· 穿戴赋予独立护盾: +%.0f (总 EHP 硬上限 ≤ %.0f)",
                     spec.bonusShield(), spec.tier().maxEhp)).withStyle(ChatFormatting.AQUA));
         }
+        String id = spec.id();
+        if ("vector_pack".equals(id) || "powered_suit".equals(id) || "dm_wings_rig".equals(id)
+                || "aaa_exosuit".equals(id) || "saint_regalia".equals(id) || "hi_nu_shield_wing".equals(id)
+                || "kamen_belt".equals(id)) {
+            tooltip.add(Component.literal("· 穿戴后按 [V] 键释放装甲主动大招").withStyle(ChatFormatting.YELLOW));
+        }
     }
 
     @Override

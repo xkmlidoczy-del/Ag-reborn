@@ -473,7 +473,7 @@ public final class Phase999ItemLogic {
                 var wolf = ArsenalEntities.COMPANION.get().create(sl);
                 if (wolf != null) {
                     wolf.moveTo(player.getX() + 1.0, player.getY(), player.getZ() + 1.0, player.getYRot(), 0.0f);
-                    wolf.configure(player, "summon_flute", "summon_flute", 1200, 1200.0f, 450.0f);
+                    wolf.configure(player, "astral_wolf", "summon_flute", 1200, 1200.0f, 450.0f);
                     sl.addFreshEntity(wolf);
                     player.startRiding(wolf);
                     sl.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 1.0f, 1.25f);
@@ -555,7 +555,7 @@ public final class Phase999ItemLogic {
                     var clone = ArsenalEntities.COMPANION.get().create(sl);
                     if (clone != null) {
                         clone.moveTo(player.getX() + i * 1.4, player.getY(), player.getZ() + 0.8, player.getYRot(), 0.0f);
-                        clone.configure(player, "shadow_scroll", "shadow_scroll", 300, 600.0f, 380.0f);
+                        clone.configure(player, "shadow_clone", "shadow_scroll", 300, 600.0f, 380.0f);
                         sl.addFreshEntity(clone);
                     }
                 }

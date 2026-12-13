@@ -48,9 +48,19 @@ public final class ArsenalEntityRenderers {
         @Override
         public void render(ArsenalProjectileEntity entity, float entityYaw, float partialTick,
                            PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-            poseStack.pushPose();
             String beh = entity.behavior();
-            float spin = (entity.tickCount + partialTick) * 28.0f;
+            float time = entity.tickCount + partialTick;
+            Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            float fade = ArsenalWorldVfxRenderer.nearCameraFade(cam, entity.position());
+
+            // Energy bolts, sword crescent waves, singularity black holes & capture nets:
+            // render as pure ACA GLSL shader VFX instead of flying gun/sword/wand models!
+            if (renderShaderProjectileIfEnergy(entity, beh, time, fade, partialTick, poseStack, bufferSource)) {
+                return;
+            }
+
+            poseStack.pushPose();
+            float spin = time * 28.0f;
             if ("ident_disc".equals(beh) || "vibranium_shield".equals(beh) || "rebellion_spin".equals(beh) || "slippers".equals(beh)) {
                 poseStack.mulPose(Axis.YP.rotationDegrees(spin));
             } else {
@@ -59,6 +69,112 @@ public final class ArsenalEntityRenderers {
             }
             super.render(entity, entityYaw, partialTick, poseStack, bufferSource, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
+        }
+
+        private static boolean renderShaderProjectileIfEnergy(ArsenalProjectileEntity entity, String beh, float time,
+                                                              float fade, float partialTick,
+                                                              PoseStack poseStack, MultiBufferSource bufferSource) {
+            return switch (beh) {
+                case "coil_bolt", "coil_stun" -> {
+                    boolean stun = "coil_stun".equals(beh);
+                    int r1 = stun ? 185 : 56, g1 = stun ? 92 : 228, b1 = 255;
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.12, 0.0);
+                    Vec3 vel = entity.getDeltaMovement();
+                    Vec3 dir = vel.lengthSqr() > 1e-5 ? vel.normalize() : new Vec3(0, 0, 1);
+                    Vec3 p0 = dir.scale(-0.65);
+                    Vec3 p1 = dir.scale(0.45);
+                    Matrix4f mat = poseStack.last().pose();
+                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(AgEffectMaterials.tubeLayer()),
+                            mat, p0, p1, 0.055f, 240, 252, 255, Math.round(235 * fade));
+                    ArsenalWorldVfxRenderer.emitShaderTube(bufferSource.getBuffer(AgEffectMaterials.tubeSoftLayer()),
+                            mat, p0.scale(1.25), p1.scale(1.1), 0.135f, r1, g1, b1, Math.round(165 * fade));
+                    poseStack.popPose();
+                    yield true;
+                }
+                case "singularity_orb" -> {
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.25, 0.0);
+                    // Dark abyss sphere core + tilted swirling accretion disk
+                    ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource,
+                            AgEffectMaterials.impactTranslucentLayer(), 0.42f, 16, 8, 0x160524, 0.92f * fade);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(180.0f));
+                    ArsenalWorldVfxRenderer.drawShaderHemisphere(poseStack, bufferSource,
+                            AgEffectMaterials.impactTranslucentLayer(), 0.42f, 16, 8, 0x160524, 0.92f * fade);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(-162.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
+                            AgEffectMaterials.fx4FlowLayer(), 0.44f, 1.05f, 28, 0xA848FF, 0.78f * fade, time * 14.0f);
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
+                            AgEffectMaterials.tubeLayer(), 0.38f, 0.56f, 24, 0x5CE8FF, 0.85f * fade, -time * 10.0f);
+                    poseStack.popPose();
+                    yield true;
+                }
+                case "wire_net" -> {
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.15, 0.0);
+                    poseStack.mulPose(Axis.YP.rotationDegrees(time * 22.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
+                            AgEffectMaterials.fx4HoloLayer(), 0.10f, 0.62f, 20, 0x7CEBFF, 0.80f * fade, time * 8.0f);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
+                            AgEffectMaterials.tubeLayer(), 0.36f, 0.54f, 18, 0xE6FAFF, 0.72f * fade, -time * 12.0f);
+                    poseStack.popPose();
+                    yield true;
+                }
+                case "lotus_bolt" -> {
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.18, 0.0);
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
+                            AgEffectMaterials.glyphLayer(), 0.06f, 0.52f, 20, 0xFF7838, 0.86f * fade, time * 12.0f);
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0f));
+                    ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource,
+                            AgEffectMaterials.tubeLayer(), 0.12f, 0.42f, 20, 0xFFE27A, 0.84f * fade, -time * 15.0f);
+                    poseStack.popPose();
+                    yield true;
+                }
+                case "ascalon_wave", "zanpakuto_wave", "master_beam", "moon_wave" -> {
+                    int outerRgb = switch (beh) {
+                        case "zanpakuto_wave" -> 0xFF2848;
+                        case "master_beam" -> 0x48D8FF;
+                        case "moon_wave" -> 0x62E6FF;
+                        default -> 0xFFD868;
+                    };
+                    int coreRgb = "zanpakuto_wave".equals(beh) ? 0x1A0610 : 0xF0FCFF;
+                    int r1 = (outerRgb >> 16) & 0xFF, g1 = (outerRgb >> 8) & 0xFF, b1 = outerRgb & 0xFF;
+                    int r2 = (coreRgb >> 16) & 0xFF, g2 = (coreRgb >> 8) & 0xFF, b2 = coreRgb & 0xFF;
+
+                    poseStack.pushPose();
+                    poseStack.translate(0.0, 0.25, 0.0);
+                    float yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
+                    poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+                    if ("zanpakuto_wave".equals(beh)) {
+                        poseStack.mulPose(Axis.ZP.rotationDegrees(72.0f)); // vertical/diagonal Getsuga crescent!
+                    }
+                    Matrix4f mat = poseStack.last().pose();
+                    int segs = 10;
+                    float span = "moon_wave".equals(beh) ? 1.55f : 1.25f;
+                    Vec3[] arc = new Vec3[segs + 1];
+                    for (int i = 0; i <= segs; i++) {
+                        double ang = -Math.PI * 0.42 + (Math.PI * 0.84 * i) / segs;
+                        arc[i] = new Vec3(Math.sin(ang) * span, 0.0, Math.cos(ang) * 0.65 - 0.25);
+                    }
+                    VertexConsumer outerVc = bufferSource.getBuffer(AgEffectMaterials.fx4FlowLayer());
+                    for (int i = 0; i < segs; i++) {
+                        float taper = Mth.sin((float) Math.PI * ((i + 0.5f) / segs));
+                        ArsenalWorldVfxRenderer.emitShaderTube(outerVc, mat, arc[i], arc[i + 1],
+                                0.05f + 0.16f * taper, r1, g1, b1, Math.round(210 * fade));
+                    }
+                    VertexConsumer coreVc = bufferSource.getBuffer(AgEffectMaterials.tubeLayer());
+                    for (int i = 0; i < segs; i++) {
+                        float taper = Mth.sin((float) Math.PI * ((i + 0.5f) / segs));
+                        ArsenalWorldVfxRenderer.emitShaderTube(coreVc, mat, arc[i], arc[i + 1],
+                                0.025f + 0.075f * taper, r2, g2, b2, Math.round(235 * fade));
+                    }
+                    poseStack.popPose();
+                    yield true;
+                }
+                default -> false;
+            };
         }
     }
 

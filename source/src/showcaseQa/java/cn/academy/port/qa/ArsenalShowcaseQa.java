@@ -185,6 +185,47 @@ public final class ArsenalShowcaseQa {
                         sl.addFreshEntity(orange);
                     }
                 }
+                case "companions_and_projectiles" -> {
+                    sp.stopRiding();
+                    sp.teleportTo(sl, 0.5, 64.0, -2.0, 0.0f, 0.0f);
+                    // Spawn dedicated 3D Astral Spirit Wolf & Shadow Clone side by side
+                    var wolf = cn.academy.port.arsenal.entity.ArsenalEntities.COMPANION.get().create(sl);
+                    if (wolf != null) {
+                        wolf.moveTo(base.getX() - 2.2, base.getY(), base.getZ() + 1.5, 155.0f, 0.0f);
+                        wolf.configure(sp, "astral_wolf", "summon_flute", 1200, 1200.0f, 450.0f);
+                        wolf.setNoAi(true);
+                        sl.addFreshEntity(wolf);
+                    }
+                    var clone = cn.academy.port.arsenal.entity.ArsenalEntities.COMPANION.get().create(sl);
+                    if (clone != null) {
+                        clone.moveTo(base.getX() + 3.2, base.getY(), base.getZ() + 1.5, 205.0f, 0.0f);
+                        clone.configure(sp, "shadow_clone", "shadow_scroll", 1200, 600.0f, 380.0f);
+                        clone.setNoAi(true);
+                        sl.addFreshEntity(clone);
+                    }
+                    // Spawn live shader-rendered energy projectiles (Singularity Orb + Dark Moon Wave + Getsuga Crescent)
+                    var orb = cn.academy.port.arsenal.entity.ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (orb != null) {
+                        orb.moveTo(base.getX() + 0.5, base.getY() + 1.4, base.getZ() + 1.8, 0.0f, 0.0f);
+                        orb.configure(sp, "singularity_cannon", "singularity_orb", cn.academy.port.arsenal.ArsenalTier.MK_IV, 100f, 200, 0);
+                        orb.setDeltaMovement(Vec3.ZERO);
+                        sl.addFreshEntity(orb);
+                    }
+                    var wave = cn.academy.port.arsenal.entity.ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (wave != null) {
+                        wave.moveTo(base.getX() - 0.8, base.getY() + 1.6, base.getZ() + 0.2, 0.0f, 0.0f);
+                        wave.configure(sp, "dark_moon_gs", "moon_wave", cn.academy.port.arsenal.ArsenalTier.MK_III, 100f, 200, 0);
+                        wave.setDeltaMovement(Vec3.ZERO);
+                        sl.addFreshEntity(wave);
+                    }
+                    var getsuga = cn.academy.port.arsenal.entity.ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (getsuga != null) {
+                        getsuga.moveTo(base.getX() + 1.8, base.getY() + 1.6, base.getZ() + 0.2, 0.0f, 0.0f);
+                        getsuga.configure(sp, "zanpakuto", "zanpakuto_wave", cn.academy.port.arsenal.ArsenalTier.MK_II, 100f, 200, 0);
+                        getsuga.setDeltaMovement(Vec3.ZERO);
+                        sl.addFreshEntity(getsuga);
+                    }
+                }
                 default -> {}
             }
         }).join();

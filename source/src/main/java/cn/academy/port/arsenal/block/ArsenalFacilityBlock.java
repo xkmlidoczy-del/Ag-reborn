@@ -203,6 +203,22 @@ public class ArsenalFacilityBlock extends BaseEntityBlock {
                 if (!be.completedOutput().isEmpty()) {
                     Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, be.completedOutput());
                 }
+                if (!be.activeRecipeId().isEmpty() && !"__gacha__".equals(be.activeRecipeId())) {
+                    var rec = ArsenalRecipeRegistry.byOutput(be.activeRecipeId());
+                    if (rec != null) {
+                        for (var ing : rec.ingredients()) {
+                            Item ingItem = ing.resolveItem();
+                            if (ingItem != Items.AIR && ing.count() > 0) {
+                                int rem = ing.count();
+                                while (rem > 0) {
+                                    int take = Math.min(rem, ingItem.getDefaultMaxStackSize());
+                                    Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.7, pos.getZ() + 0.5, new ItemStack(ingItem, take));
+                                    rem -= take;
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

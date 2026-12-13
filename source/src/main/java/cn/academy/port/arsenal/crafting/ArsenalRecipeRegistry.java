@@ -292,6 +292,18 @@ public final class ArsenalRecipeRegistry {
         return list;
     }
 
+    public static List<StationRecipe> forStationIncludingCompatible(FacilityKind station) {
+        ensureInitialized();
+        List<StationRecipe> list = new ArrayList<>();
+        for (StationRecipe r : BY_OUTPUT.values()) {
+            if (r.station() == station) list.add(r);
+        }
+        for (StationRecipe r : BY_OUTPUT.values()) {
+            if (r.station() != station && canCraftAt(station, r.station())) list.add(r);
+        }
+        return list;
+    }
+
     /**
      * Higher-tier multiblock stations on the same track can also execute lower-tier track recipes
      * (e.g. Phase Replicator 3D-prints AIM Assembly Matrix blueprints; Astral Altar chants Rune Desk rituals).

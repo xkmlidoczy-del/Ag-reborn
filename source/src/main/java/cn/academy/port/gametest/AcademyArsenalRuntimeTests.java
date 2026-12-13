@@ -396,6 +396,30 @@ public final class AcademyArsenalRuntimeTests {
             h.assertTrue(kickDummy.getHealth() < kickHpBefore,
                     "Zero-One Rising Impact Rider Kick dealt live combat damage: " + kickHpBefore + " -> " + kickDummy.getHealth());
 
+            // 4c. Worn Exosuit Hotkey packet triggers worn kamen_belt skill directly + Dedicated companion visual IDs!
+            player.getCooldowns().removeCooldown(ArsenalRegistries.item("kamen_belt"));
+            Husk kickDummy2 = scene.spawnHusk(0, 3, 120f);
+            float kickHpBeforeKey = kickDummy2.getHealth();
+            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, kickDummy2.getEyePosition());
+            cn.academy.port.arsenal.ArsenalPayloads.SERVER_ACTION_HANDLER.handle(player,
+                    new cn.academy.port.arsenal.ArsenalPayloads.StationAction(BlockPos.ZERO, "exosuit_skill", "", 0));
+            h.assertTrue(kickDummy2.getHealth() < kickHpBeforeKey,
+                    "exosuit_skill hotkey action triggered worn kamen_belt Rider Kick directly!");
+
+            Phase999ItemLogic.onRightClick(scene.world, player, new ItemStack(ArsenalRegistries.item("summon_flute")),
+                    InteractionHand.MAIN_HAND, ArsenalCatalog.get("summon_flute"));
+            var wolves = scene.world.getEntitiesOfClass(cn.academy.port.arsenal.entity.ArsenalCompanionEntity.class,
+                    new AABB(scene.centerAbs).inflate(8.0), c -> "astral_wolf".equals(c.visualItemId()));
+            h.assertTrue(!wolves.isEmpty(), "summon_flute spawned dedicated 3D astral_wolf companion");
+            wolves.forEach(Entity::discard);
+
+            Phase999ItemLogic.onRightClick(scene.world, player, new ItemStack(ArsenalRegistries.item("shadow_scroll")),
+                    InteractionHand.MAIN_HAND, ArsenalCatalog.get("shadow_scroll"));
+            var clones = scene.world.getEntitiesOfClass(cn.academy.port.arsenal.entity.ArsenalCompanionEntity.class,
+                    new AABB(scene.centerAbs).inflate(8.0), c -> "shadow_clone".equals(c.visualItemId()));
+            h.assertTrue(!clones.isEmpty(), "shadow_scroll spawned dedicated 3D shadow_clone companion");
+            clones.forEach(Entity::discard);
+
             // 5. Kihara Counter Gauntlet vs Live T3 Accelerator Active Vector Reflection!
             LivingEntity accel = scene.spawnHumNpc("accelerator", "ot05_choker", 2.0, 0.0);
             try {

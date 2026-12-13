@@ -4395,5 +4395,6 @@
   "entity.academy.arsenal_projectile": "超限武装弹体",
   "entity.academy.arsenal_field": "超限战术力场",
   "entity.academy.arsenal_companion": "超限协同实体",
-  "entity.academy.arsenal_grapple": "超限牵引锚钩"
+  "entity.academy.arsenal_grapple": "超限牵引锚钩",
+  "key.academy.arsenal_exosuit": "释放穿戴装甲主动大招"
 }

@@ -4400,5 +4400,6 @@
   "entity.academy.arsenal_projectile": "Arsenal Projectile",
   "entity.academy.arsenal_field": "Arsenal Tactical Field",
   "entity.academy.arsenal_companion": "Arsenal Companion",
-  "entity.academy.arsenal_grapple": "Arsenal Grapple Hook"
+  "entity.academy.arsenal_grapple": "Arsenal Grapple Hook",
+  "key.academy.arsenal_exosuit": "Activate Worn Exosuit Ultimate"
 }

@@ -37,6 +37,13 @@ public class SpatialStorageMenu extends AbstractContainerMenu {
             for (int i = 0; i < 54; i++) {
                 pageContainer.setItem(i, backing.get(offset + i).copy());
             }
+            // Write back immediately on every slot mutation so server crash/disconnect never loses items!
+            pageContainer.addListener(container -> {
+                for (int i = 0; i < 54; i++) {
+                    backing.set(offset + i, container.getItem(i).copy());
+                }
+                PlayerArsenalData.saveToPlayer(owner);
+            });
         }
 
         for (int row = 0; row < 6; row++) {

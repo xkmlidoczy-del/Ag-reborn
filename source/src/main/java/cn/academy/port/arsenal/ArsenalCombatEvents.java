@@ -37,6 +37,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -50,7 +51,15 @@ public final class ArsenalCombatEvents {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        PlayerArsenalData.saveToPlayer(event.getEntity());
+        PlayerArsenalData.saveAndEvict(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        for (ServerPlayer sp : event.getServer().getPlayerList().getPlayers()) {
+            PlayerArsenalData.saveToPlayer(sp);
+        }
+        PlayerArsenalData.clearServerCache();
     }
 
     @SubscribeEvent

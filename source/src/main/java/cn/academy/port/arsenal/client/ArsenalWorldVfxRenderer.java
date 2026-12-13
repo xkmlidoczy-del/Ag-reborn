@@ -94,6 +94,10 @@ public final class ArsenalWorldVfxRenderer {
         ACTIVE.add(new ActiveCue(cue, now));
     }
 
+    public static void clearAll() {
+        ACTIVE.clear();
+    }
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
