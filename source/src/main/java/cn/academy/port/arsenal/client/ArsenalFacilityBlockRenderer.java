@@ -6,6 +6,7 @@ import cn.academy.port.arsenal.ArsenalSpec;
 import cn.academy.port.arsenal.ArsenalTrack;
 import cn.academy.port.arsenal.block.ArsenalFacilityBlockEntity;
 import cn.academy.port.arsenal.block.FacilityKind;
+import cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry;
 import cn.academy.port.client.canon.AgEffectMaterials;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -174,28 +175,31 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
 
         if (!farLod) {
             Matrix4f mat = poseStack.last().pose();
-            // Align with the 4 inward articulated gantry laser nozzles of the 5x4.4x5m Phase Replicator!
-            double[][] emitters = {{-0.28, 2.22, -0.28}, {-0.28, 2.22, 1.28}, {1.28, 2.22, -0.28}, {1.28, 2.22, 1.28}};
+            // Align with the 4 inward articulated gantry laser nozzles of our rebuilt open-truss Phase Replicator!
+            double nozzleY = 2.08 + Mth.sin(time * 0.08f) * 0.28;
+            double[][] emitters = {{-0.36, nozzleY, -0.36}, {-0.36, nozzleY, 1.36}, {1.36, nozzleY, -0.36}, {1.36, nozzleY, 1.36}};
             int alphaCore = Math.max(24, Math.round(230 * fade));
             int alphaSheath = Math.max(16, Math.round(145 * fade));
             VertexConsumer vcCore = bufferSource.getBuffer(AgEffectMaterials.tubeLayer());
             for (double[] em : emitters) {
-                ArsenalWorldVfxRenderer.emitShaderTube(vcCore, mat, new Vec3(em[0], em[1], em[2]), target, 0.032f, 210, 250, 255, alphaCore);
+                ArsenalWorldVfxRenderer.emitShaderTube(vcCore, mat, new Vec3(em[0], em[1], em[2]), target, 0.030f, 215, 252, 255, alphaCore);
             }
             VertexConsumer vcSheath = bufferSource.getBuffer(AgEffectMaterials.tubeSoftLayer());
             for (double[] em : emitters) {
-                ArsenalWorldVfxRenderer.emitShaderTube(vcSheath, mat, new Vec3(em[0], em[1], em[2]), target, 0.072f, 56, 232, 255, alphaSheath);
+                ArsenalWorldVfxRenderer.emitShaderTube(vcSheath, mat, new Vec3(em[0], em[1], em[2]), target, 0.068f, 56, 232, 255, alphaSheath);
             }
 
+            // Rising horizontal 3D-print holographic slice reticle ring!
             poseStack.pushPose();
             poseStack.translate(0.5, sliceY, 0.5);
-            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4HoloLayer(), 0.08f, 1.15f, 28, 0x3CE8FF, 0.58f * fade, time * 6.0f);
+            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4HoloLayer(), 0.14f, 1.25f, 32, 0x3CE8FF, 0.62f * fade, time * 6.0f);
+            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4HoloLayer(), 0.72f, 0.84f, 24, 0xA8FAFF, 0.75f * fade, -time * 8.5f);
             poseStack.popPose();
         }
 
         poseStack.pushPose();
-        poseStack.translate(0.5, 1.65, 0.5);
-        float scale = 0.55f + 0.85f * progress;
+        poseStack.translate(0.5, 1.48, 0.5);
+        float scale = 0.58f + 0.82f * progress;
         poseStack.mulPose(Axis.YP.rotationDegrees(time * 3.0f));
         renderPreviewItem(be.activeRecipeId(), time, scale, poseStack, bufferSource);
         poseStack.popPose();
@@ -205,23 +209,47 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
                                          boolean active, float fade, boolean farLod,
                                          PoseStack poseStack, MultiBufferSource bufferSource) {
         if (!active) return;
-        Vec3 apex = new Vec3(0.5, 2.15 + progress * 0.55, 0.5);
+        Vec3 apex = new Vec3(0.5, 2.35 + progress * 0.55, 0.5);
 
         if (!farLod) {
             VertexConsumer vc = bufferSource.getBuffer(AgEffectMaterials.tubeSoftLayer());
             Matrix4f mat = poseStack.last().pose();
             int alpha = Math.max(24, Math.round(205 * fade));
-            // Align with the 4 Gothic spire emitters of the 5x4.6x5m Astral Ritual Altar!
-            double[][] pillars = {{-1.35, 3.65, -1.35}, {-1.35, 3.65, 2.35}, {2.35, 3.65, -1.35}, {2.35, 3.65, 2.35}};
+            // Align with the 4 Gothic amethyst spire finials of our rebuilt cathedral Astral Ritual Altar!
+            double[][] pillars = {{-1.22, 4.35, -1.22}, {-1.22, 4.35, 2.22}, {2.22, 4.35, -1.22}, {2.22, 4.35, 2.22}};
             for (double[] p : pillars) {
-                ArsenalWorldVfxRenderer.emitShaderTube(vc, mat, new Vec3(p[0], p[1], p[2]), apex, 0.056f, 255, 214, 92, alpha);
+                ArsenalWorldVfxRenderer.emitShaderTube(vc, mat, new Vec3(p[0], p[1], p[2]), apex, 0.052f, 255, 214, 92, alpha);
             }
 
             poseStack.pushPose();
-            poseStack.translate(0.5, 0.72, 0.5);
+            poseStack.translate(0.5, 0.58, 0.5);
             ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 1.45f, 1.85f, 36, 0xFFD858, 0.76f * fade, time * 2.5f);
-            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 0.78f, 1.05f, 28, 0x8AE0FF, 0.64f * fade, -time * 3.5f);
+            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 0.78f, 1.05f, 28, 0xC684FF, 0.64f * fade, -time * 3.5f);
             poseStack.popPose();
+
+            // Diegetic World-Crafting: Render actual recipe ingredients orbiting in a converging golden ritual spiral!
+            var rec = ArsenalRecipeRegistry.byOutput(be.activeRecipeId());
+            if (rec != null && !rec.ingredients().isEmpty()) {
+                int n = rec.ingredients().size();
+                float orbitR = 1.65f * (1.0f - 0.68f * progress);
+                float orbitY = 1.25f + progress * 1.15f;
+                for (int i = 0; i < n; i++) {
+                    Item ingItem = rec.ingredients().get(i).resolveItem();
+                    double ang = time * 0.065 + (2.0 * Math.PI * i) / n + progress * 4.2;
+                    double ix = 0.5 + Math.cos(ang) * orbitR;
+                    double iz = 0.5 + Math.sin(ang) * orbitR;
+                    double iy = orbitY + Math.sin(time * 0.12 + i * 1.7) * 0.14;
+                    poseStack.pushPose();
+                    poseStack.translate(ix, iy, iz);
+                    poseStack.mulPose(Axis.YP.rotationDegrees(time * 4.0f + i * 90.0f));
+                    poseStack.scale(0.56f, 0.56f, 0.56f);
+                    Minecraft.getInstance().getItemRenderer().renderStatic(
+                            new ItemStack(ingItem), ItemDisplayContext.FIXED, LightTexture.FULL_BRIGHT,
+                            net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                            poseStack, bufferSource, be.getLevel(), 0);
+                    poseStack.popPose();
+                }
+            }
         }
 
         poseStack.pushPose();

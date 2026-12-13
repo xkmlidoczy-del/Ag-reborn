@@ -114,9 +114,10 @@ public final class ArsenalRegressionTest {
             assertTrue(!Files.exists(legacyEmi), "legacy _emissive.png must be migrated to GeckoLib _glowmask.png: " + legacyEmi);
 
             BufferedImage baseImg = ImageIO.read(baseTex.toFile());
-            assertTrue(baseImg != null && (baseImg.getWidth() == 64 || baseImg.getWidth() == 128)
-                    && baseImg.getWidth() == baseImg.getHeight(), "base PNG must be 64x64 or 128x128: " + id);
-            assertTrue(geoTexW == baseImg.getWidth() && geoTexH == baseImg.getHeight(),
+            int bw = baseImg != null ? baseImg.getWidth() : 0;
+            assertTrue(baseImg != null && (bw == 64 || bw == 128 || bw == 256 || bw == 512)
+                    && bw == baseImg.getHeight(), "base PNG must be square 64/128/256/512: " + id + " got " + bw);
+            assertTrue(geoTexW == bw && geoTexH == bw,
                     "geo texture_width/height must match PNG dimensions for " + id);
 
             if (Files.isRegularFile(glowTex)) {

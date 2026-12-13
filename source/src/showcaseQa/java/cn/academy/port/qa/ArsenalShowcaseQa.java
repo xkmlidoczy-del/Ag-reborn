@@ -580,6 +580,117 @@ public final class ArsenalShowcaseQa {
                     });
                 }
                 case "museum_close_gui" -> sp.closeContainer();
+                case "golden_slice_stage" -> {
+                    // Phase-1 Golden Slice close-up studio: clean bright daylight quartz/deepslate floor + 3 megastructures + 5 hero pedestals!
+                    sl.setDayTime(2500L);
+                    sp.closeContainer();
+                    sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    for (int dx = -24; dx <= 24; dx++) {
+                        for (int dz = -32; dz <= 16; dz++) {
+                            boolean accent = (Math.abs(dx) % 6 == 0) || (Math.abs(dz) % 6 == 0);
+                            sl.setBlock(base.offset(dx, -1, dz),
+                                    (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                            for (int dy = 0; dy <= 14; dy++) {
+                                sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+                    // 1. Phase Replicator (-10, 0, -10) actively printing five_over_rail!
+                    BlockPos repPos = base.offset(-10, 0, -10);
+                    sl.setBlock(repPos, ArsenalRegistries.block("phase_replicator").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(40_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                        be.startCrafting(sl, sp, "five_over_rail", false);
+                    }
+                    // 2. Astral Ritual Altar (+10, 0, -10) actively chanting ascalon_sword with orbiting ingredients!
+                    BlockPos altPos = base.offset(10, 0, -10);
+                    sl.setBlock(altPos, ArsenalRegistries.block("astral_ritual_altar").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(altPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.startCrafting(sl, sp, "ascalon_sword", false);
+                    }
+                    // 3. Tree Diagram Forge (0, 0, -24) 7m Orbital Satellite Megastructure!
+                    BlockPos tdPos = base.offset(0, 0, -24);
+                    sl.setBlock(tdPos, ArsenalRegistries.block("tree_diagram_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(tdPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(80_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                    }
+                    // 4. Close-up Hero Showcase Pedestals at Z = +4 (spaced 3 blocks apart for crisp closeups!)
+                    String[][] heroes = {
+                            {"-6", "aaa_exosuit", "holographic_display"},
+                            {"-3", "portal_gun", "holographic_display"},
+                            {"0", "shichiten_blade", "arcane_pedestal"},
+                            {"3", "plastic_chair", "holographic_display"},
+                            {"6", "kamen_belt", "holographic_display"},
+                    };
+                    for (String[] h : heroes) {
+                        BlockPos hp = base.offset(Integer.parseInt(h[0]), 0, 4);
+                        sl.setBlock(hp, ArsenalRegistries.block(h[2]).defaultBlockState(), 3);
+                        if (sl.getBlockEntity(hp) instanceof ArsenalFacilityBlockEntity be) {
+                            Item it = ArsenalRegistries.item(h[1]);
+                            if (it != null) be.setDisplayedStack(new ItemStack(it));
+                        }
+                    }
+                    // Stock survival-visible ingredients in inventory so UI shows live green owned/required counts!
+                    sp.getInventory().clearContent();
+                    giveRecipeIngredients(sp, "five_over_rail");
+                    giveRecipeIngredients(sp, "ascalon_sword");
+                    giveRecipeIngredients(sp, "aaa_exosuit");
+                    giveRecipeIngredients(sp, "shichiten_blade");
+                    sp.teleportTo(sl, 0.5, 65.0, 10.0, 180.0f, 12.0f);
+                }
+                case "gs_set_dusk" -> sl.setDayTime(13200L);
+                case "gs_set_day" -> sl.setDayTime(2500L);
+                case "gs_open_sci_ui" -> {
+                    sp.closeContainer();
+                    BlockPos repPos = base.offset(-10, 0, -10);
+                    sp.teleportTo(sl, -10.0, 64.0, -6.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.phase_replicator")
+                        ), buf -> {
+                            buf.writeBlockPos(repPos);
+                            buf.writeUtf("phase_replicator", 32);
+                        });
+                    }
+                }
+                case "gs_open_mag_ui" -> {
+                    sp.closeContainer();
+                    BlockPos altPos = base.offset(10, 0, -10);
+                    sp.teleportTo(sl, 10.0, 64.0, -6.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(altPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.astral_ritual_altar")
+                        ), buf -> {
+                            buf.writeBlockPos(altPos);
+                            buf.writeUtf("astral_ritual_altar", 32);
+                        });
+                    }
+                }
+                case "gs_wear_zero_one" -> {
+                    sp.closeContainer();
+                    sp.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("portal_gun")));
+                    sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                    sp.teleportTo(sl, 0.5, 64.0, 8.5, 0.0f, 0.0f);
+                }
+                case "gs_wear_aaa" -> {
+                    sp.closeContainer();
+                    sp.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ArsenalRegistries.item("aaa_exosuit")));
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("shichiten_blade")));
+                    sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                    sp.teleportTo(sl, 0.5, 64.0, 8.5, 0.0f, 0.0f);
+                }
                 default -> {}
             }
         }).join();
