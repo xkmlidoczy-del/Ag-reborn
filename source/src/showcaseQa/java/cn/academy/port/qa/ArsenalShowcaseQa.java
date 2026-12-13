@@ -451,9 +451,153 @@ public final class ArsenalShowcaseQa {
                         sl.addFreshEntity(getsuga);
                     }
                 }
+                case "museum_147_stage" -> {
+                    // Grand 147-Entry Live Exhibition Hall: ALL 12 Megastructure Facilities + ALL 135 Independent 3D Items/Materials!
+                    sl.setDayTime(1000L);
+                    for (int dx = -30; dx <= 30; dx++) {
+                        for (int dz = -30; dz <= 28; dz++) {
+                            boolean trim = (Math.abs(dx) % 6 == 0) || (Math.abs(dz) % 6 == 0);
+                            sl.setBlock(base.offset(dx, -1, dz),
+                                    (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                            for (int dy = 0; dy <= 12; dy++) {
+                                sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+
+                    // ZONE 1: ALL 10 Manufacturing/Gacha Machines with generous spacing for 2.2m / 2.8m / 5.0m / 7.0m Megastructures!
+                    String[] midMachines = {
+                            "aim_assembly_matrix", "singularity_compressor", "phase999_gacha",
+                            "rune_scribe_desk", "alchemy_astrolabe", "arcana_crucible"
+                    };
+                    int[] midXs = {-15, -9, 0, 7, 13, 19};
+                    for (int i = 0; i < midMachines.length; i++) {
+                        sl.setBlock(base.offset(midXs[i], 0, -5), ArsenalRegistries.block(midMachines[i]).defaultBlockState(), 3);
+                    }
+                    if (sl.getBlockEntity(base.offset(0, 0, -5)) instanceof ArsenalFacilityBlockEntity gbe) {
+                        gbe.startGachaRoll(sl, sp, true);
+                    }
+
+                    // MK-III 5x4.5x5m Phase Replicator & Astral Ritual Altar
+                    BlockPos repPos = base.offset(-9, 0, -14);
+                    sl.setBlock(repPos, ArsenalRegistries.block("phase_replicator").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(18_500_000.0);
+                        be.setBlueprintsUnlocked(true);
+                        be.startCrafting(sl, null, "five_over_rail", false);
+                    }
+                    BlockPos altarPos = base.offset(9, 0, -14);
+                    sl.setBlock(altarPos, ArsenalRegistries.block("astral_ritual_altar").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(altarPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.startCrafting(sl, null, "ascalon_sword", false);
+                    }
+
+                    // MK-IV 7x6.5x7m Tree Diagram Forge & Sephiroth Forge
+                    BlockPos treePos = base.offset(-10, 0, -24);
+                    sl.setBlock(treePos, ArsenalRegistries.block("tree_diagram_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(treePos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(45_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                        be.startCrafting(sl, null, "phase_cleaver", false);
+                    }
+                    BlockPos sephPos = base.offset(10, 0, -24);
+                    sl.setBlock(sephPos, ArsenalRegistries.block("sephiroth_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(sephPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.startCrafting(sl, null, "original_grimoire", false);
+                    }
+
+                    // ZONE 2: ALL 135 Non-Facility Entries (Science 49, Magic 24, Phase-999 62) on Individual Display Stands!
+                    var sciList = ArsenalCatalog.byTrack(cn.academy.port.arsenal.ArsenalTrack.SCIENCE).stream()
+                            .filter(s -> s.kind() != cn.academy.port.arsenal.ArsenalSpec.Kind.FACILITY).toList();
+                    var magList = ArsenalCatalog.byTrack(cn.academy.port.arsenal.ArsenalTrack.MAGIC).stream()
+                            .filter(s -> s.kind() != cn.academy.port.arsenal.ArsenalSpec.Kind.FACILITY).toList();
+                    var p99List = ArsenalCatalog.byTrack(cn.academy.port.arsenal.ArsenalTrack.PHASE999).stream()
+                            .filter(s -> s.kind() != cn.academy.port.arsenal.ArsenalSpec.Kind.FACILITY).toList();
+
+                    placeGalleryGrid(sl, base, sciList, "holographic_display", -24, 4, 25);
+                    placeGalleryGrid(sl, base, magList, "arcane_pedestal", -24, 12, 24);
+                    placeGalleryGrid(sl, base, p99List, "arcane_pedestal", -24, 18, 25);
+
+                    System.out.println("ARSENAL_MUSEUM_147_STAGED facilities=12 sci=" + sciList.size()
+                            + " mag=" + magList.size() + " p999=" + p99List.size()
+                            + " total=" + (12 + sciList.size() + magList.size() + p99List.size()));
+
+                    // Stock survival ingredients so the new 2x2 WYSIWYG material cards show live green/red counts!
+                    sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    sp.getInventory().clearContent();
+                    giveRecipeIngredients(sp, "terrain_leveler");
+                    giveRecipeIngredients(sp, "ascalon_sword");
+                    sp.getInventory().add(new ItemStack(ArsenalRegistries.item("spatial_case"), 1));
+                    sp.teleportTo(sl, 0.5, 64.0, 0.5, 180.0f, 0.0f);
+                }
+                case "museum_open_replicator_gui" -> {
+                    BlockPos repPos = base.offset(-9, 0, -14);
+                    sp.teleportTo(sl, -9.0, 64.0, -10.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.phase_replicator")
+                        ), buf -> {
+                            buf.writeBlockPos(repPos);
+                            buf.writeUtf("phase_replicator", 32);
+                        });
+                    }
+                }
+                case "museum_open_altar_gui" -> {
+                    sp.closeContainer();
+                    BlockPos altarPos = base.offset(9, 0, -14);
+                    sp.teleportTo(sl, 9.0, 64.0, -10.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(altarPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.astral_ritual_altar")
+                        ), buf -> {
+                            buf.writeBlockPos(altarPos);
+                            buf.writeUtf("astral_ritual_altar", 32);
+                        });
+                    }
+                }
+                case "museum_open_spatial_gui" -> {
+                    sp.closeContainer();
+                    var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                    data.spatialCase.set(0, new ItemStack(ArsenalRegistries.item("five_over_rail")));
+                    data.spatialCase.set(1, new ItemStack(ArsenalRegistries.item("ascalon_sword")));
+                    data.spatialCase.set(2, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    data.spatialCase.set(3, new ItemStack(ArsenalRegistries.item("portal_gun")));
+                    data.spatialCase.set(4, new ItemStack(ArsenalRegistries.item("plastic_chair")));
+                    data.spatialCase.set(5, new ItemStack(ArsenalRegistries.item("tree_diagram_forge")));
+                    data.spatialCase.set(6, new ItemStack(ArsenalRegistries.item("sephiroth_forge")));
+                    sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                            (cid, inv, p) -> new cn.academy.port.arsenal.menu.SpatialStorageMenu(cid, inv, true, 0),
+                            net.minecraft.network.chat.Component.literal("量子空间箱 (1/4)")
+                    ), buf -> {
+                        buf.writeBoolean(true);
+                        buf.writeVarInt(0);
+                    });
+                }
+                case "museum_close_gui" -> sp.closeContainer();
                 default -> {}
             }
         }).join();
+    }
+
+    private static void placeGalleryGrid(ServerLevel sl, BlockPos base,
+                                         java.util.List<cn.academy.port.arsenal.ArsenalSpec> specs,
+                                         String standId, int startX, int startZ, int perRow) {
+        for (int i = 0; i < specs.size(); i++) {
+            int col = i % perRow;
+            int row = i / perRow;
+            BlockPos pos = base.offset(startX + col * 2, 0, startZ + row * 3);
+            sl.setBlock(pos, ArsenalRegistries.block(standId).defaultBlockState(), 3);
+            if (sl.getBlockEntity(pos) instanceof ArsenalFacilityBlockEntity be) {
+                Item item = ArsenalRegistries.item(specs.get(i).id());
+                if (item != null) be.setDisplayedStack(new ItemStack(item));
+            }
+        }
     }
 
     private static void giveRecipeIngredients(ServerPlayer sp, String outputId) {

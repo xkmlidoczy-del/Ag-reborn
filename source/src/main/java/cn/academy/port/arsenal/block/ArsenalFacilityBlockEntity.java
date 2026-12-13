@@ -177,21 +177,14 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     }
 
     private static boolean check5x5Pillars(Level level, BlockPos center, boolean science) {
-        // Accepts a 5x5 solid floor at y-1 (or y) plus 4 corner pillars of height >= 2 at (±2, y..y+1, ±2)
+        // Accepts a clean 5x5 flush foundation pad at y-1 (the massive 5x4.5x5 3D gantry/cathedral is rendered directly!)
         int solidFloor = 0;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 if (!level.getBlockState(center.offset(dx, -1, dz)).isAir()) solidFloor++;
             }
         }
-        if (solidFloor < 20) return false;
-        int[][] corners = {{-2, -2}, {-2, 2}, {2, -2}, {2, 2}};
-        for (int[] c : corners) {
-            BlockState b1 = level.getBlockState(center.offset(c[0], 0, c[1]));
-            BlockState b2 = level.getBlockState(center.offset(c[0], 1, c[1]));
-            if (b1.isAir() || b2.isAir()) return false;
-        }
-        return true;
+        return solidFloor >= 20;
     }
 
     private static boolean check9x9Platform(Level level, BlockPos center) {
@@ -214,28 +207,21 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         return null;
     }
 
-    /** Quick-builds the surrounding 5x5x5 / 9x9 multiblock frame if player clicks [Auto-Assemble] with blocks or in Creative/Test! */
+    /** Quick-builds the clean flush 5x5 / 9x9 energy conduit foundation pad without obstructing the 5m/7m 3D megastructure! */
     public boolean autoBuildMultiblockForTestOrCreative(ServerLevel sl) {
         FacilityKind k = kind();
-        Block floorBlock = (k.track == ArsenalTrack.SCIENCE) ? Blocks.IRON_BLOCK : Blocks.QUARTZ_BLOCK;
-        Block pillarBlock = (k.track == ArsenalTrack.SCIENCE) ? Blocks.SEA_LANTERN : Blocks.GOLD_BLOCK;
+        Block floorBlock = (k.track == ArsenalTrack.SCIENCE) ? Blocks.SMOOTH_QUARTZ : Blocks.POLISHED_DEEPSLATE;
+        Block trimBlock = (k.track == ArsenalTrack.SCIENCE) ? Blocks.SEA_LANTERN : Blocks.GOLD_BLOCK;
         int half = (k == FacilityKind.TREE_DIAGRAM_FORGE || k == FacilityKind.SEPHIROTH_FORGE) ? 4 : 2;
         for (int dx = -half; dx <= half; dx++) {
             for (int dz = -half; dz <= half; dz++) {
                 BlockPos fp = worldPosition.offset(dx, -1, dz);
-                if (sl.getBlockState(fp).isAir() || sl.getBlockState(fp).is(Blocks.GRASS_BLOCK) || sl.getBlockState(fp).is(Blocks.DIRT) || sl.getBlockState(fp).is(Blocks.STONE)) {
+                boolean cornerNode = (Math.abs(dx) == half && Math.abs(dz) == half);
+                if (cornerNode) {
+                    sl.setBlock(fp, trimBlock.defaultBlockState(), 3);
+                } else if (sl.getBlockState(fp).isAir() || sl.getBlockState(fp).is(Blocks.GRASS_BLOCK)
+                        || sl.getBlockState(fp).is(Blocks.DIRT) || sl.getBlockState(fp).is(Blocks.STONE)) {
                     sl.setBlock(fp, floorBlock.defaultBlockState(), 3);
-                }
-            }
-        }
-        if (k == FacilityKind.PHASE_REPLICATOR || k == FacilityKind.ASTRAL_RITUAL_ALTAR) {
-            int[][] corners = {{-2, -2}, {-2, 2}, {2, -2}, {2, 2}};
-            for (int[] c : corners) {
-                for (int dy = 0; dy <= 2; dy++) {
-                    BlockPos pp = worldPosition.offset(c[0], dy, c[1]);
-                    if (sl.getBlockState(pp).isAir()) {
-                        sl.setBlock(pp, dy == 2 ? pillarBlock.defaultBlockState() : floorBlock.defaultBlockState(), 3);
-                    }
                 }
             }
         }

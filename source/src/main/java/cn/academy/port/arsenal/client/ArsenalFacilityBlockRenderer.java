@@ -53,6 +53,11 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
     }
 
     @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox(ArsenalFacilityBlockEntity blockEntity) {
+        return new net.minecraft.world.phys.AABB(blockEntity.getBlockPos()).inflate(6.0, 9.0, 6.0);
+    }
+
+    @Override
     public int getViewDistance() {
         return 96;
     }
@@ -162,34 +167,35 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
                                                  boolean active, float fade, boolean farLod,
                                                  PoseStack poseStack, MultiBufferSource bufferSource) {
         if (!active) return;
-        float sliceY = 0.88f + progress * 0.72f;
-        float sweepX = Mth.sin(time * 0.45f) * 0.22f;
-        float sweepZ = Mth.cos(time * 0.37f) * 0.22f;
+        float sliceY = 1.05f + progress * 1.15f;
+        float sweepX = Mth.sin(time * 0.45f) * 0.38f;
+        float sweepZ = Mth.cos(time * 0.37f) * 0.38f;
         Vec3 target = new Vec3(0.5 + sweepX, sliceY, 0.5 + sweepZ);
 
         if (!farLod) {
             Matrix4f mat = poseStack.last().pose();
-            double[][] emitters = {{-1.6, 2.2, -1.6}, {-1.6, 2.2, 2.6}, {2.6, 2.2, -1.6}, {2.6, 2.2, 2.6}};
+            // Align with the 4 inward articulated gantry laser nozzles of the 5x4.4x5m Phase Replicator!
+            double[][] emitters = {{-0.28, 2.22, -0.28}, {-0.28, 2.22, 1.28}, {1.28, 2.22, -0.28}, {1.28, 2.22, 1.28}};
             int alphaCore = Math.max(24, Math.round(230 * fade));
             int alphaSheath = Math.max(16, Math.round(145 * fade));
             VertexConsumer vcCore = bufferSource.getBuffer(AgEffectMaterials.tubeLayer());
             for (double[] em : emitters) {
-                ArsenalWorldVfxRenderer.emitShaderTube(vcCore, mat, new Vec3(em[0], em[1], em[2]), target, 0.024f, 210, 250, 255, alphaCore);
+                ArsenalWorldVfxRenderer.emitShaderTube(vcCore, mat, new Vec3(em[0], em[1], em[2]), target, 0.032f, 210, 250, 255, alphaCore);
             }
             VertexConsumer vcSheath = bufferSource.getBuffer(AgEffectMaterials.tubeSoftLayer());
             for (double[] em : emitters) {
-                ArsenalWorldVfxRenderer.emitShaderTube(vcSheath, mat, new Vec3(em[0], em[1], em[2]), target, 0.052f, 56, 232, 255, alphaSheath);
+                ArsenalWorldVfxRenderer.emitShaderTube(vcSheath, mat, new Vec3(em[0], em[1], em[2]), target, 0.072f, 56, 232, 255, alphaSheath);
             }
 
             poseStack.pushPose();
             poseStack.translate(0.5, sliceY, 0.5);
-            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4HoloLayer(), 0.05f, 0.64f, 24, 0x3CE8FF, 0.56f * fade, time * 6.0f);
+            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.fx4HoloLayer(), 0.08f, 1.15f, 28, 0x3CE8FF, 0.58f * fade, time * 6.0f);
             poseStack.popPose();
         }
 
         poseStack.pushPose();
-        poseStack.translate(0.5, 1.22, 0.5);
-        float scale = 0.28f + 0.58f * progress;
+        poseStack.translate(0.5, 1.65, 0.5);
+        float scale = 0.55f + 0.85f * progress;
         poseStack.mulPose(Axis.YP.rotationDegrees(time * 3.0f));
         renderPreviewItem(be.activeRecipeId(), time, scale, poseStack, bufferSource);
         poseStack.popPose();
@@ -199,28 +205,29 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
                                          boolean active, float fade, boolean farLod,
                                          PoseStack poseStack, MultiBufferSource bufferSource) {
         if (!active) return;
-        Vec3 apex = new Vec3(0.5, 1.45 + progress * 0.35, 0.5);
+        Vec3 apex = new Vec3(0.5, 2.15 + progress * 0.55, 0.5);
 
         if (!farLod) {
             VertexConsumer vc = bufferSource.getBuffer(AgEffectMaterials.tubeSoftLayer());
             Matrix4f mat = poseStack.last().pose();
             int alpha = Math.max(24, Math.round(205 * fade));
-            double[][] pillars = {{-1.5, 2.1, -1.5}, {-1.5, 2.1, 2.5}, {2.5, 2.1, -1.5}, {2.5, 2.1, 2.5}};
+            // Align with the 4 Gothic spire emitters of the 5x4.6x5m Astral Ritual Altar!
+            double[][] pillars = {{-1.35, 3.65, -1.35}, {-1.35, 3.65, 2.35}, {2.35, 3.65, -1.35}, {2.35, 3.65, 2.35}};
             for (double[] p : pillars) {
-                ArsenalWorldVfxRenderer.emitShaderTube(vc, mat, new Vec3(p[0], p[1], p[2]), apex, 0.044f, 255, 214, 92, alpha);
+                ArsenalWorldVfxRenderer.emitShaderTube(vc, mat, new Vec3(p[0], p[1], p[2]), apex, 0.056f, 255, 214, 92, alpha);
             }
 
             poseStack.pushPose();
-            poseStack.translate(0.5, 0.92, 0.5);
-            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 0.84f, 1.08f, 32, 0xFFD858, 0.74f * fade, time * 2.5f);
-            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 0.42f, 0.58f, 24, 0x8AE0FF, 0.64f * fade, -time * 3.5f);
+            poseStack.translate(0.5, 0.72, 0.5);
+            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 1.45f, 1.85f, 36, 0xFFD858, 0.76f * fade, time * 2.5f);
+            ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, AgEffectMaterials.glyphLayer(), 0.78f, 1.05f, 28, 0x8AE0FF, 0.64f * fade, -time * 3.5f);
             poseStack.popPose();
         }
 
         poseStack.pushPose();
         poseStack.translate(0.5, apex.y, 0.5);
         poseStack.mulPose(Axis.YP.rotationDegrees(time * 2.4f));
-        renderPreviewItem(be.activeRecipeId(), time, 0.40f + 0.48f * progress, poseStack, bufferSource);
+        renderPreviewItem(be.activeRecipeId(), time, 0.65f + 0.70f * progress, poseStack, bufferSource);
         poseStack.popPose();
     }
 
@@ -241,15 +248,15 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
         }
 
         if (active) {
-            renderVerticalBeam(poseStack, bufferSource, 1.2f, 9.5f, 0.34f, rgb, 0.62f * fade, time, farLod, !science);
+            renderVerticalBeam(poseStack, bufferSource, 3.2f, 11.5f, 0.46f, rgb, 0.60f * fade, time, farLod, !science);
             poseStack.pushPose();
-            poseStack.translate(0.5, 1.65, 0.5);
+            poseStack.translate(0.5, 3.2f, 0.5);
             if (!farLod) {
                 RenderType rt = science ? AgEffectMaterials.fx4HoloLayer() : AgEffectMaterials.glyphLayer();
-                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, rt, 1.25f, 1.58f, 36, rgb, 0.72f * fade, time * 3.2f);
+                ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, rt, 2.45f, 3.05f, 40, rgb, 0.72f * fade, time * 3.2f);
             }
             poseStack.mulPose(Axis.YP.rotationDegrees(time * 3.5f));
-            renderPreviewItem(be.activeRecipeId(), time, 0.55f + 0.45f * progress, poseStack, bufferSource);
+            renderPreviewItem(be.activeRecipeId(), time, 0.85f + 0.65f * progress, poseStack, bufferSource);
             poseStack.popPose();
         }
     }
