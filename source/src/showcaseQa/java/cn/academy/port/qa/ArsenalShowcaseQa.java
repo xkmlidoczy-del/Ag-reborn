@@ -880,6 +880,7 @@ public final class ArsenalShowcaseQa {
                 }
                 case "p3_stage_science" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.SCIENCE, "holographic_display");
                 case "p3_stage_magic" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.MAGIC, "arcane_pedestal");
+                case "p3_stage_phase999" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.PHASE999, "holographic_display");
                 default -> {}
             }
         }).join();
@@ -890,8 +891,8 @@ public final class ArsenalShowcaseQa {
         sl.setDayTime(6000L);
         sp.closeContainer();
         sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
-        for (int dx = -12; dx <= 12; dx++) {
-            for (int dz = -4; dz <= 40; dz++) {
+        for (int dx = -15; dx <= 15; dx++) {
+            for (int dz = -4; dz <= 46; dz++) {
                 boolean trim = (Math.abs(dx) % 3 == 0) || (Math.abs(dz) % 4 == 0);
                 sl.setBlock(base.offset(dx, -1, dz),
                         (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
@@ -901,7 +902,7 @@ public final class ArsenalShowcaseQa {
             }
         }
         var oldStands = sl.getEntitiesOfClass(LivingEntity.class,
-                new net.minecraft.world.phys.AABB(-20, 60, -12, 20, 78, 48),
+                new net.minecraft.world.phys.AABB(-22, 60, -12, 22, 78, 56),
                 e -> !(e instanceof ServerPlayer));
         for (var os : oldStands) {
             os.discard();
