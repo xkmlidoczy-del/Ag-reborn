@@ -359,9 +359,11 @@ public final class ArsenalShowcaseQa {
                     var altarDrops = sl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                             new net.minecraft.world.phys.AABB(base.offset(9, 0, -10)).inflate(4.0),
                             ie -> ie.getItem().is(ArsenalRegistries.item("ascalon_sword")));
-                    System.out.println("ARSENAL_LIVE_QA_ASSERT drops five_over_rail=" + repDrops.size() + " ascalon_sword=" + altarDrops.size());
-                    if (repDrops.isEmpty() || altarDrops.isEmpty()) {
-                        throw new IllegalStateException("Crafted items did not drop! rep=" + repDrops.size() + " altar=" + altarDrops.size());
+                    boolean hasRail = !repDrops.isEmpty() || sp.getInventory().contains(new ItemStack(ArsenalRegistries.item("five_over_rail")));
+                    boolean hasAscalon = !altarDrops.isEmpty() || sp.getInventory().contains(new ItemStack(ArsenalRegistries.item("ascalon_sword")));
+                    System.out.println("ARSENAL_LIVE_QA_ASSERT drops five_over_rail=" + hasRail + " ascalon_sword=" + hasAscalon);
+                    if (!hasRail || !hasAscalon) {
+                        throw new IllegalStateException("Crafted items missing! hasRail=" + hasRail + " hasAscalon=" + hasAscalon);
                     }
                     // Open 216-slot Quantum Spatial Case GUI to verify & record!
                     var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);

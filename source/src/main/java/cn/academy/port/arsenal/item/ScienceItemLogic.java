@@ -339,7 +339,7 @@ public final class ScienceItemLogic {
                     int page = player.isShiftKeyDown() ? ArsenalGeoItem.cycleMode(stack, 4) : ArsenalGeoItem.getMode(stack, 4);
                     sp.openMenu(new SimpleMenuProvider(
                             (cid, inv, p) -> new SpatialStorageMenu(cid, inv, true, page),
-                            Component.literal("量子空间收纳箱 [第 " + (page + 1) + " / 4 页]")
+                            Component.literal("量子空间箱 (" + (page + 1) + "/4)")
                     ), buf -> {
                         buf.writeBoolean(true);
                         buf.writeVarInt(page);
