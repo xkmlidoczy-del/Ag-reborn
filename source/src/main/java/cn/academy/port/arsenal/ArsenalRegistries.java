@@ -3,6 +3,7 @@ package cn.academy.port.arsenal;
 import cn.academy.port.arsenal.block.ArsenalFacilityBlock;
 import cn.academy.port.arsenal.block.ArsenalFacilityBlockEntity;
 import cn.academy.port.arsenal.block.FacilityKind;
+import cn.academy.port.arsenal.block.FacilityKind;
 import cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry;
 import cn.academy.port.arsenal.entity.ArsenalEntities;
 import cn.academy.port.arsenal.item.ArsenalArmorItem;
@@ -170,6 +171,13 @@ public final class ArsenalRegistries {
                     be.startCrafting(sl, player, action.arg(), false);
                 } else if ("autobuild".equals(action.action()) && player.isCreative()) {
                     be.autoBuildMultiblockForTestOrCreative(sl);
+                } else if ("gacha".equals(action.action()) && be.kind() == FacilityKind.PHASE999_GACHA) {
+                    String mode = action.arg();
+                    boolean premium = "premium".equals(mode);
+                    int pulls = "ten".equals(mode) ? 10 : 1;
+                    if (be.activeRecipeId().isEmpty() && be.tryConsumeGachaTokens(player, mode)) {
+                        be.startGachaRoll(sl, player, premium, pulls);
+                    }
                 }
             }
         };

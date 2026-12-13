@@ -9,6 +9,8 @@ import cn.academy.port.arsenal.PlayerArsenalData;
 import cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry;
 import cn.academy.port.machine.ImagFluxReceiver;
 import java.util.List;
+import java.util.UUID;
+import net.minecraft.world.item.Items;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
@@ -59,6 +61,8 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     private int craftTotalTicks = 0;
     private int gachaTierColor = 0; // 0: none, 1: black/cyan, 2: purple, 3: gold
     private boolean gachaPremium = false;
+    private int[] pendingTiers = null;
+    private UUID gachaRoller = null;
 
     public final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -69,6 +73,7 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
                 case 2 -> (int) Math.min(10_000, Math.round((ifEnergy / Math.max(1.0, kind().maxIfEnergy)) * 10_000.0));
                 case 3 -> isMultiblockFormed() ? 1 : 0;
                 case 4 -> blueprintsUnlocked ? 1 : 0;
+                case 5 -> gachaTierColor;
                 default -> 0;
             };
         }
@@ -78,7 +83,7 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
 
         @Override
         public int getCount() {
-            return 5;
+            return 6;
         }
     };
 
@@ -238,19 +243,89 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     }
 
     public boolean startGachaRoll(ServerLevel sl, Player player, boolean highOdds) {
+        return startGachaRoll(sl, player, highOdds, 1);
+    }
+
+    public boolean startGachaRoll(ServerLevel sl, Player player, boolean highOdds, int pulls) {
         if (!activeRecipeId.isEmpty()) return false;
+        int n = Math.max(1, Math.min(10, pulls));
+        PlayerArsenalData pdata = player != null ? PlayerArsenalData.get(player) : null;
+        int[] tiers = new int[n];
+        int maxTier = 1;
+        for (int i = 0; i < n; i++) {
+            if (pdata != null) pdata.gachaPity++;
+            int tier;
+            if (pdata != null && pdata.gachaPity >= 10) {
+                tier = 3;
+            } else {
+                float roll = sl.random.nextFloat();
+                if (highOdds) roll += 0.28f;
+                tier = roll >= 0.82f ? 3 : (roll >= 0.40f ? 2 : 1);
+            }
+            if (tier == 3 && pdata != null) {
+                pdata.gachaPity = 0;
+            }
+            tiers[i] = tier;
+            if (tier > maxTier) maxTier = tier;
+        }
+        if (player != null && pdata != null) {
+            PlayerArsenalData.saveToPlayer(player);
+        }
+
         this.activeRecipeId = "__gacha__";
         this.craftProgress = 0;
         this.craftTotalTicks = 50; // 2.5 seconds capsule spin!
         this.gachaPremium = highOdds;
-        float roll = sl.random.nextFloat();
-        if (highOdds) roll += 0.28f;
-        this.gachaTierColor = roll >= 0.82f ? 3 : (roll >= 0.40f ? 2 : 1);
+        this.pendingTiers = tiers;
+        this.gachaRoller = player != null ? player.getUUID() : null;
+        this.gachaTierColor = maxTier;
         sl.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 1.0f, 1.2f);
         int beamColor = gachaTierColor == 3 ? 0xFFD24A : (gachaTierColor == 2 ? 0xC65BFF : 0x3CE8FF);
         ArsenalPayloads.broadcastVfx(sl, "GACHA_BEAM", Vec3.atBottomCenterOf(worldPosition),
                 Vec3.atBottomCenterOf(worldPosition).add(0, 4.5, 0), 1.6f, 52, beamColor, 0xFFFFFF);
         syncToClient();
+        return true;
+    }
+
+    public boolean tryConsumeGachaTokens(Player player, String mode) {
+        if (player == null) return false;
+        if (player.isCreative()) return true;
+        var inv = player.getInventory();
+        if ("premium".equals(mode)) {
+            Item shard = ArsenalRegistries.item("phase999_shard");
+            if (shard == null) return false;
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack st = inv.getItem(i);
+                if (st.is(shard) && st.getCount() >= 1) {
+                    st.shrink(1);
+                    return true;
+                }
+            }
+            player.displayClientMessage(Component.literal("§c缺少 999相位碎片！"), true);
+            return false;
+        }
+        int need = "ten".equals(mode) ? 10 : 1;
+        int have = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.is(Items.IRON_INGOT) || st.is(Items.GOLD_INGOT)) have += st.getCount();
+        }
+        if (have < need) {
+            player.displayClientMessage(Component.literal("§c铁锭/金锭数量不足 (" + have + "/" + need + ")！"), true);
+            return false;
+        }
+        int rem = need;
+        for (int pass = 0; pass < 2 && rem > 0; pass++) {
+            Item target = pass == 0 ? Items.IRON_INGOT : Items.GOLD_INGOT;
+            for (int i = 0; i < inv.getContainerSize() && rem > 0; i++) {
+                ItemStack st = inv.getItem(i);
+                if (st.is(target)) {
+                    int take = Math.min(rem, st.getCount());
+                    st.shrink(take);
+                    rem -= take;
+                }
+            }
+        }
         return true;
     }
 
@@ -375,20 +450,33 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     }
 
     private void finishGachaRoll(ServerLevel sl) {
-        int tierTarget = gachaTierColor == 3 ? 2 : (gachaTierColor == 2 ? 1 : 0);
-        List<ArsenalSpec> pool = ArsenalCatalog.byTrack(ArsenalTrack.PHASE999).stream()
-                .filter(s -> s.kind() != ArsenalSpec.Kind.FACILITY && s.kind() != ArsenalSpec.Kind.MATERIAL && s.tier().level == tierTarget)
-                .toList();
-        if (!pool.isEmpty()) {
-            ArsenalSpec pick = pool.get(sl.random.nextInt(pool.size()));
-            Item item = ArsenalRegistries.item(pick.id());
-            if (item != null) {
-                Containers.dropItemStack(sl, worldPosition.getX() + 0.5, worldPosition.getY() + 1.35, worldPosition.getZ() + 0.5, new ItemStack(item));
+        int[] tiers = (pendingTiers != null && pendingTiers.length > 0) ? pendingTiers : new int[]{gachaTierColor};
+        Player roller = gachaRoller != null ? sl.getServer().getPlayerList().getPlayer(gachaRoller) : null;
+        PlayerArsenalData pdata = roller != null ? PlayerArsenalData.get(roller) : null;
+        for (int t : tiers) {
+            int tierTarget = t == 3 ? 2 : (t == 2 ? 1 : 0);
+            List<ArsenalSpec> pool = ArsenalCatalog.byTrack(ArsenalTrack.PHASE999).stream()
+                    .filter(s -> s.kind() != ArsenalSpec.Kind.FACILITY && s.kind() != ArsenalSpec.Kind.MATERIAL && s.tier().level == tierTarget)
+                    .toList();
+            if (!pool.isEmpty()) {
+                ArsenalSpec pick = pool.get(sl.random.nextInt(pool.size()));
+                Item item = ArsenalRegistries.item(pick.id());
+                if (item != null) {
+                    Containers.dropItemStack(sl, worldPosition.getX() + 0.5, worldPosition.getY() + 1.35, worldPosition.getZ() + 0.5, new ItemStack(item));
+                }
+                if (pdata != null) {
+                    pdata.gachaCollected.add(pick.id());
+                }
             }
+        }
+        if (roller != null && pdata != null) {
+            PlayerArsenalData.saveToPlayer(roller);
         }
         sl.sendParticles(ParticleTypes.FIREWORK, worldPosition.getX() + 0.5, worldPosition.getY() + 1.8, worldPosition.getZ() + 0.5,
                 24, 0.4, 0.5, 0.4, 0.12);
         sl.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.9f, 1.35f);
+        pendingTiers = null;
+        gachaRoller = null;
         activeRecipeId = "";
         craftProgress = 0;
         craftTotalTicks = 0;
@@ -487,9 +575,7 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "facility_ctrl", 0, state -> {
-            if (!activeRecipeId.isEmpty()) {
-                return state.setAndContinue(RawAnimation.begin().thenLoop("idle"));
-            }
+            state.getController().setAnimationSpeed(!activeRecipeId.isEmpty() ? 2.4 : 1.0);
             return state.setAndContinue(RawAnimation.begin().thenLoop("idle"));
         }));
     }

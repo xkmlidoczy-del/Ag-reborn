@@ -94,7 +94,7 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
             case PHASE999_GACHA -> {
                 if (active || be.gachaTierColor() > 0) {
                     int rgb = be.gachaTierColor() == 3 ? 0xFFD24A : (be.gachaTierColor() == 2 ? 0xC65BFF : 0x3CE8FF);
-                    renderVerticalBeam(poseStack, bufferSource, 1.05f, 4.8f, 0.26f, rgb, 0.65f * fade, time, farLod, false);
+                    renderVerticalBeam(poseStack, bufferSource, 2.75f, 5.2f, 0.28f, rgb, 0.68f * fade, time, farLod, false);
                 }
             }
             default -> {
@@ -276,9 +276,10 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
         }
 
         if (active) {
-            renderVerticalBeam(poseStack, bufferSource, 3.2f, 11.5f, 0.46f, rgb, 0.60f * fade, time, farLod, !science);
+            float yApex = (kind == FacilityKind.SEPHIROTH_FORGE) ? 3.55f : 3.20f;
+            renderVerticalBeam(poseStack, bufferSource, yApex, 12.0f, 0.48f, rgb, 0.60f * fade, time, farLod, !science);
             poseStack.pushPose();
-            poseStack.translate(0.5, 3.2f, 0.5);
+            poseStack.translate(0.5, yApex, 0.5);
             if (!farLod) {
                 RenderType rt = science ? AgEffectMaterials.fx4HoloLayer() : AgEffectMaterials.glyphLayer();
                 ArsenalWorldVfxRenderer.drawShaderFlatRing(poseStack, bufferSource, rt, 2.45f, 3.05f, 40, rgb, 0.72f * fade, time * 3.2f);

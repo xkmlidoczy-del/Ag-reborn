@@ -1,6 +1,7 @@
 package cn.academy.port.arsenal.menu;
 
 import cn.academy.port.arsenal.ArsenalRegistries;
+import cn.academy.port.arsenal.PlayerArsenalData;
 import cn.academy.port.arsenal.block.ArsenalFacilityBlockEntity;
 import cn.academy.port.arsenal.block.FacilityKind;
 import net.minecraft.core.BlockPos;
@@ -18,11 +19,30 @@ public class ArsenalStationMenu extends AbstractContainerMenu {
     public final ContainerData data;
 
     public ArsenalStationMenu(int containerId, Inventory playerInv, FriendlyByteBuf extraData) {
-        this(containerId, playerInv, extraData.readBlockPos(), FacilityKind.byId(extraData.readUtf(32)), new SimpleContainerData(5));
+        this(containerId, playerInv, extraData.readBlockPos(), FacilityKind.byId(extraData.readUtf(32)), new SimpleContainerData(8));
     }
 
     public ArsenalStationMenu(int containerId, Inventory playerInv, ArsenalFacilityBlockEntity be) {
-        this(containerId, playerInv, be.getBlockPos(), be.kind(), be.dataAccess);
+        this(containerId, playerInv, be.getBlockPos(), be.kind(), wrapWithPlayerData(be.dataAccess, playerInv.player));
+    }
+
+    private static ContainerData wrapWithPlayerData(ContainerData beData, Player player) {
+        return new ContainerData() {
+            @Override
+            public int get(int index) {
+                if (index == 6) return player != null ? PlayerArsenalData.get(player).gachaCollected.size() : 0;
+                if (index == 7) return player != null ? PlayerArsenalData.get(player).gachaPity : 0;
+                return index < beData.getCount() ? beData.get(index) : 0;
+            }
+
+            @Override
+            public void set(int index, int value) {}
+
+            @Override
+            public int getCount() {
+                return 8;
+            }
+        };
     }
 
     private ArsenalStationMenu(int containerId, Inventory playerInv, BlockPos pos, FacilityKind kind, ContainerData data) {

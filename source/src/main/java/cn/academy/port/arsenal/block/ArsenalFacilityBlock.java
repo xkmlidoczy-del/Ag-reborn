@@ -163,19 +163,7 @@ public class ArsenalFacilityBlock extends BaseEntityBlock {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        if (kind == FacilityKind.PHASE999_GACHA) {
-            if (!level.isClientSide && level instanceof ServerLevel sl) {
-                if (player.isCreative()) {
-                    be.startGachaRoll(sl, player, true);
-                } else {
-                    player.displayClientMessage(Component.literal("§d[999盲盒机] 请手持学园币 / 铁锭 / 金锭 / 999相位碎片拉动摇杆！")
-                            .withStyle(ChatFormatting.LIGHT_PURPLE), true);
-                }
-            }
-            return InteractionResult.sidedSuccess(level.isClientSide);
-        }
-
-        // Open interactive Crafting / 3D Printing / Ritual Station UI!
+        // Open interactive Crafting / 3D Printing / Ritual / Gacha Arcade Station UI!
         if (!level.isClientSide && player instanceof ServerPlayer sp) {
             if (player.isShiftKeyDown()) {
                 String status = be.diagnosticStatus(level);

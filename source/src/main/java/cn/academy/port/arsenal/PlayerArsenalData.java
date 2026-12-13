@@ -49,6 +49,8 @@ public final class PlayerArsenalData {
     public boolean pocketAutoFeed = true;
     public final Deque<TimeSnapshot> timeSnapshots = new ArrayDeque<>();
     public final Map<String, Long> rescueCooldowns = new HashMap<>();
+    public final Set<String> gachaCollected = new HashSet<>();
+    public int gachaPity;
 
     public double shield;
     public double maxShield;
@@ -167,6 +169,11 @@ public final class PlayerArsenalData {
         CompoundTag cds = new CompoundTag();
         rescueCooldowns.forEach(cds::putLong);
         root.put("RescueCds", cds);
+
+        ListTag gachaList = new ListTag();
+        for (String gid : gachaCollected) gachaList.add(StringTag.valueOf(gid));
+        root.put("GachaCollected", gachaList);
+        root.putInt("GachaPity", gachaPity);
         return root;
     }
 
@@ -193,6 +200,11 @@ public final class PlayerArsenalData {
         rescueCooldowns.clear();
         CompoundTag cds = root.getCompound("RescueCds");
         for (String k : cds.getAllKeys()) rescueCooldowns.put(k, cds.getLong(k));
+        gachaCollected.clear();
+        for (Tag t : root.getList("GachaCollected", Tag.TAG_STRING)) {
+            gachaCollected.add(t.getAsString());
+        }
+        gachaPity = root.getInt("GachaPity");
     }
 
     private static ListTag saveInventory(NonNullList<ItemStack> inv, HolderLookup.Provider registries) {

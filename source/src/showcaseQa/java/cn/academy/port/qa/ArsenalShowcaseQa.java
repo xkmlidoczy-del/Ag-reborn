@@ -691,6 +691,193 @@ public final class ArsenalShowcaseQa {
                     sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
                     sp.teleportTo(sl, 0.5, 64.0, 8.5, 0.0f, 0.0f);
                 }
+                case "phase2_stage" -> {
+                    sl.setDayTime(2500L);
+                    sp.closeContainer();
+                    for (int dx = -24; dx <= 24; dx++) {
+                        for (int dz = -24; dz <= 20; dz++) {
+                            boolean accent = (Math.abs(dx) % 6 == 0) || (Math.abs(dz) % 6 == 0);
+                            sl.setBlock(base.offset(dx, -1, dz),
+                                    (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                            for (int dy = 0; dy <= 16; dy++) {
+                                sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+
+                    // Mid/small facilities row at Z = +4
+                    String[][] midFacs = {
+                            {"-12", "4", "aim_assembly_matrix"},
+                            {"-6",  "4", "rune_scribe_desk"},
+                            {"0",   "4", "singularity_compressor"},
+                            {"6",   "4", "alchemy_astrolabe"},
+                            {"12",  "4", "arcana_crucible"},
+                            {"0",  "12", "phase999_gacha"},
+                    };
+                    for (String[] f : midFacs) {
+                        BlockPos fp = base.offset(Integer.parseInt(f[0]), 0, Integer.parseInt(f[1]));
+                        sl.setBlock(fp, ArsenalRegistries.block(f[2]).defaultBlockState(), 3);
+                        if (sl.getBlockEntity(fp) instanceof ArsenalFacilityBlockEntity be) {
+                            be.injectEnergy(25_000_000.0);
+                            be.setBlueprintsUnlocked(true);
+                        }
+                    }
+
+                    // Partner Replicator (-10, 0, -2) + Apex Tree Diagram Forge (-10, 0, -14)
+                    BlockPos repPos = base.offset(-10, 0, -2);
+                    sl.setBlock(repPos, ArsenalRegistries.block("phase_replicator").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(60_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                    }
+                    BlockPos tdPos = base.offset(-10, 0, -14);
+                    sl.setBlock(tdPos, ArsenalRegistries.block("tree_diagram_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(tdPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                        be.injectEnergy(100_000_000.0);
+                        be.setBlueprintsUnlocked(true);
+                    }
+
+                    // Partner Astral Altar (+10, 0, -2) + Apex Sephiroth Forge (+10, 0, -14)
+                    BlockPos altPos = base.offset(10, 0, -2);
+                    sl.setBlock(altPos, ArsenalRegistries.block("astral_ritual_altar").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(altPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                    }
+                    BlockPos sepPos = base.offset(10, 0, -14);
+                    sl.setBlock(sepPos, ArsenalRegistries.block("sephiroth_forge").defaultBlockState(), 3);
+                    if (sl.getBlockEntity(sepPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.autoBuildMultiblockForTestOrCreative(sl);
+                    }
+
+                    // Trigger live crafting animations on singularity_compressor, arcana_crucible, sephiroth_forge
+                    for (var entry : new String[][]{
+                            {"0", "4", "singularity_compressor"},
+                            {"12", "4", "arcana_crucible"},
+                            {"10", "-14", "sephiroth_forge"}
+                    }) {
+                        BlockPos fp = base.offset(Integer.parseInt(entry[0]), 0, Integer.parseInt(entry[1]));
+                        if (sl.getBlockEntity(fp) instanceof ArsenalFacilityBlockEntity be) {
+                            var recs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.forStationIncludingCompatible(be.kind());
+                            if (!recs.isEmpty()) {
+                                be.startCrafting(sl, sp, recs.get(0).outputId(), false);
+                            }
+                        }
+                    }
+
+                    // Survival inventory stocked with real recipe ingredients + singularities + arcana + gacha tokens
+                    sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    sp.getInventory().clearContent();
+                    var repRecs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.forStationIncludingCompatible(
+                            cn.academy.port.arsenal.block.FacilityKind.PHASE_REPLICATOR);
+                    if (!repRecs.isEmpty()) giveRecipeIngredients(sp, repRecs.get(0).outputId());
+                    giveRecipeIngredients(sp, "five_over_rail");
+                    giveRecipeIngredients(sp, "ascalon_sword");
+                    var tdRecs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.forStationIncludingCompatible(
+                            cn.academy.port.arsenal.block.FacilityKind.TREE_DIAGRAM_FORGE);
+                    if (!tdRecs.isEmpty()) giveRecipeIngredients(sp, tdRecs.get(0).outputId());
+                    var sfRecs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.forStationIncludingCompatible(
+                            cn.academy.port.arsenal.block.FacilityKind.SEPHIROTH_FORGE);
+                    if (!sfRecs.isEmpty()) giveRecipeIngredients(sp, sfRecs.get(0).outputId());
+                    sp.getInventory().add(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 20));
+                    sp.getInventory().add(new ItemStack(ArsenalRegistries.item("phase999_shard"), 4));
+                    sp.teleportTo(sl, 0.5, 66.0, 18.0, 180.0f, 12.0f);
+                }
+                case "p2_open_replicator_5ing" -> {
+                    sp.closeContainer();
+                    BlockPos repPos = base.offset(-10, 0, -2);
+                    sp.teleportTo(sl, -10.0, 64.0, 1.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.phase_replicator")
+                        ), buf -> {
+                            buf.writeBlockPos(repPos);
+                            buf.writeUtf("phase_replicator", 32);
+                        });
+                    }
+                }
+                case "p2_open_apex_sci" -> {
+                    sp.closeContainer();
+                    BlockPos tdPos = base.offset(-10, 0, -14);
+                    sp.teleportTo(sl, -10.0, 64.0, -10.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(tdPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.tree_diagram_forge")
+                        ), buf -> {
+                            buf.writeBlockPos(tdPos);
+                            buf.writeUtf("tree_diagram_forge", 32);
+                        });
+                    }
+                }
+                case "p2_open_apex_mag" -> {
+                    sp.closeContainer();
+                    BlockPos sepPos = base.offset(10, 0, -14);
+                    sp.teleportTo(sl, 10.0, 64.0, -10.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(sepPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.sephiroth_forge")
+                        ), buf -> {
+                            buf.writeBlockPos(sepPos);
+                            buf.writeUtf("sephiroth_forge", 32);
+                        });
+                    }
+                }
+                case "p2_gacha_roll" -> {
+                    BlockPos gPos = base.offset(0, 0, 12);
+                    sp.teleportTo(sl, 0.5, 64.0, 15.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(gPos) instanceof ArsenalFacilityBlockEntity be) {
+                        be.startGachaRoll(sl, sp, true, 10);
+                    }
+                }
+                case "p2_open_gacha" -> {
+                    sp.closeContainer();
+                    BlockPos gPos = base.offset(0, 0, 12);
+                    sp.teleportTo(sl, 0.5, 64.0, 15.5, 180.0f, 10.0f);
+                    if (sl.getBlockEntity(gPos) instanceof ArsenalFacilityBlockEntity be) {
+                        sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                                (cid, inv, p) -> new cn.academy.port.arsenal.menu.ArsenalStationMenu(cid, inv, be),
+                                net.minecraft.network.chat.Component.translatable("block.academy.phase999_gacha")
+                        ), buf -> {
+                            buf.writeBlockPos(gPos);
+                            buf.writeUtf("phase999_gacha", 32);
+                        });
+                    }
+                }
+                case "p2_open_spatial" -> {
+                    sp.closeContainer();
+                    var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                    data.spatialCase.set(0, new ItemStack(ArsenalRegistries.item("five_over_rail")));
+                    data.spatialCase.set(1, new ItemStack(ArsenalRegistries.item("aaa_exosuit")));
+                    data.spatialCase.set(2, new ItemStack(ArsenalRegistries.item("portal_gun")));
+                    data.spatialCase.set(3, new ItemStack(ArsenalRegistries.item("tree_diagram_forge")));
+                    data.spatialCase.set(4, new ItemStack(ArsenalRegistries.item("sephiroth_forge")));
+                    sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                            (cid, inv, p) -> new cn.academy.port.arsenal.menu.SpatialStorageMenu(cid, inv, true, 0),
+                            net.minecraft.network.chat.Component.literal("量子空间箱 (1/4)")
+                    ), buf -> {
+                        buf.writeBoolean(true);
+                        buf.writeVarInt(0);
+                    });
+                }
+                case "p2_open_pocket" -> {
+                    sp.closeContainer();
+                    var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                    data.dimensionPocket.set(0, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    data.dimensionPocket.set(1, new ItemStack(ArsenalRegistries.item("plastic_chair")));
+                    data.dimensionPocket.set(2, new ItemStack(ArsenalRegistries.item("shichiten_blade")));
+                    data.dimensionPocket.set(3, new ItemStack(ArsenalRegistries.item("phase999_gacha")));
+                    sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                            (cid, inv, p) -> new cn.academy.port.arsenal.menu.SpatialStorageMenu(cid, inv, false, 0),
+                            net.minecraft.network.chat.Component.literal("四次元口袋")
+                    ), buf -> {
+                        buf.writeBoolean(false);
+                        buf.writeVarInt(0);
+                    });
+                }
                 default -> {}
             }
         }).join();
