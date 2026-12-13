@@ -878,9 +878,73 @@ public final class ArsenalShowcaseQa {
                         buf.writeVarInt(0);
                     });
                 }
+                case "p3_stage_science" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.SCIENCE, "holographic_display");
                 default -> {}
             }
         }).join();
+    }
+
+    private static void stageP3(ServerLevel sl, ServerPlayer sp, BlockPos base,
+                                cn.academy.port.arsenal.ArsenalTrack track, String standId) {
+        sl.setDayTime(6000L);
+        sp.closeContainer();
+        sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -4; dz <= 40; dz++) {
+                boolean trim = (Math.abs(dx) % 3 == 0) || (Math.abs(dz) % 4 == 0);
+                sl.setBlock(base.offset(dx, -1, dz),
+                        (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                for (int dy = 0; dy <= 8; dy++) {
+                    sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        var oldStands = sl.getEntitiesOfClass(LivingEntity.class,
+                new net.minecraft.world.phys.AABB(-20, 60, -12, 20, 78, 48),
+                e -> !(e instanceof ServerPlayer));
+        for (var os : oldStands) {
+            os.discard();
+        }
+        var list = ArsenalCatalog.byTrack(track).stream()
+                .filter(s -> s.kind() != cn.academy.port.arsenal.ArsenalSpec.Kind.FACILITY)
+                .toList();
+        for (int i = 0; i < list.size(); i++) {
+            var spec = list.get(i);
+            int x = -9 + 3 * (i % 7);
+            int z = 4 * (i / 7);
+            BlockPos pos = base.offset(x, 0, z);
+            sl.setBlock(pos, ArsenalRegistries.block(standId).defaultBlockState(), 3);
+            if (sl.getBlockEntity(pos) instanceof ArsenalFacilityBlockEntity be) {
+                Item it = ArsenalRegistries.item(spec.id());
+                if (it != null) {
+                    be.setDisplayedStack(new ItemStack(it));
+                }
+                be.cycleDisplayMode();
+            }
+            System.out.println("P3_SLOT " + i + " " + spec.id() + " " + x + " " + z);
+        }
+        int armorRowZ = 4 * (((list.size() - 1) / 7) + 1) + 2;
+        int armorIdx = 0;
+        for (var spec : list) {
+            if (spec.kind() != cn.academy.port.arsenal.ArsenalSpec.Kind.ARMOR) continue;
+            int x = -9 + 3 * armorIdx;
+            var stand = new net.minecraft.world.entity.decoration.ArmorStand(sl, x + 0.5, 64.0, armorRowZ + 0.5);
+            stand.setYRot(0.0f);
+            stand.setYHeadRot(0.0f);
+            stand.yBodyRot = 0.0f;
+            stand.setNoGravity(true);
+            stand.setShowArms(true);
+            stand.setNoBasePlate(true);
+            Item it = ArsenalRegistries.item(spec.id());
+            if (it != null) {
+                ItemStack stack = new ItemStack(it);
+                stand.setItemSlot(stand.getEquipmentSlotForItem(stack), stack);
+            }
+            sl.addFreshEntity(stand);
+            System.out.println("P3_ARMOR " + armorIdx + " " + spec.id() + " " + x + " " + armorRowZ);
+            armorIdx++;
+        }
+        sp.teleportTo(sl, 0.5, 64.0, -3.0, 0.0f, 0.0f);
     }
 
     private static void placeGalleryGrid(ServerLevel sl, BlockPos base,
