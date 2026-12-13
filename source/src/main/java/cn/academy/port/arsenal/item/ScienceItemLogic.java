@@ -1,0 +1,821 @@
+package cn.academy.port.arsenal.item;
+
+import cn.academy.port.arsenal.ArsenalBalanceCap;
+import cn.academy.port.arsenal.ArsenalPayloads;
+import cn.academy.port.arsenal.ArsenalRegistries;
+import cn.academy.port.arsenal.ArsenalSpec;
+import cn.academy.port.arsenal.PlayerArsenalData;
+import cn.academy.port.arsenal.compat.BioHumArsenalBridge;
+import cn.academy.port.arsenal.entity.ArsenalCompanionEntity;
+import cn.academy.port.arsenal.entity.ArsenalEntities;
+import cn.academy.port.arsenal.entity.ArsenalFieldEntity;
+import cn.academy.port.arsenal.entity.ArsenalGrappleEntity;
+import cn.academy.port.arsenal.entity.ArsenalProjectileEntity;
+import cn.academy.port.arsenal.menu.SpatialStorageMenu;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Queue;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Complete server-authoritative gameplay mechanics for all 40 Track-A (Science) items.
+ * Strictly respects world boundaries, indestructible blocks, BlockEntity safety, and T5 damage caps.
+ */
+public final class ScienceItemLogic {
+    private ScienceItemLogic() {}
+
+    public static void onBlockMined(ServerLevel sl, Player player, ItemStack stack, BlockState minedState, BlockPos pos, ArsenalSpec spec) {
+        switch (spec.id()) {
+            case "sonic_pick" -> emitSonicOreScan(sl, player, pos, 8);
+            case "plasma_drill" -> {
+                CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+                CompoundTag tag = cd == null ? new CompoundTag() : cd.copyTag();
+                tag.putInt("DrillHeat", Math.min(20, tag.getInt("DrillHeat") + 2));
+                stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                if (ArsenalGeoItem.getMode(stack, 2) == 1) {
+                    mineAreaSafe(sl, player, stack, pos, 1, false, false);
+                }
+            }
+            case "laser_multitool" -> {
+                int mode = ArsenalGeoItem.getMode(stack, 3); // 0->1x1, 1->3x3, 2->5x5
+                mineAreaSafe(sl, player, stack, pos, mode, true, false);
+            }
+            case "phase_deconstructor" -> mineAreaSafe(sl, player, stack, pos, 3, true, true);
+            case "hf_saw" -> {
+                if (minedState.is(BlockTags.LOGS)) {
+                    fellConnectedTree(sl, player, pos, 48);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    public static void onMeleeHit(ServerLevel sl, LivingEntity attacker, LivingEntity target, ItemStack stack, ArsenalSpec spec) {
+        switch (spec.id()) {
+            case "arc_baton" -> {
+                float shock = ArsenalBalanceCap.clampDamage(spec.tier(), 18.0, attacker, target);
+                target.invulnerableTime = 0;
+                target.hurt(sl.damageSources().lightningBolt(), shock);
+                Vec3 push = target.position().subtract(attacker.position()).multiply(1, 0, 1).normalize().scale(0.85);
+                target.push(push.x, 0.25, push.z);
+                target.hurtMarked = true;
+                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1.0, target.getZ(), 12, 0.3, 0.4, 0.3, 0.08);
+            }
+            case "kihara_gauntlet" -> {
+                // Kihara pull-back counter: ignores standard vector reflection & pierces shield!
+                boolean counterWindow = BioHumArsenalBridge.isCastingOrGuarding(target)
+                        || (attacker.level().getGameTime() - attacker.getLastHurtByMobTimestamp() <= 16);
+                double mult = counterWindow ? 1.45 : 1.0;
+                float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * mult, attacker, target);
+                BioHumArsenalBridge.applyKiharaPullbackPierce(attacker, target, dmg);
+                ArsenalPayloads.broadcastVfx(sl, "KIHARA_VECTOR_RIPPLE", target.getBoundingBox().getCenter(),
+                        target.getBoundingBox().getCenter().add(0, 1.0, 0), 2.2f, 16, 0xBA5CFF, 0xE8AFFF);
+            }
+            case "hf_katana" -> {
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(),
+                        target.getBoundingBox().getCenter(), 2.4f, 12, 0xFF4460, 0x96E1FF);
+            }
+            case "phase_cleaver" -> performPhaseCleaverSlash(sl, attacker, spec);
+            default -> {}
+        }
+    }
+
+    public static boolean onInteractEntity(ServerLevel sl, Player player, LivingEntity target, ItemStack stack, InteractionHand hand, ArsenalSpec spec) {
+        if ("nano_medgun".equals(spec.id())) {
+            healWithNanoMedgun(sl, target);
+            player.getCooldowns().addCooldown(stack.getItem(), spec.cooldownTicks());
+            return true;
+        }
+        if ("bio_capsule".equals(spec.id())) {
+            CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+            if ((cd == null || !cd.copyTag().contains("StoredType"))
+                    && target instanceof Mob mob && mob.isAlive()
+                    && BioHumArsenalBridge.getTierRank(mob) <= 2
+                    && !BioHumArsenalBridge.isHumNpc(mob)
+                    && mob.getMaxHealth() <= 300.0f) {
+                CompoundTag wrapper = new CompoundTag();
+                wrapper.putString("StoredType", BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString());
+                wrapper.putString("StoredName", mob.getName().getString());
+                CompoundTag data = new CompoundTag();
+                mob.saveWithoutId(data);
+                wrapper.put("EntityData", data);
+                stack.set(DataComponents.CUSTOM_DATA, CustomData.of(wrapper));
+                stack.set(DataComponents.CUSTOM_NAME, Component.literal("生物收纳舱 [" + mob.getName().getString() + "]"));
+                mob.discard();
+                sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + 0.6, target.getZ(), 14, 0.3, 0.3, 0.3, 0.05);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean onUseBlock(ServerLevel sl, Player player, UseOnContext ctx, ArsenalSpec spec) {
+        BlockPos pos = ctx.getClickedPos();
+        ItemStack stack = ctx.getItemInHand();
+        switch (spec.id()) {
+            case "sonic_pick" -> {
+                emitSonicOreScan(sl, player, pos, 8);
+                return true;
+            }
+            case "engineer_welder" -> {
+                return smeltBlockInPlaceOrRepair(sl, player, pos);
+            }
+            case "hf_saw" -> {
+                if (sl.getBlockState(pos).is(BlockTags.LOGS)) {
+                    fellConnectedTree(sl, player, pos, 48);
+                    return true;
+                }
+                return false;
+            }
+            case "agr_beam" -> {
+                performAgriBeam(sl, player, stack, pos);
+                return true;
+            }
+            case "bio_capsule" -> {
+                CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+                if (cd != null && cd.copyTag().contains("StoredType")) {
+                    CompoundTag tag = cd.copyTag();
+                    EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(tag.getString("StoredType")));
+                    Entity e = et.create(sl);
+                    if (e != null) {
+                        CompoundTag ed = tag.getCompound("EntityData").copy();
+                        ed.remove("UUID");
+                        e.load(ed);
+                        BlockPos spawnAt = pos.relative(ctx.getClickedFace());
+                        e.moveTo(spawnAt.getX() + 0.5, spawnAt.getY() + 0.1, spawnAt.getZ() + 0.5, player.getYRot(), 0.0f);
+                        sl.addFreshEntity(e);
+                        stack.remove(DataComponents.CUSTOM_DATA);
+                        stack.remove(DataComponents.CUSTOM_NAME);
+                        sl.sendParticles(ParticleTypes.END_ROD, e.getX(), e.getY() + 0.6, e.getZ(), 14, 0.3, 0.3, 0.3, 0.04);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            case "holo_builder" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 3);
+                    String label = switch (m) { case 0 -> "墙体 (5×3)"; case 1 -> "地板 (5×5)"; default -> "空心柱 (5格高)"; };
+                    player.displayClientMessage(Component.literal("§b[全息建筑枪] 蓝图模式: " + label), true);
+                    return true;
+                }
+                return laserBuildBlueprint(sl, player, stack, pos.relative(ctx.getClickedFace()));
+            }
+            case "terrain_leveler" -> {
+                CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+                CompoundTag tag = cd == null ? new CompoundTag() : cd.copyTag();
+                if (player.isShiftKeyDown() || !tag.contains("LockedY")) {
+                    tag.putInt("LockedY", pos.getY());
+                    stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                    player.displayClientMessage(Component.literal("§6[地形平整仪] 已锁定基准高度 Y = " + pos.getY()), true);
+                    return true;
+                }
+                return levelTerrainAround(sl, player, pos, tag.getInt("LockedY"));
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    public static boolean onRightClick(ServerLevel sl, Player player, ItemStack stack, InteractionHand hand, ArsenalSpec spec) {
+        switch (spec.id()) {
+            case "sonic_pick" -> {
+                emitSonicOreScan(sl, player, player.blockPosition(), 8);
+                return true;
+            }
+            case "engineer_welder" -> {
+                // Repair offhand gear durability if holding damaged tool/armor!
+                ItemStack off = player.getOffhandItem();
+                if (!off.isEmpty() && off.isDamaged()) {
+                    off.setDamageValue(Math.max(0, off.getDamageValue() - 45));
+                    sl.playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.5f, 1.5f);
+                    return true;
+                }
+                return false;
+            }
+            case "plasma_drill" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 2);
+                    player.displayClientMessage(Component.literal("§e[等离子钻] 旋钻矩阵: " + (m == 0 ? "1×1 精密" : "3×3 广域")), true);
+                    return true;
+                }
+                return false;
+            }
+            case "laser_multitool" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 3);
+                    String s = m == 0 ? "1×1" : (m == 1 ? "3×3" : "5×5");
+                    player.displayClientMessage(Component.literal("§b[激光多用仪] 激光分解网格: " + s + " (自带熔炼)"), true);
+                    return true;
+                }
+                return false;
+            }
+            case "phase_deconstructor" -> {
+                BlockHitResult hit = raytraceBlocks(sl, player, 28.0);
+                if (hit.getType() == HitResult.Type.BLOCK) {
+                    mineAreaSafe(sl, player, stack, hit.getBlockPos(), 3, true, true);
+                    ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition().add(0, -0.2, 0),
+                            hit.getLocation(), 1.2f, 10, 0x5AE0FF, 0xFFD762);
+                    return true;
+                }
+                return false;
+            }
+            case "mag_picker" -> {
+                vacuumDropsAndXp(sl, player, 10.0);
+                return true;
+            }
+            case "agr_beam" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 3);
+                    String s = switch (m) { case 0 -> "一键收割&自动补种"; case 1 -> "5×5激光耕地"; default -> "生态催熟脉冲"; };
+                    player.displayClientMessage(Component.literal("§a[农耕光束仪] 模式: " + s), true);
+                    return true;
+                }
+                performAgriBeam(sl, player, stack, player.blockPosition());
+                return true;
+            }
+            case "cleaner_drone" -> {
+                var drone = ArsenalEntities.COMPANION.get().create(sl);
+                if (drone != null) {
+                    Vec3 at = player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(1.8));
+                    drone.moveTo(at.x, player.getY(), at.z, player.getYRot(), 0.0f);
+                    drone.configure(player, "cleaner_drone", "cleaner_drone", 3600, 300.0f, 90.0f);
+                    sl.addFreshEntity(drone);
+                    if (!player.isCreative()) stack.shrink(1);
+                    return true;
+                }
+                return false;
+            }
+            case "geo_scanner" -> {
+                emitSonicOreScan(sl, player, player.blockPosition(), 24);
+                for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(24.0),
+                        l -> l != player && l.isAlive() && l instanceof Enemy)) {
+                    e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 80, 0));
+                }
+                return true;
+            }
+            case "under_line" -> {
+                player.displayClientMessage(Component.literal("§b[滞空回线 Under_Line] 64格纳米侦测阵列运行中"), true);
+                return true;
+            }
+            case "coord_beacon" -> {
+                var data = PlayerArsenalData.get(player);
+                if (player.isShiftKeyDown()) {
+                    String dim = sl.dimension().location().toString();
+                    if (data.anchors.size() >= 4) data.anchors.removeFirst();
+                    data.anchors.add(new PlayerArsenalData.SavedAnchor(dim, player.blockPosition(), "锚点#" + (data.anchors.size() + 1)));
+                    PlayerArsenalData.saveToPlayer(player);
+                    player.displayClientMessage(Component.literal("§b[坐标信标] 已记录安全坐标: " + player.blockPosition().toShortString()), true);
+                    return true;
+                }
+                if (!data.anchors.isEmpty() && PlayerArsenalData.matchesDimension(player, data.anchors.getLast().dimension())) {
+                    BlockPos dest = data.anchors.getLast().pos();
+                    if (player.blockPosition().distSqr(dest) <= 128.0 * 128.0) {
+                        player.teleportTo(dest.getX() + 0.5, dest.getY() + 0.1, dest.getZ() + 0.5);
+                        player.fallDistance = 0.0f;
+                        sl.playSound(null, dest, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.35f);
+                        return true;
+                    }
+                }
+                // Short-range 20m line-of-sight phase blink
+                BlockHitResult hit = raytraceBlocks(sl, player, 20.0);
+                Vec3 dest = hit.getType() == HitResult.Type.BLOCK
+                        ? Vec3.atBottomCenterOf(hit.getBlockPos().relative(hit.getDirection()))
+                        : player.position().add(player.getLookAngle().scale(16.0));
+                player.teleportTo(dest.x, dest.y, dest.z);
+                player.fallDistance = 0.0f;
+                sl.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.35f);
+                return true;
+            }
+            case "spatial_case" -> {
+                if (player instanceof ServerPlayer sp) {
+                    int page = player.isShiftKeyDown() ? ArsenalGeoItem.cycleMode(stack, 4) : ArsenalGeoItem.getMode(stack, 4);
+                    sp.openMenu(new SimpleMenuProvider(
+                            (cid, inv, p) -> new SpatialStorageMenu(cid, inv, true, page),
+                            Component.literal("量子空间收纳箱 [第 " + (page + 1) + " / 4 页]")
+                    ), buf -> {
+                        buf.writeBoolean(true);
+                        buf.writeVarInt(page);
+                    });
+                }
+                return true;
+            }
+            case "mag_grapple" -> {
+                spawnGrapple(sl, player, 0x44D6FF, 1.38, false, false);
+                return true;
+            }
+            case "grav_board" -> {
+                boolean on = !player.getPersistentData().getBoolean("ArsenalHoverboardActive");
+                player.getPersistentData().putBoolean("ArsenalHoverboardActive", on);
+                player.displayClientMessage(Component.literal(on ? "§b[悬浮滑板] 反重力滑行已启动" : "§7[悬浮滑板] 已收起"), true);
+                return true;
+            }
+            case "nano_medgun" -> {
+                healWithNanoMedgun(sl, player);
+                return true;
+            }
+            case "shield_pylon" -> {
+                deployField(sl, player, "shield_pylon", "shield_pylon", 4.0f, 300, 0);
+                ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", player.position(), player.position().add(0, 3, 0), 4.0f, 300, 0x3AD8FF, 0x56FFB2);
+                return true;
+            }
+            case "body_crystal" -> {
+                long now = sl.getGameTime();
+                player.getPersistentData().putLong("ArsenalBodyCrystalUntil", now + 600L); // 30s +45% boost!
+                player.getPersistentData().putLong("ArsenalBodyCrystalRecoilAt", now + 600L);
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600, 1));
+                ArsenalPayloads.broadcastVfx(sl, "CRIMSON_BURST", player.position(), player.position().add(0, 1.8, 0), 2.5f, 30, 0xFF3856, 0xFFB2C0);
+                if (!player.isCreative()) stack.shrink(1);
+                return true;
+            }
+            case "aim_jammer" -> {
+                deployField(sl, player, "aim_jammer", "aim_jammer", 16.0f, 400, 0);
+                ArsenalPayloads.broadcastVfx(sl, "JAMMER_RING", player.position(), player.position().add(0, 1.5, 0), 16.0f, 400, 0xBA5CFF, 0x5A2A82);
+                return true;
+            }
+            case "phase_anchor" -> {
+                deployField(sl, player, "phase_anchor", "phase_anchor", 18.0f, 500, 0);
+                ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", player.position(), player.position().add(0, 9.0, 0), 18.0f, 500, 0x4AD8FF, 0xFFE07A);
+                return true;
+            }
+            case "wire_netgun" -> {
+                fireProjectile(sl, player, "wire_netgun", "wire_net", spec, 1.55f, 60, 0);
+                return true;
+            }
+            case "coil_pistol" -> {
+                boolean stun = player.isShiftKeyDown();
+                fireProjectile(sl, player, "coil_pistol", stun ? "coil_stun" : "coil_bolt", spec, 2.2f, 50, 0);
+                if (stun) player.getCooldowns().addCooldown(stack.getItem(), 35);
+                return true;
+            }
+            case "nitrogen_bomb" -> {
+                fireProjectile(sl, player, "nitrogen_bomb", "nitrogen_bomb", spec, 1.25f, 80, 0);
+                if (!player.isCreative()) stack.shrink(1);
+                return true;
+            }
+            case "five_over_rail" -> {
+                fireFiveOverRailgun(sl, player, spec);
+                return true;
+            }
+            case "singularity_cannon" -> {
+                fireProjectile(sl, player, "singularity_cannon", "singularity_orb", spec, 1.15f, 100, 0);
+                sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.9f, 1.2f);
+                return true;
+            }
+            case "kihara_gauntlet" -> {
+                // Active forward counter-punch lunge
+                Vec3 look = player.getLookAngle();
+                AABB box = player.getBoundingBox().expandTowards(look.scale(3.6)).inflate(1.2);
+                boolean hitAny = false;
+                for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive())) {
+                    onMeleeHit(sl, player, foe, stack, spec);
+                    hitAny = true;
+                }
+                return hitAny;
+            }
+            case "phase_cleaver" -> {
+                performPhaseCleaverSlash(sl, player, spec);
+                return true;
+            }
+            case "funnel_bits" -> {
+                player.displayClientMessage(Component.literal("§b[浮游炮单元] 4枚棱锥浮游单元处于自动护卫与协同追射态"), true);
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    public static void performRiotShieldBash(ServerLevel sl, Player player, ArsenalSpec spec) {
+        Vec3 fwd = player.getLookAngle().multiply(1, 0, 1).normalize();
+        player.push(fwd.x * 0.9, 0.15, fwd.z * 0.9);
+        player.hurtMarked = true;
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().expandTowards(fwd.scale(2.8)).inflate(1.0),
+                e -> e != player && e.isAlive())) {
+            float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+            foe.hurt(sl.damageSources().playerAttack(player), dmg);
+            foe.push(fwd.x * 1.25, 0.38, fwd.z * 1.25);
+            foe.hurtMarked = true;
+        }
+        sl.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.0f, 0.9f);
+    }
+
+    public static boolean triggerVectorDash(ServerLevel sl, Player player, ArsenalSpec spec) {
+        Vec3 dir = player.getLookAngle().normalize().scale(1.65);
+        player.setDeltaMovement(dir.x, Math.max(0.35, dir.y * 0.85), dir.z);
+        player.hurtMarked = true;
+        player.fallDistance = 0.0f;
+        ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.position().add(0, 1, 0),
+                player.position().add(dir.scale(3.0)).add(0, 1, 0), 1.4f, 18, 0x4AD8FF, 0xFFE27A);
+        return true;
+    }
+
+    public static boolean fireDarkMatterFeathers(ServerLevel sl, Player player, ArsenalSpec spec) {
+        for (int i = 0; i < 12; i++) {
+            var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+            if (proj == null) continue;
+            double spreadYaw = (i - 5.5) * 4.5;
+            Vec3 dir = Vec3.directionFromRotation(player.getXRot(), (float) (player.getYRot() + spreadYaw));
+            proj.moveTo(player.getX(), player.getEyeY() - 0.15, player.getZ(), player.getYRot(), player.getXRot());
+            proj.configure(player, "dm_wings_rig", "dm_feather", spec.tier(), (float) (spec.baseDamage() * 0.24), 70, 0);
+            proj.setDeltaMovement(dir.scale(1.85));
+            sl.addFreshEntity(proj);
+        }
+        sl.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.0f, 1.35f);
+        return true;
+    }
+
+    public static boolean fireAaaHeavySalvo(ServerLevel sl, Player player, ArsenalSpec spec) {
+        fireFiveOverRailgun(sl, player, spec);
+        for (int i = -2; i <= 2; i++) {
+            if (i == 0) continue;
+            var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+            if (proj == null) continue;
+            Vec3 dir = Vec3.directionFromRotation(player.getXRot(), player.getYRot() + i * 5.0f);
+            proj.moveTo(player.getX(), player.getEyeY(), player.getZ(), player.getYRot(), player.getXRot());
+            proj.configure(player, "aaa_exosuit", "pulse_missile", spec.tier(), (float) (spec.baseDamage() * 0.35), 70, 0);
+            proj.setDeltaMovement(dir.scale(2.1));
+            sl.addFreshEntity(proj);
+        }
+        return true;
+    }
+
+    private static void fireFiveOverRailgun(ServerLevel sl, Player player, ArsenalSpec spec) {
+        Vec3 start = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 end = start.add(look.scale(38.0));
+        BlockHitResult blockHit = sl.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (blockHit.getType() != HitResult.Type.MISS) {
+            end = blockHit.getLocation();
+        }
+        AABB corridor = new AABB(start, end).inflate(1.5);
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, corridor, e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+            if (foe.getBoundingBox().inflate(1.15).clip(start, end).isPresent()) {
+                float sh = BioHumArsenalBridge.getHumShield(foe);
+                double raw = sh > 0 || foe.getArmorValue() >= 12 ? spec.baseDamage() * 1.25 : spec.baseDamage();
+                float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), raw, player, foe);
+                if (sh > 0) {
+                    BioHumArsenalBridge.setHumShield(foe, Math.max(0, sh - dmg * 0.65f));
+                }
+                foe.invulnerableTime = 0;
+                foe.hurt(sl.damageSources().playerAttack(player), dmg);
+            }
+        }
+        sl.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85f, 1.45f);
+        ArsenalPayloads.broadcastVfx(sl, "RAILGUN_CONES", start.add(look.scale(0.8)), end, 1.8f, 24, 0x48D4FF, 0xFF9638);
+    }
+
+    public static void performPhaseCleaverSlash(ServerLevel sl, LivingEntity attacker, ArsenalSpec spec) {
+        Vec3 start = attacker.getEyePosition().add(0, -0.25, 0);
+        Vec3 end = start.add(attacker.getLookAngle().normalize().scale(4.2));
+        // 1. Sever T5/T6 domain nodes (Coronzon RuneAnchors & Nephthys tributaries)!
+        int severed = BioHumArsenalBridge.severDomainNodesAlongSlash(sl, attacker, start, end, 2.2);
+        // 2. Hit enemies & interrupt T0-T5 casting windups!
+        AABB slashBox = new AABB(start, end).inflate(2.2, 1.6, 2.2);
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, slashBox, e -> e != attacker && e.isAlive() && !e.isAlliedTo(attacker))) {
+            BioHumArsenalBridge.tryInterruptCast(foe, 5);
+            float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), attacker, foe);
+            foe.invulnerableTime = 0;
+            if (attacker instanceof Player p) foe.hurt(sl.damageSources().playerAttack(p), dmg);
+            else foe.hurt(sl.damageSources().mobAttack(attacker), dmg);
+        }
+        if (severed > 0 && attacker instanceof Player p) {
+            p.displayClientMessage(Component.literal("§b[相位巨剑] 已斩断 " + severed + " 处高维领域锚点/支流！"), true);
+        }
+        sl.playSound(null, attacker.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 0.75f);
+        ArsenalPayloads.broadcastVfx(sl, "PHASE_SLASH_SCAR", start, end, 3.2f, 80, 0x7AE8FF, 0xFFD966);
+    }
+
+    public static void fireProjectile(ServerLevel sl, LivingEntity shooter, String visualId, String behavior,
+                                      ArsenalSpec spec, float speed, int maxAge, int bounces) {
+        var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+        if (proj == null) return;
+        Vec3 look = shooter.getLookAngle();
+        proj.moveTo(shooter.getX() + look.x * 0.6, shooter.getEyeY() - 0.15 + look.y * 0.6, shooter.getZ() + look.z * 0.6,
+                shooter.getYRot(), shooter.getXRot());
+        proj.configure(shooter, visualId, behavior, spec.tier(), (float) spec.baseDamage(), maxAge, bounces);
+        proj.setDeltaMovement(look.scale(speed));
+        sl.addFreshEntity(proj);
+    }
+
+    public static ArsenalFieldEntity deployField(ServerLevel sl, Player owner, String visualId, String kind,
+                                                 float radius, int durationTicks, int subMode) {
+        var field = ArsenalEntities.FIELD.get().create(sl);
+        if (field == null) return null;
+        Vec3 pos = owner.position().add(owner.getLookAngle().multiply(1, 0, 1).normalize().scale(1.4));
+        field.moveTo(pos.x, owner.getY(), pos.z, owner.getYRot(), 0.0f);
+        field.configure(owner.getUUID(), visualId, kind, radius, durationTicks, subMode);
+        sl.addFreshEntity(field);
+        return field;
+    }
+
+    public static void spawnGrapple(ServerLevel sl, Player player, int cableRgb, double pullSpeed, boolean batGlide, boolean webSnare) {
+        var g = ArsenalEntities.GRAPPLE.get().create(sl);
+        if (g == null) return;
+        Vec3 look = player.getLookAngle();
+        g.moveTo(player.getX(), player.getEyeY() - 0.1, player.getZ(), player.getYRot(), player.getXRot());
+        g.configure(player, cableRgb, pullSpeed, batGlide, webSnare);
+        g.setDeltaMovement(look.scale(2.8));
+        sl.addFreshEntity(g);
+    }
+
+    public static void healWithNanoMedgun(ServerLevel sl, LivingEntity target) {
+        target.heal(8.0f);
+        target.removeEffect(MobEffects.POISON);
+        target.removeEffect(MobEffects.WITHER);
+        target.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1));
+        sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + 1.0, target.getZ(), 12, 0.35, 0.4, 0.35, 0.05);
+    }
+
+    public static void vacuumDropsAndXp(ServerLevel sl, Player player, double radius) {
+        AABB box = player.getBoundingBox().inflate(radius);
+        for (ItemEntity item : sl.getEntitiesOfClass(ItemEntity.class, box, Entity::isAlive)) {
+            item.setNoPickUpDelay();
+            item.playerTouch(player);
+        }
+        for (ExperienceOrb xp : sl.getEntitiesOfClass(ExperienceOrb.class, box, Entity::isAlive)) {
+            xp.teleportTo(player.getX(), player.getY() + 0.3, player.getZ());
+        }
+    }
+
+    private static void emitSonicOreScan(ServerLevel sl, Player player, BlockPos center, int radius) {
+        int found = 0;
+        for (BlockPos bp : BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius))) {
+            BlockState st = sl.getBlockState(bp);
+            if (isOreOrTreasure(st)) {
+                found++;
+                if (found <= 24 && player instanceof ServerPlayer sp) {
+                    ArsenalPayloads.sendVfxToPlayer(sp, "ORE_HIGHLIGHT", Vec3.atCenterOf(bp), Vec3.atCenterOf(bp),
+                            0.55f, 55, 0x3CE8FF, 0xFFE266);
+                }
+            }
+        }
+        player.getPersistentData().putInt("ArsenalLastSonicOreCount", found);
+        ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", Vec3.atCenterOf(center), Vec3.atCenterOf(center),
+                radius, 30, 0x3CE8FF, 0xFFA834);
+        sl.playSound(null, center, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.35f);
+    }
+
+    private static boolean isOreOrTreasure(BlockState st) {
+        String name = BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+        return name.contains("_ore") || st.is(Blocks.CHEST) || st.is(Blocks.TRAPPED_CHEST)
+                || st.is(Blocks.ANCIENT_DEBRIS) || name.contains("security_safe");
+    }
+
+    private static boolean smeltBlockInPlaceOrRepair(ServerLevel sl, Player player, BlockPos pos) {
+        if (!canSafelyModifyBlock(sl, player, pos)) return false;
+        BlockState state = sl.getBlockState(pos);
+        if (state.is(Blocks.COBBLESTONE)) {
+            sl.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+        } else if (state.is(Blocks.SAND)) {
+            sl.setBlock(pos, Blocks.GLASS.defaultBlockState(), 3);
+        } else {
+            Optional<RecipeHolder<SmeltingRecipe>> rec = sl.getRecipeManager()
+                    .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(new ItemStack(state.getBlock())), sl);
+            if (rec.isEmpty()) return false;
+            ItemStack smelted = rec.get().value().getResultItem(sl.registryAccess()).copy();
+            if (smelted.isEmpty()) return false;
+            if (smelted.getItem() instanceof BlockItem bi) {
+                sl.setBlock(pos, bi.getBlock().defaultBlockState(), 3);
+            } else {
+                sl.removeBlock(pos, false);
+                Block.popResource(sl, pos, smelted);
+            }
+        }
+        sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 10, 0.25, 0.25, 0.25, 0.03);
+        return true;
+    }
+
+    private static void mineAreaSafe(ServerLevel sl, Player player, ItemStack tool, BlockPos origin,
+                                     int halfRadius, boolean autoSmelt, boolean directToInvFilterJunk) {
+        if (halfRadius <= 0 && !autoSmelt && !directToInvFilterJunk) return;
+        for (BlockPos bp : BlockPos.betweenClosed(origin.offset(-halfRadius, -halfRadius, -halfRadius),
+                origin.offset(halfRadius, halfRadius, halfRadius))) {
+            if (bp.equals(origin) && !autoSmelt && !directToInvFilterJunk) continue;
+            if (!canSafelyModifyBlock(sl, player, bp)) continue;
+            BlockState st = sl.getBlockState(bp);
+            if (st.isAir() || st.getBlock().defaultDestroyTime() > 45.0f) continue;
+            List<ItemStack> drops = Block.getDrops(st, sl, bp, null, player, tool);
+            sl.removeBlock(bp, false);
+            for (ItemStack d : drops) {
+                ItemStack out = d;
+                if (autoSmelt) {
+                    Optional<RecipeHolder<SmeltingRecipe>> rec = sl.getRecipeManager()
+                            .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(d), sl);
+                    if (rec.isPresent()) {
+                        ItemStack sm = rec.get().value().getResultItem(sl.registryAccess()).copy();
+                        sm.setCount(d.getCount());
+                        out = sm;
+                    }
+                }
+                if (directToInvFilterJunk) {
+                    if (out.is(Items.COBBLESTONE) || out.is(Items.DIRT) || out.is(Items.GRAVEL) || out.is(Items.COBBLED_DEEPSLATE)) {
+                        continue; // Built-in junk filter on Phase Deconstructor!
+                    }
+                    if (!player.getInventory().add(out)) {
+                        Block.popResource(sl, bp, out);
+                    }
+                } else {
+                    Block.popResource(sl, bp, out);
+                }
+            }
+        }
+    }
+
+    private static void fellConnectedTree(ServerLevel sl, Player player, BlockPos start, int maxLogs) {
+        Queue<BlockPos> q = new ArrayDeque<>();
+        Set<BlockPos> visited = new HashSet<>();
+        q.add(start);
+        visited.add(start.immutable());
+        int broken = 0;
+        while (!q.isEmpty() && broken < maxLogs) {
+            BlockPos cur = q.poll();
+            for (BlockPos nb : BlockPos.betweenClosed(cur.offset(-1, -1, -1), cur.offset(1, 1, 1))) {
+                BlockPos imm = nb.immutable();
+                if (!visited.add(imm)) continue;
+                BlockState st = sl.getBlockState(imm);
+                if (st.is(BlockTags.LOGS) && canSafelyModifyBlock(sl, player, imm)) {
+                    sl.destroyBlock(imm, true, player);
+                    broken++;
+                    q.add(imm);
+                    if (broken >= maxLogs) break;
+                }
+            }
+        }
+    }
+
+    private static void performAgriBeam(ServerLevel sl, Player player, ItemStack stack, BlockPos center) {
+        int mode = ArsenalGeoItem.getMode(stack, 3);
+        for (BlockPos bp : BlockPos.betweenClosed(center.offset(-2, -1, -2), center.offset(2, 1, 2))) {
+            BlockState st = sl.getBlockState(bp);
+            if (mode == 0 && st.getBlock() instanceof CropBlock crop && crop.isMaxAge(st)) {
+                List<ItemStack> drops = Block.getDrops(st, sl, bp, null);
+                sl.setBlock(bp, crop.getStateForAge(0), 3);
+                for (ItemStack d : drops) {
+                    if (!player.getInventory().add(d)) Block.popResource(sl, bp, d);
+                }
+            } else if (mode == 1 && (st.is(Blocks.DIRT) || st.is(Blocks.GRASS_BLOCK)) && sl.getBlockState(bp.above()).isAir()) {
+                sl.setBlock(bp, Blocks.FARMLAND.defaultBlockState(), 3);
+            } else if (mode == 2 && st.getBlock() instanceof BonemealableBlock bm && bm.isValidBonemealTarget(sl, bp, st)) {
+                bm.performBonemeal(sl, sl.random, bp, st);
+            }
+        }
+        ArsenalPayloads.broadcastVfx(sl, "AGRI_SCAN", Vec3.atCenterOf(center), Vec3.atCenterOf(center).add(0, 1.2, 0),
+                3.0f, 20, 0x40F594, 0xA0FFC3);
+    }
+
+    private static boolean laserBuildBlueprint(ServerLevel sl, Player player, ItemStack stack, BlockPos origin) {
+        // Find first placeable solid building block in player inventory
+        BlockItem mat = null;
+        int matSlot = -1;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack s = player.getInventory().getItem(i);
+            if (s.getItem() instanceof BlockItem bi && !(bi instanceof ArsenalGeoBlockItem)) {
+                mat = bi;
+                matSlot = i;
+                break;
+            }
+        }
+        if (mat == null && !player.isCreative()) {
+            player.displayClientMessage(Component.literal("§c[全息建筑枪] 背包内未找到可用建筑方块！"), true);
+            return false;
+        }
+        Block blockToPlace = mat != null ? mat.getBlock() : Blocks.SMOOTH_QUARTZ;
+        int mode = ArsenalGeoItem.getMode(stack, 3);
+        int placed = 0;
+        Direction facing = player.getDirection();
+        Direction right = facing.getClockWise();
+
+        for (int a = -2; a <= 2; a++) {
+            for (int b = 0; b < (mode == 1 ? 5 : (mode == 2 ? 5 : 3)); b++) {
+                BlockPos target;
+                if (mode == 0) { // 5x3 Wall
+                    target = origin.relative(right, a).above(b);
+                } else if (mode == 1) { // 5x5 Floor
+                    target = origin.relative(right, a).relative(facing, b);
+                } else { // Hollow Pillar
+                    if (Math.abs(a) != 1) continue;
+                    target = origin.offset(a, b, 0);
+                }
+                if (!sl.isInWorldBounds(target) || !sl.getWorldBorder().isWithinBounds(target)) continue;
+                if (!sl.getBlockState(target).isAir()) continue;
+                if (!player.isCreative()) {
+                    ItemStack invStack = player.getInventory().getItem(matSlot);
+                    if (invStack.isEmpty()) break;
+                    invStack.shrink(1);
+                }
+                sl.setBlock(target, blockToPlace.defaultBlockState(), 3);
+                placed++;
+            }
+        }
+        if (placed > 0) {
+            sl.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5f, 1.6f);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean levelTerrainAround(ServerLevel sl, Player player, BlockPos center, int targetY) {
+        int ops = 0;
+        for (int dx = -3; dx <= 3 && ops < 64; dx++) {
+            for (int dz = -3; dz <= 3 && ops < 64; dz++) {
+                // Trim natural terrain bumps above targetY
+                for (int y = targetY + 1; y <= targetY + 3 && ops < 64; y++) {
+                    BlockPos p = new BlockPos(center.getX() + dx, y, center.getZ() + dz);
+                    BlockState st = sl.getBlockState(p);
+                    if (!st.isAir() && isNaturalTerrain(st) && canSafelyModifyBlock(sl, player, p)) {
+                        sl.destroyBlock(p, true, player);
+                        ops++;
+                    }
+                }
+                // Fill dips at targetY if player has dirt/stone or creative
+                BlockPos floor = new BlockPos(center.getX() + dx, targetY, center.getZ() + dz);
+                if (sl.getBlockState(floor).isAir() && sl.isInWorldBounds(floor) && sl.getWorldBorder().isWithinBounds(floor)) {
+                    if (player.isCreative() || consumeOneTerrainBlock(player)) {
+                        sl.setBlock(floor, Blocks.DIRT.defaultBlockState(), 3);
+                        ops++;
+                    }
+                }
+            }
+        }
+        return ops > 0;
+    }
+
+    private static boolean consumeOneTerrainBlock(Player player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack st = player.getInventory().getItem(i);
+            if (st.is(Items.DIRT) || st.is(Items.COBBLESTONE) || st.is(Items.STONE)) {
+                st.shrink(1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isNaturalTerrain(BlockState st) {
+        return st.is(Blocks.DIRT) || st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.STONE)
+                || st.is(Blocks.SAND) || st.is(Blocks.GRAVEL) || st.is(Blocks.COBBLESTONE);
+    }
+
+    public static boolean canSafelyModifyBlock(ServerLevel sl, Player player, BlockPos pos) {
+        if (!sl.isInWorldBounds(pos) || !sl.getWorldBorder().isWithinBounds(pos)) return false;
+        if (!sl.mayInteract(player, pos)) return false;
+        if (sl.getBlockEntity(pos) != null) return false; // Never destroy chests, machines, or player storage!
+        BlockState state = sl.getBlockState(pos);
+        return state.getDestroySpeed(sl, pos) >= 0.0f; // Never break bedrock/barriers!
+    }
+
+    public static BlockHitResult raytraceBlocks(ServerLevel sl, Player player, double range) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getLookAngle().scale(range));
+        return sl.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+    }
+}

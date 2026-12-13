@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ANA",
+    "OMO",
+    "ANA"
+  ],
+  "key": {
+    "A": {
+      "item": "academy:reinforced_alloy"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "M": {
+      "item": "academy:phase_replicator"
+    }
+  },
+  "result": {
+    "id": "academy:singularity_compressor",
+    "count": 1
+  }
+}

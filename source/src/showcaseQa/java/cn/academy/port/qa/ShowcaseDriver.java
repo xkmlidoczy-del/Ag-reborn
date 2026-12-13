@@ -206,6 +206,7 @@ public final class ShowcaseDriver {
             case "responseqa" -> {CityResponseUpgradeQa.step(mc,arg);wait=6;}
             case "citycombat" -> { if (!CityNpcCombatQa.step(mc,arg)) {index--;wait=0;} else wait=6; }
             case "citylife" -> { if(!CityLifeQa.step(mc,arg)){index--;wait=0;}else wait=6; }
+            case "arsenalqa" -> { ArsenalShowcaseQa.step(mc, arg); wait = 8; }
             case "wait" -> wait = Integer.parseInt(arg);
             case "lang" -> { mc.options.languageCode=arg; mc.getLanguageManager().setSelected(arg); mc.reloadResourcePacks(); wait=100; }
             case "cmd" -> { LOG.info("QA_CMD {}", arg); mc.player.connection.sendCommand(arg); wait = Math.max(2,Integer.getInteger("academy.qa.commandWaitTicks",6)); }

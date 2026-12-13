@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "RCR",
+    " I "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "item": "minecraft:quartz"
+    },
+    "I": {
+      "item": "academy:reinforced_alloy"
+    }
+  },
+  "result": {
+    "id": "academy:tactical_chip",
+    "count": 1
+  }
+}

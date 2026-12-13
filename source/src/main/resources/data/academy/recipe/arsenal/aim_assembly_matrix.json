@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GCG",
+    "AMA",
+    "III"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "C": {
+      "item": "academy:aim_crystal"
+    },
+    "A": {
+      "item": "academy:reinforced_alloy"
+    },
+    "M": {
+      "item": "academy:machine_frame"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    }
+  },
+  "result": {
+    "id": "academy:aim_assembly_matrix",
+    "count": 1
+  }
+}

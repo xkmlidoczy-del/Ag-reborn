@@ -1850,5 +1850,11 @@ tasks.register('rosterBalanceAndO5Test', JavaExec) {
     mainClass='cn.academy.port.combat.RosterBalanceAndO5RegressionTest'
     enableAssertions=true
 }
-tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest', 'rosterBalanceAndO5Test' }
-tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest', 'rosterBalanceAndO5Test' }
+tasks.register('arsenalRegressionTest', JavaExec) {
+    dependsOn testClasses
+    classpath=sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass='cn.academy.port.arsenal.ArsenalRegressionTest'
+    enableAssertions=true
+}
+tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest', 'rosterBalanceAndO5Test', 'arsenalRegressionTest' }
+tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest', 'rosterBalanceAndO5Test', 'arsenalRegressionTest' }

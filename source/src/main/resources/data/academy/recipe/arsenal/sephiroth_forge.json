@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PGP",
+    "NAN",
+    "QQQ"
+  ],
+  "key": {
+    "P": {
+      "item": "academy:grimoire_page"
+    },
+    "G": {
+      "item": "minecraft:gold_block"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "A": {
+      "item": "academy:astral_ritual_altar"
+    },
+    "Q": {
+      "item": "minecraft:quartz_block"
+    }
+  },
+  "result": {
+    "id": "academy:sephiroth_forge",
+    "count": 1
+  }
+}

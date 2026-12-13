@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CBC",
+    "NPN",
+    "AAA"
+  ],
+  "key": {
+    "C": {
+      "item": "academy:blueprint_chip"
+    },
+    "B": {
+      "item": "minecraft:diamond_block"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "P": {
+      "item": "academy:phase_replicator"
+    },
+    "A": {
+      "item": "academy:reinforced_alloy"
+    }
+  },
+  "result": {
+    "id": "academy:tree_diagram_forge",
+    "count": 1
+  }
+}

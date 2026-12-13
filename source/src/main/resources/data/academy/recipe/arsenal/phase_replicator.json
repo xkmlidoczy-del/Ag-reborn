@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ACA",
+    "BMB",
+    "III"
+  ],
+  "key": {
+    "A": {
+      "item": "academy:reinforced_alloy"
+    },
+    "C": {
+      "item": "academy:aim_crystal"
+    },
+    "B": {
+      "item": "academy:tactical_chip"
+    },
+    "M": {
+      "item": "academy:aim_assembly_matrix"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    }
+  },
+  "result": {
+    "id": "academy:phase_replicator",
+    "count": 1
+  }
+}

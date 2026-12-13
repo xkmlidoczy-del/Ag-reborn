@@ -18,6 +18,18 @@
     "academy:windgen_pillar",
     "academy:windgen_main",
     "academy:rf_input",
-    "academy:rf_output"
+    "academy:rf_output",
+    "academy:holographic_display",
+    "academy:arcane_pedestal",
+    "academy:rune_scribe_desk",
+    "academy:aim_assembly_matrix",
+    "academy:alchemy_astrolabe",
+    "academy:phase_replicator",
+    "academy:astral_ritual_altar",
+    "academy:phase999_gacha",
+    "academy:singularity_compressor",
+    "academy:tree_diagram_forge",
+    "academy:arcana_crucible",
+    "academy:sephiroth_forge"
   ]
 }

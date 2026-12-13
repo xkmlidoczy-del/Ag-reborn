@@ -1,0 +1,1010 @@
+package cn.academy.port.arsenal.item;
+
+import cn.academy.port.arsenal.ArsenalBalanceCap;
+import cn.academy.port.arsenal.ArsenalPayloads;
+import cn.academy.port.arsenal.ArsenalSpec;
+import cn.academy.port.arsenal.PlayerArsenalData;
+import cn.academy.port.arsenal.compat.BioHumArsenalBridge;
+import cn.academy.port.arsenal.entity.ArsenalCompanionEntity;
+import cn.academy.port.arsenal.entity.ArsenalEntities;
+import cn.academy.port.arsenal.entity.ArsenalFieldEntity;
+import cn.academy.port.arsenal.menu.SpatialStorageMenu;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FrostedIceBlock;
+import net.minecraft.world.level.block.WebBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Complete server-authoritative gameplay mechanics for all 60 Track-C (Magic God 999) cross-world curios.
+ */
+public final class Phase999ItemLogic {
+    private static final ResourceLocation SHRINK_MOD_ID = ResourceLocation.fromNamespaceAndPath("academy", "small_light_scale");
+
+    private Phase999ItemLogic() {}
+
+    public static void onBlockMined(ServerLevel sl, Player player, ItemStack stack, BlockState minedState, BlockPos pos, ArsenalSpec spec) {}
+
+    public static void onMeleeHit(ServerLevel sl, LivingEntity attacker, LivingEntity target, ItemStack stack, ArsenalSpec spec) {
+        switch (spec.id()) {
+            case "frying_pan" -> {
+                sl.playSound(null, target.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.75f, 1.75f);
+                Vec3 push = target.position().subtract(attacker.position()).multiply(1, 0, 1).normalize().scale(1.1);
+                target.push(push.x, 0.42, push.z);
+                target.hurtMarked = true;
+                sl.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1.1, target.getZ(), 14, 0.3, 0.3, 0.3, 0.15);
+            }
+            case "red_brick" -> {
+                int dur = ArsenalBalanceCap.clampControlTicksAgainstTarget(target, 40);
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, dur, 4));
+                target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, dur, 0));
+                sl.playSound(null, target.blockPosition(), SoundEvents.DEEPSLATE_BRICKS_BREAK, SoundSource.PLAYERS, 1.0f, 0.85f);
+            }
+            case "eng_wrench" -> {
+                if (target instanceof AbstractGolem || target instanceof ArsenalCompanionEntity) {
+                    target.heal(60.0f);
+                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + 1.1, target.getZ(), 14, 0.4, 0.5, 0.4, 0.05);
+                }
+            }
+            case "red_crowbar" -> {
+                if (attacker.isShiftKeyDown() || target.isBlocking()) {
+                    if (target instanceof Player tp) tp.disableShield();
+                    BioHumArsenalBridge.setHumShield(target, Math.max(0.0f, BioHumArsenalBridge.getHumShield(target) - 85.0f));
+                    sl.playSound(null, target.blockPosition(), SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 0.9f, 1.1f);
+                }
+            }
+            case "chaos_blades" -> {
+                target.igniteForSeconds(5);
+                for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2.8),
+                        e -> e != attacker && e != target && e.isAlive() && !e.isAlliedTo(attacker))) {
+                    near.igniteForSeconds(4);
+                    float splash = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * 0.5, attacker, near);
+                    if (attacker instanceof Player p) near.hurt(sl.damageSources().playerAttack(p), splash);
+                }
+            }
+            case "master_sword" -> {
+                if (attacker instanceof Player p && p.getHealth() >= p.getMaxHealth() * 0.9f) {
+                    ScienceItemLogic.fireProjectile(sl, p, "master_sword", "master_beam", spec, 1.85f, 35, 2);
+                }
+            }
+            case "rebellion_sword" -> {
+                target.push(0.0, 0.58, 0.0);
+                target.hurtMarked = true;
+            }
+            case "dark_moon_gs" -> {
+                if (attacker.getPersistentData().getLong("ArsenalDarkMoonUntil") > sl.getGameTime() && attacker instanceof Player p) {
+                    ScienceItemLogic.fireProjectile(sl, p, "dark_moon_gs", "moon_wave", spec, 1.75f, 38, 3);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    public static boolean onInteractEntity(ServerLevel sl, Player player, LivingEntity target, ItemStack stack, InteractionHand hand, ArsenalSpec spec) {
+        if ("eng_wrench".equals(spec.id()) && (target instanceof AbstractGolem || target instanceof ArsenalCompanionEntity)) {
+            target.heal(80.0f);
+            target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
+            sl.playSound(null, target.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.65f, 1.45f);
+            sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + 1.0, target.getZ(), 14, 0.4, 0.4, 0.4, 0.05);
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean onUseBlock(ServerLevel sl, Player player, UseOnContext ctx, ArsenalSpec spec) {
+        BlockPos pos = ctx.getClickedPos();
+        ItemStack stack = ctx.getItemInHand();
+        switch (spec.id()) {
+            case "plastic_chair" -> {
+                BlockPos placeAt = pos.relative(ctx.getClickedFace());
+                var chair = ArsenalEntities.FIELD.get().create(sl);
+                if (chair != null) {
+                    chair.moveTo(placeAt.getX() + 0.5, placeAt.getY(), placeAt.getZ() + 0.5, player.getYRot() + 180.0f, 0.0f);
+                    chair.configure(player.getUUID(), "plastic_chair", "plastic_chair", 1.2f, 12_000, 0);
+                    sl.addFreshEntity(chair);
+                    player.startRiding(chair, true);
+                    if (!player.isCreative()) stack.shrink(1);
+                    sl.playSound(null, placeAt, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 0.95f);
+                    return true;
+                }
+                return false;
+            }
+            case "red_crowbar" -> {
+                BlockState st = sl.getBlockState(pos);
+                if (st.getBlock() instanceof DoorBlock door) {
+                    door.setOpen(player, sl, st, pos, !st.getValue(DoorBlock.OPEN));
+                    return true;
+                }
+                return false;
+            }
+            case "alchemy_watch" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 3);
+                    String label = switch (m) { case 0 -> "掩体石墙"; case 1 -> "前伸石桥"; default -> "破阵地刺冲击"; };
+                    player.displayClientMessage(Component.literal("§b[炼金怀表] 无阵炼成术式: " + label), true);
+                    return true;
+                }
+                return performPocketWatchTransmute(sl, player, pos.relative(ctx.getClickedFace()), ArsenalGeoItem.getMode(stack, 3), spec);
+            }
+            case "beat_speaker" -> {
+                BlockPos placeAt = pos.relative(ctx.getClickedFace());
+                var spk = ArsenalEntities.FIELD.get().create(sl);
+                if (spk != null) {
+                    spk.moveTo(placeAt.getX() + 0.5, placeAt.getY(), placeAt.getZ() + 0.5, player.getYRot(), 0.0f);
+                    spk.configure(player.getUUID(), "beat_speaker", "beat_speaker", 12.0f, 600, 0);
+                    sl.addFreshEntity(spk);
+                    ArsenalPayloads.broadcastVfx(sl, "BEAT_RING", Vec3.atBottomCenterOf(placeAt), Vec3.atBottomCenterOf(placeAt).add(0, 1, 0),
+                            12.0f, 600, 0x38F2FF, 0xFF48D4);
+                    return true;
+                }
+                return false;
+            }
+            case "anywhere_door" -> {
+                var data = PlayerArsenalData.get(player);
+                if (player.isShiftKeyDown() || data.anywhereTarget == null) {
+                    String dim = sl.dimension().location().toString();
+                    data.anywhereTarget = new PlayerArsenalData.SavedAnchor(dim, pos.above(), "任意门终点");
+                    PlayerArsenalData.saveToPlayer(player);
+                    player.displayClientMessage(Component.literal("§d[任意门] 已绑定推门目的地: " + pos.above().toShortString()), true);
+                    return true;
+                }
+                BlockPos placeAt = pos.relative(ctx.getClickedFace());
+                var door = ArsenalEntities.FIELD.get().create(sl);
+                if (door != null) {
+                    door.moveTo(placeAt.getX() + 0.5, placeAt.getY(), placeAt.getZ() + 0.5, player.getYRot() + 180.0f, 0.0f);
+                    door.configure(player.getUUID(), "anywhere_door", "anywhere_door", 1.5f, 600, 0);
+                    door.setTeleportDestination(data.anywhereTarget.dimension(), data.anywhereTarget.pos());
+                    sl.addFreshEntity(door);
+                    sl.playSound(null, placeAt, SoundEvents.WOODEN_DOOR_OPEN, SoundSource.PLAYERS, 1.0f, 1.15f);
+                    return true;
+                }
+                return false;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    public static boolean onRightClick(ServerLevel sl, Player player, ItemStack stack, InteractionHand hand, ArsenalSpec spec) {
+        String id = spec.id();
+        switch (id) {
+            case "plastic_chair" -> {
+                var chair = ArsenalEntities.FIELD.get().create(sl);
+                if (chair != null) {
+                    chair.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0f);
+                    chair.configure(player.getUUID(), "plastic_chair", "plastic_chair", 1.2f, 12_000, 0);
+                    sl.addFreshEntity(chair);
+                    player.startRiding(chair, true);
+                    if (!player.isCreative()) stack.shrink(1);
+                    return true;
+                }
+                return false;
+            }
+            case "rubber_chicken" -> {
+                for (Monster m : sl.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(10.0), Entity::isAlive)) {
+                    if (BioHumArsenalBridge.getTierRank(m) > 2) continue;
+                    m.setTarget(null);
+                    Vec3 away = m.position().subtract(player.position()).multiply(1, 0, 1).normalize();
+                    m.getNavigation().moveTo(m.getX() + away.x * 10.0, m.getY(), m.getZ() + away.z * 10.0, 1.45);
+                    m.push(away.x * 0.5, 0.25, away.z * 0.5);
+                }
+                sl.playSound(null, player.blockPosition(), SoundEvents.CHICKEN_HURT, SoundSource.PLAYERS, 1.2f, 0.65f);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.position().add(0, 1, 0), player.position().add(0, 1, 0),
+                        10.0f, 22, 0xFFEC6C, 0xFF6094);
+                return true;
+            }
+            case "red_brick" -> {
+                ScienceItemLogic.fireProjectile(sl, player, "red_brick", "red_brick", spec, 1.35f, 80, 0);
+                if (!player.isCreative()) stack.shrink(1);
+                return true;
+            }
+            case "glow_basketball" -> {
+                if (player.isShiftKeyDown()) {
+                    ScienceItemLogic.fireProjectile(sl, player, "glow_basketball", "glow_basketball", spec, 1.55f, 80, 0);
+                } else {
+                    sl.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 0.3, player.getZ(), 8, 0.35, 0.15, 0.35, 0.04);
+                    sl.playSound(null, player.blockPosition(), SoundEvents.SLIME_JUMP, SoundSource.PLAYERS, 0.8f, 1.4f);
+                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 0));
+                }
+                return true;
+            }
+            case "herb_spray" -> {
+                player.heal(16.0f);
+                player.removeEffect(MobEffects.POISON);
+                player.removeEffect(MobEffects.WITHER);
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
+                sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.0, player.getZ(), 16, 0.4, 0.5, 0.4, 0.05);
+                if (!player.isCreative()) stack.shrink(1);
+                return true;
+            }
+            case "ident_disc" -> {
+                ScienceItemLogic.fireProjectile(sl, player, "ident_disc", "ident_disc", spec, 1.75f, 90, 4);
+                return true;
+            }
+            case "odm_gear" -> {
+                if (player.isShiftKeyDown()) {
+                    // Spinning gas blade slash!
+                    Vec3 fwd = player.getLookAngle().normalize();
+                    player.push(fwd.x * 1.1, 0.35, fwd.z * 1.1);
+                    player.hurtMarked = true;
+                    player.fallDistance = 0.0f;
+                    for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.5),
+                            e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                        float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                        foe.hurt(sl.damageSources().playerAttack(player), dmg);
+                    }
+                    sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.8, player.getZ(), 16, 0.4, 0.3, 0.4, 0.08);
+                } else {
+                    ScienceItemLogic.spawnGrapple(sl, player, 0xD2E4F4, 1.55, false, false);
+                }
+                return true;
+            }
+            case "alchemy_watch" -> {
+                return performPocketWatchTransmute(sl, player, player.blockPosition().relative(player.getDirection(), 2),
+                        ArsenalGeoItem.getMode(stack, 3), spec);
+            }
+            case "dragon_radar" -> {
+                int zoom = player.isShiftKeyDown() ? ArsenalGeoItem.cycleMode(stack, 3) : ArsenalGeoItem.getMode(stack, 3);
+                double r = zoom == 0 ? 32.0 : (zoom == 1 ? 64.0 : 120.0);
+                int targets = sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(r),
+                        e -> e != player && e.isAlive() && (BioHumArsenalBridge.getTierRank(e) >= 3 || e.getMaxHealth() >= 100)).size();
+                sl.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.8f, 1.75f);
+                player.displayClientMessage(Component.literal(String.format("§a[龙珠雷达 · %.0fm档] 嘀嘀！侦测到 %d 处高能反应", r, targets)), true);
+                return true;
+            }
+            case "shinobi_arm" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 3);
+                    String s = switch (m) { case 0 -> "忍义手飞索"; case 1 -> "机关铁伞弹反"; default -> "吹火筒烈焰爆喷"; };
+                    player.displayClientMessage(Component.literal("§6[机关义手] 忍具切换: " + s), true);
+                    return true;
+                }
+                int mode = ArsenalGeoItem.getMode(stack, 3);
+                if (mode == 0) {
+                    ScienceItemLogic.spawnGrapple(sl, player, 0xB89B72, 1.5, false, false);
+                } else if (mode == 1) {
+                    player.getPersistentData().putLong("ArsenalParryWindowUntil", sl.getGameTime() + 18L);
+                    for (Projectile p : sl.getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(3.5), pr -> pr.getOwner() != player)) {
+                        p.setDeltaMovement(p.getDeltaMovement().scale(-1.2));
+                        p.setOwner(player);
+                    }
+                    sl.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.0f, 1.25f);
+                } else {
+                    Vec3 cone = player.position().add(player.getLookAngle().scale(3.0));
+                    for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(cone, cone).inflate(2.8),
+                            e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                        foe.igniteForSeconds(5);
+                        float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                        foe.hurt(sl.damageSources().playerAttack(player), dmg);
+                    }
+                    sl.sendParticles(ParticleTypes.FLAME, cone.x, cone.y + 1.0, cone.z, 26, 0.8, 0.5, 0.8, 0.08);
+                }
+                return true;
+            }
+            case "megaphone" -> {
+                Vec3 fwd = player.getLookAngle().normalize();
+                for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0),
+                        e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                    foe.hurt(sl.damageSources().sonicBoom(player), dmg);
+                    Vec3 kb = foe.position().subtract(player.position()).normalize().scale(1.45);
+                    foe.push(kb.x, 0.4, kb.z);
+                    foe.hurtMarked = true;
+                }
+                for (Projectile p : sl.getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(8.0), pr -> pr.getOwner() != player)) {
+                    p.discard();
+                }
+                BlockPos c = player.blockPosition();
+                for (BlockPos bp : BlockPos.betweenClosed(c.offset(-5, -2, -5), c.offset(5, 3, 5))) {
+                    if (sl.getBlockState(bp).getBlock() instanceof WebBlock) sl.destroyBlock(bp, true);
+                }
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition().add(fwd.scale(7.0)),
+                        6.0f, 22, 0xFF5C5C, 0x5CE8FF);
+                return true;
+            }
+            case "slacker_pillow" -> {
+                player.heal(18.0f);
+                player.getFoodData().eat(6, 0.6f);
+                player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, 2));
+                sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.2, player.getZ(), 14, 0.4, 0.4, 0.4, 0.02);
+                player.displayClientMessage(Component.literal("§b[摸鱼抱枕] Zzz... 原地小憩焕发精神！(未更改重生点)"), true);
+                return true;
+            }
+            case "bat_grapple" -> {
+                ScienceItemLogic.spawnGrapple(sl, player, 0xFFD040, 1.65, true, false);
+                return true;
+            }
+            case "rocket_jumper" -> {
+                Vec3 recoil = player.getLookAngle().normalize().scale(-1.55);
+                player.setDeltaMovement(player.getDeltaMovement().x + recoil.x, Math.max(0.85, recoil.y * 1.15), player.getDeltaMovement().z + recoil.z);
+                player.hurtMarked = true;
+                player.fallDistance = 0.0f;
+                player.getPersistentData().putLong("ArsenalNoFallUntil", sl.getGameTime() + 140L);
+                sl.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 0.2, player.getZ(), 2, 0.2, 0.1, 0.2, 0.0);
+                sl.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.0f, 0.85f);
+                return true;
+            }
+            case "capture_ball" -> {
+                var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+                if (proj != null) {
+                    Vec3 look = player.getLookAngle();
+                    proj.moveTo(player.getX() + look.x * 0.5, player.getEyeY() - 0.1, player.getZ() + look.z * 0.5, player.getYRot(), player.getXRot());
+                    proj.configure(player, "capture_ball", "capture_ball", spec.tier(), 0.0f, 80, 0);
+                    CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+                    if (cd != null && cd.copyTag().contains("CapturedType")) {
+                        proj.setCapturedPayload(cd.copyTag());
+                    }
+                    proj.setDeltaMovement(look.scale(1.35));
+                    sl.addFreshEntity(proj);
+                    if (!player.isCreative()) stack.shrink(1);
+                    return true;
+                }
+                return false;
+            }
+            case "lightsaber" -> {
+                int c = ArsenalGeoItem.cycleMode(stack, 4);
+                String col = switch (c) { case 0 -> "§b天行者湛蓝"; case 1 -> "§a绝地翠绿"; case 2 -> "§d温杜紫晶"; default -> "§6圣殿耀金"; };
+                player.displayClientMessage(Component.literal("[等离子光剑] 凯伯水晶调谐: " + col), true);
+                sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.8f, 1.6f);
+                return true;
+            }
+            case "portal_gun" -> {
+                return firePortalGun(sl, player, player.isShiftKeyDown());
+            }
+            case "gravity_gun" -> {
+                return useGravityGun(sl, player, spec);
+            }
+            case "zanpakuto" -> {
+                ScienceItemLogic.fireProjectile(sl, player, "zanpakuto", "zanpakuto_wave", spec, 1.95f, 36, 3);
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", player.getEyePosition(),
+                        player.getEyePosition().add(player.getLookAngle().scale(8.0)), 2.8f, 16, 0x4AD8FF, 0xFFFFFF);
+                return true;
+            }
+            case "elder_wand" -> {
+                if (player.isShiftKeyDown()) {
+                    int m = ArsenalGeoItem.cycleMode(stack, 4);
+                    String sp = switch (m) { case 0 -> "荧光闪烁 (Lumos)"; case 1 -> "除你武器 (Expelliarmus)"; case 2 -> "幻影移形 (Apparition)"; default -> "呼神护卫 (Expecto Patronum)"; };
+                    player.displayClientMessage(Component.literal("§b[老魔杖] 当前咒语: " + sp), true);
+                    return true;
+                }
+                return castElderWandSpell(sl, player, ArsenalGeoItem.getMode(stack, 4), spec);
+            }
+            case "one_ring" -> {
+                boolean active = !player.getPersistentData().getBoolean("ArsenalOneRingActive");
+                player.getPersistentData().putBoolean("ArsenalOneRingActive", active);
+                player.displayClientMessage(Component.literal(active ? "§e[隐匿魔戒] 已踏入幽影视界..." : "§7[隐匿魔戒] 已摘下魔戒"), true);
+                return true;
+            }
+            case "chaos_blades" -> {
+                LivingEntity target = sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().expandTowards(player.getLookAngle().scale(12.0)).inflate(2.0),
+                        e -> e != player && e.isAlive() && !e.isAlliedTo(player)).stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+                if (target != null) {
+                    Vec3 pull = player.position().subtract(target.position()).normalize().scale(1.4);
+                    target.push(pull.x, 0.35, pull.z);
+                    target.hurtMarked = true;
+                    target.igniteForSeconds(5);
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, target);
+                    target.hurt(sl.damageSources().playerAttack(player), dmg);
+                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.getEyePosition(), target.getBoundingBox().getCenter(), 1.2f, 16, 0xFF6620, 0xFFD044);
+                    return true;
+                }
+                return false;
+            }
+            case "master_sword" -> {
+                // 360-degree Spin Attack + Skyward Beam!
+                for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(4.2),
+                        e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                    double raw = foe.getType().is(EntityTypeTags.UNDEAD) ? spec.baseDamage() * 1.35 : spec.baseDamage();
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), raw, player, foe);
+                    foe.hurt(sl.damageSources().playerAttack(player), dmg);
+                }
+                ScienceItemLogic.fireProjectile(sl, player, "master_sword", "master_beam", spec, 1.95f, 40, 3);
+                return true;
+            }
+            case "small_light" -> {
+                if (player.isShiftKeyDown()) {
+                    toggleEntityShrink(player);
+                    player.displayClientMessage(Component.literal("§b[缩小灯] 已切换自身微缩体型状态！"), true);
+                    return true;
+                }
+                LivingEntity hit = findAimedLiving(sl, player, 16.0);
+                if (hit != null && BioHumArsenalBridge.getTierRank(hit) <= 3) {
+                    toggleEntityShrink(hit);
+                    hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 300, 1));
+                    ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition(), hit.getBoundingBox().getCenter(), 1.1f, 16, 0x58E8FF, 0xFFF288);
+                    return true;
+                }
+                return false;
+            }
+            case "neuralyzer" -> {
+                for (Mob mob : sl.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(14.0), Entity::isAlive)) {
+                    if (BioHumArsenalBridge.getTierRank(mob) <= 3) {
+                        mob.setTarget(null);
+                        mob.setLastHurtByMob(null);
+                    }
+                }
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.getEyePosition(), player.getEyePosition(), 14.0f, 16, 0xFFFFFF, 0x80D8FF);
+                sl.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.PLAYERS, 1.0f, 1.6f);
+                return true;
+            }
+            case "vibranium_shield" -> {
+                ScienceItemLogic.fireProjectile(sl, player, "vibranium_shield", "vibranium_shield", spec, 1.85f, 90, 4);
+                return true;
+            }
+            case "summon_flute" -> {
+                var wolf = ArsenalEntities.COMPANION.get().create(sl);
+                if (wolf != null) {
+                    wolf.moveTo(player.getX() + 1.0, player.getY(), player.getZ() + 1.0, player.getYRot(), 0.0f);
+                    wolf.configure(player, "summon_flute", "summon_flute", 1200, 1200.0f, 450.0f);
+                    sl.addFreshEntity(wolf);
+                    player.startRiding(wolf);
+                    sl.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.PLAYERS, 1.0f, 1.25f);
+                    return true;
+                }
+                return false;
+            }
+            case "gatling_buddha" -> {
+                for (int i = 0; i < 3; i++) {
+                    var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (proj == null) continue;
+                    Vec3 dir = Vec3.directionFromRotation(player.getXRot() + (sl.random.nextFloat() - 0.5f) * 2.5f,
+                            player.getYRot() + (sl.random.nextFloat() - 0.5f) * 2.5f);
+                    proj.moveTo(player.getX(), player.getEyeY() - 0.15, player.getZ(), player.getYRot(), player.getXRot());
+                    proj.configure(player, "gatling_buddha", "coil_bolt", spec.tier(), (float) (spec.baseDamage() * 0.36), 45, 0);
+                    proj.setDeltaMovement(dir.scale(2.5));
+                    sl.addFreshEntity(proj);
+                }
+                sl.playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.55f, 1.65f);
+                return true;
+            }
+            case "rebellion_sword" -> {
+                ScienceItemLogic.fireProjectile(sl, player, "rebellion_sword", "rebellion_spin", spec, 1.35f, 95, 0);
+                return true;
+            }
+            case "psi_blades" -> {
+                LivingEntity target = findAimedLiving(sl, player, 9.0);
+                if (target != null) {
+                    Vec3 behind = target.position().subtract(target.getLookAngle().multiply(1, 0, 1).normalize().scale(1.4));
+                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.position().add(0, 1, 0), behind.add(0, 1, 0), 1.0f, 15, 0x30E8FF, 0xFFFFFF);
+                    player.teleportTo(behind.x, target.getY(), behind.z);
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * 1.15, player, target);
+                    target.hurt(sl.damageSources().playerAttack(player), dmg);
+                    return true;
+                }
+                return false;
+            }
+            case "pulse_rifle" -> {
+                if (player.isShiftKeyDown()) {
+                    for (int i = -1; i <= 1; i++) {
+                        var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+                        if (proj == null) continue;
+                        Vec3 dir = Vec3.directionFromRotation(player.getXRot(), player.getYRot() + i * 6.0f);
+                        proj.moveTo(player.getX(), player.getEyeY() - 0.1, player.getZ(), player.getYRot(), player.getXRot());
+                        proj.configure(player, "pulse_rifle", "pulse_missile", spec.tier(), (float) (spec.baseDamage() * 0.42), 65, 0);
+                        proj.setDeltaMovement(dir.scale(1.9));
+                        sl.addFreshEntity(proj);
+                    }
+                    player.getCooldowns().addCooldown(stack.getItem(), 28);
+                } else {
+                    ScienceItemLogic.fireProjectile(sl, player, "pulse_rifle", "coil_bolt", spec, 2.45f, 45, 0);
+                }
+                return true;
+            }
+            case "ice_wand" -> {
+                // Freeze water path in front + freeze aimed enemy!
+                BlockPos feet = player.blockPosition();
+                Vec3 fwd = player.getLookAngle().multiply(1, 0, 1).normalize();
+                for (int step = 1; step <= 8; step++) {
+                    BlockPos c = BlockPos.containing(player.getX() + fwd.x * step, feet.getY() - 1, player.getZ() + fwd.z * step);
+                    for (BlockPos bp : BlockPos.betweenClosed(c.offset(-1, 0, -1), c.offset(1, 0, 1))) {
+                        if (sl.getBlockState(bp).is(Blocks.WATER)) {
+                            sl.setBlock(bp, Blocks.FROSTED_ICE.defaultBlockState().setValue(FrostedIceBlock.AGE, 0), 3);
+                        }
+                    }
+                }
+                LivingEntity hit = findAimedLiving(sl, player, 18.0);
+                if (hit != null) {
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, hit);
+                    hit.hurt(sl.damageSources().freeze(), dmg);
+                    int dur = ArsenalBalanceCap.clampControlTicksAgainstTarget(hit, 60);
+                    hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, dur, 6));
+                    ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", hit.position(), hit.position().add(0, 1.8, 0), 1.6f, 60, 0x7AEFFF, 0xE0FCFF);
+                }
+                return true;
+            }
+            case "shadow_scroll" -> {
+                for (int i = -1; i <= 1; i += 2) {
+                    var clone = ArsenalEntities.COMPANION.get().create(sl);
+                    if (clone != null) {
+                        clone.moveTo(player.getX() + i * 1.4, player.getY(), player.getZ() + 0.8, player.getYRot(), 0.0f);
+                        clone.configure(player, "shadow_scroll", "shadow_scroll", 300, 600.0f, 380.0f);
+                        sl.addFreshEntity(clone);
+                    }
+                }
+                sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 28, 0.8, 0.6, 0.8, 0.05);
+                return true;
+            }
+            case "mirage_mirror" -> {
+                triggerMirageBackstep(sl, player);
+                return true;
+            }
+            case "web_shooter" -> {
+                LivingEntity hit = findAimedLiving(sl, player, 18.0);
+                if (hit != null) {
+                    ScienceItemLogic.fireProjectile(sl, player, "web_shooter", "wire_net", spec, 1.85f, 55, 0);
+                } else {
+                    ScienceItemLogic.spawnGrapple(sl, player, 0xF5F8FF, 1.60, false, true);
+                }
+                return true;
+            }
+            case "gate_of_babylon" -> {
+                Vec3 back = player.position().add(0, 1.8, 0);
+                for (int i = 0; i < 8; i++) {
+                    double ox = (i - 3.5) * 0.75;
+                    double oy = 0.6 + (i % 3) * 0.45;
+                    Vec3 right = new Vec3(-player.getLookAngle().z, 0, player.getLookAngle().x).normalize();
+                    Vec3 portalPos = back.add(right.scale(ox)).add(0, oy, 0);
+                    var blade = ArsenalEntities.PROJECTILE.get().create(sl);
+                    if (blade != null) {
+                        blade.moveTo(portalPos.x, portalPos.y, portalPos.z, player.getYRot(), player.getXRot());
+                        blade.configure(player, "excalibur", "babylon_blade", spec.tier(), (float) (spec.baseDamage() * 0.28), 65, 0);
+                        blade.setDeltaMovement(player.getLookAngle().normalize().scale(2.35));
+                        sl.addFreshEntity(blade);
+                    }
+                }
+                ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", back, back.add(player.getLookAngle().scale(4.0)), 4.5f, 32, 0xFFE056, 0xFFAC28);
+                sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 1.0f, 1.25f);
+                return true;
+            }
+            case "time_stop_watch" -> {
+                // 3.5s (70 ticks) 16m local Chronos sphere; T6/T7 strictly anti-cheesed via clampControlTicksAgainstTarget!
+                AABB sphere = player.getBoundingBox().inflate(16.0);
+                for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, sphere, e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                    int freezeTicks = ArsenalBalanceCap.clampControlTicksAgainstTarget(foe, 70);
+                    int amp = BioHumArsenalBridge.getTierRank(foe) >= 6 ? 1 : 9;
+                    foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, freezeTicks, amp));
+                    if (amp >= 9) foe.setDeltaMovement(Vec3.ZERO);
+                }
+                for (Projectile pr : sl.getEntitiesOfClass(Projectile.class, sphere, p -> p.getOwner() != player)) {
+                    pr.setDeltaMovement(pr.getDeltaMovement().scale(0.02));
+                    pr.hasImpulse = true;
+                }
+                ArsenalPayloads.broadcastVfx(sl, "TIME_STOP_SPHERE", player.position(), player.position().add(0, 1.5, 0), 16.0f, 70, 0xFFE074, 0x8F78FF);
+                sl.playSound(null, player.blockPosition(), SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 1.0f, 0.7f);
+                return true;
+            }
+            case "senzu_pouch" -> {
+                var data = PlayerArsenalData.get(player);
+                player.setHealth(player.getMaxHealth());
+                data.shield = data.maxShield;
+                player.getFoodData().eat(20, 1.0f);
+                player.getActiveEffects().stream()
+                        .map(MobEffectInstance::getEffect)
+                        .filter(h -> h.value().getCategory() == MobEffectCategory.HARMFUL)
+                        .toList()
+                        .forEach(player::removeEffect);
+                sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 24, 0.4, 0.6, 0.4, 0.15);
+                return true;
+            }
+            case "mjolnir" -> {
+                if (player.isShiftKeyDown()) {
+                    ScienceItemLogic.fireProjectile(sl, player, "mjolnir", "mjolnir_throw", spec, 1.95f, 80, 3);
+                } else {
+                    Vec3 look = player.getLookAngle().normalize();
+                    player.setDeltaMovement(look.scale(1.6));
+                    player.hurtMarked = true;
+                    player.fallDistance = 0.0f;
+                    for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(6.0),
+                            e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                        float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                        foe.hurt(sl.damageSources().lightningBolt(), dmg);
+                        ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", foe.position().add(0, 8, 0), foe.position(), 2.0f, 16, 0x70E0FF, 0xFFFFFF);
+                    }
+                }
+                return true;
+            }
+            case "dark_moon_gs" -> {
+                if (player.isShiftKeyDown() || player.getPersistentData().getLong("ArsenalDarkMoonUntil") <= sl.getGameTime()) {
+                    player.getPersistentData().putLong("ArsenalDarkMoonUntil", sl.getGameTime() + 600L);
+                    player.displayClientMessage(Component.literal("§b[暗月大剑] 寒月霜辉附魔已凝结 (30秒剑光波解放)"), true);
+                    ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", player.position(), player.position().add(0, 2, 0), 2.2f, 24, 0x70D8FF, 0xD8F8FF);
+                } else {
+                    ScienceItemLogic.fireProjectile(sl, player, "dark_moon_gs", "moon_wave", spec, 1.85f, 40, 3);
+                }
+                return true;
+            }
+            case "sand_of_time" -> {
+                return rewindFiveSeconds(sl, player);
+            }
+            case "hiraishin_kunai" -> {
+                var data = PlayerArsenalData.get(player);
+                if (!player.isShiftKeyDown() && data.activeKunaiId != null) {
+                    Entity raw = sl.getEntity(data.activeKunaiId);
+                    if (raw instanceof ArsenalFieldEntity kunai && kunai.isAlive() && kunai.distanceToSqr(player) <= 128.0 * 128.0) {
+                        Vec3 from = player.position();
+                        Vec3 dest = kunai.position();
+                        player.teleportTo(dest.x, dest.y + 0.1, dest.z);
+                        player.fallDistance = 0.0f;
+                        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.8),
+                                e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                            float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                            foe.hurt(sl.damageSources().playerAttack(player), dmg);
+                        }
+                        ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", from.add(0, 1, 0), dest.add(0, 1, 0), 1.4f, 20, 0xFFE256, 0xFFFFFF);
+                        sl.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.45f);
+                        return true;
+                    }
+                }
+                // Place / throw new Hiraishin Kunai anchor at aimed target or block!
+                LivingEntity hitFoe = findAimedLiving(sl, player, 28.0);
+                BlockHitResult blockHit = ScienceItemLogic.raytraceBlocks(sl, player, 28.0);
+                Vec3 land = hitFoe != null ? hitFoe.position()
+                        : (blockHit.getType() == HitResult.Type.BLOCK ? blockHit.getLocation() : player.position().add(player.getLookAngle().scale(12.0)));
+                var kunai = ArsenalEntities.FIELD.get().create(sl);
+                if (kunai != null) {
+                    kunai.moveTo(land.x, land.y, land.z, player.getYRot(), 0.0f);
+                    kunai.configure(player.getUUID(), "hiraishin_kunai", "hiraishin_kunai", 1.0f, 1200, 0);
+                    if (hitFoe != null) kunai.setLinkedEntity(hitFoe.getUUID());
+                    sl.addFreshEntity(kunai);
+                    data.activeKunaiId = kunai.getUUID();
+                    return true;
+                }
+                return false;
+            }
+            case "excalibur" -> {
+                Vec3 start = player.getEyePosition().add(0, -0.2, 0);
+                Vec3 look = player.getLookAngle().normalize();
+                Vec3 end = start.add(look.scale(40.0));
+                AABB torrent = new AABB(start, end).inflate(2.4);
+                for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, torrent, e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                    if (foe.getBoundingBox().inflate(2.2).clip(start, end).isEmpty()) continue;
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                    float sh = BioHumArsenalBridge.getHumShield(foe);
+                    if (sh > 0) BioHumArsenalBridge.setHumShield(foe, Math.max(0, sh - dmg * 0.65f));
+                    foe.invulnerableTime = 0;
+                    foe.hurt(sl.damageSources().playerAttack(player), dmg);
+                }
+                ArsenalPayloads.broadcastVfx(sl, "EXCALIBUR_TORRENT", start, end, 4.0f, 45, 0xFFE870, 0x84ECFF);
+                sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.1f, 1.05f);
+                return true;
+            }
+            case "dimension_pocket" -> {
+                var data = PlayerArsenalData.get(player);
+                if (player.isShiftKeyDown()) {
+                    data.pocketAutoFeed = !data.pocketAutoFeed;
+                    PlayerArsenalData.saveToPlayer(player);
+                    player.displayClientMessage(Component.literal("§d[维度口袋] 自动喂食补给槽: " + (data.pocketAutoFeed ? "§a已开启" : "§7已关闭")), true);
+                    return true;
+                }
+                if (player instanceof ServerPlayer sp) {
+                    sp.openMenu(new SimpleMenuProvider(
+                            (cid, inv, p) -> new SpatialStorageMenu(cid, inv, false, 0),
+                            Component.literal("四维星云维度口袋 [防爆存储 · 自动补给]")
+                    ), buf -> {
+                        buf.writeBoolean(false);
+                        buf.writeVarInt(0);
+                    });
+                }
+                return true;
+            }
+            case "cube_999" -> {
+                // 5s (100 ticks) 999 Safe Observation Bubble: blocks mid/low projectiles, refreshes short CDs, cushions T6/T7 impacts!
+                ScienceItemLogic.deployField(sl, player, "cube_999", "cube999_bubble", 7.5f, 100, 0);
+                player.getCooldowns().removeCooldown(thisItemOrNull("phase_anchor"));
+                ArsenalPayloads.broadcastVfx(sl, "CUBE999_BUBBLE", player.position(), player.position().add(0, 2.0, 0), 7.5f, 100, 0x9C66FF, 0x48ECFF);
+                sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0f, 1.25f);
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    private static net.minecraft.world.item.Item thisItemOrNull(String id) {
+        return cn.academy.port.arsenal.ArsenalRegistries.item(id);
+    }
+
+    public static void throwBoomerangSlipper(ServerLevel sl, Player player, ArsenalSpec spec) {
+        ScienceItemLogic.fireProjectile(sl, player, "slippers", "slippers", spec, 1.75f, 80, 1);
+    }
+
+    public static boolean triggerHiNuFunnelSkill(ServerLevel sl, Player player, ItemStack stack, ArsenalSpec spec) {
+        int mode = ArsenalGeoItem.cycleMode(stack, 2);
+        if (mode == 0) {
+            for (int i = 0; i < 6; i++) {
+                var proj = ArsenalEntities.PROJECTILE.get().create(sl);
+                if (proj == null) continue;
+                Vec3 dir = Vec3.directionFromRotation(player.getXRot(), player.getYRot() + (i - 2.5f) * 4.0f);
+                proj.moveTo(player.getX(), player.getEyeY(), player.getZ(), player.getYRot(), player.getXRot());
+                proj.configure(player, "hi_nu_shield_wing", "coil_bolt", spec.tier(), (float) (spec.baseDamage() * 0.25), 55, 0);
+                proj.setDeltaMovement(dir.scale(2.4));
+                sl.addFreshEntity(proj);
+            }
+            player.displayClientMessage(Component.literal("§b[浮游盾翼] 6枚飞翅浮游炮连携光束齐射！"), true);
+        } else {
+            player.getPersistentData().putLong("ArsenalHiNuPyramidUntil", sl.getGameTime() + 160L);
+            ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", player.position(), player.position().add(0, 2, 0), 3.2f, 160, 0x4EEBFF, 0xFF5C80);
+            player.displayClientMessage(Component.literal("§b[浮游盾翼] 360°正四面体金字塔I力场护盾展开！"), true);
+        }
+        return true;
+    }
+
+    public static boolean triggerRiderKick(ServerLevel sl, Player player, ArsenalSpec spec) {
+        long now = sl.getGameTime();
+        player.getPersistentData().putLong("ArsenalKamenRiderUntil", now + 600L);
+        Vec3 dive = player.onGround()
+                ? player.getLookAngle().normalize().add(0, 0.72, 0).scale(1.35)
+                : new Vec3(player.getLookAngle().x * 1.75, -1.30, player.getLookAngle().z * 1.75);
+        player.setDeltaMovement(dive);
+        player.hurtMarked = true;
+        player.fallDistance = 0.0f;
+        player.displayClientMessage(Component.literal("§e[飞电零一 · 跃升蝗虫] §aRISING IMPACT 骑士踢！"), true);
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().expandTowards(dive.scale(3.2)).inflate(2.4),
+                e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+            float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+            foe.igniteForSeconds(4);
+            foe.hurt(sl.damageSources().playerAttack(player), dmg);
+            ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", foe.position(), foe.position().add(0, 0.4, 0), 3.2f, 20, 0xD8F624, 0xFF2838);
+        }
+        ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.position().add(0, 1.0, 0),
+                player.position().add(dive.scale(3.0)), 1.2f, 18, 0xD8F624, 0x62FF8E);
+        ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.position().add(0, 1, 0),
+                player.position().add(dive.scale(3.2)), 1.8f, 22, 0xD8F624, 0xFF2838);
+        sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.75f, 1.45f);
+        return true;
+    }
+
+    public static boolean rewindFiveSeconds(ServerLevel sl, Player player) {
+        var data = PlayerArsenalData.get(player);
+        long now = sl.getGameTime();
+        var snap = data.snapshotFiveSecondsAgo(now, sl.dimension().location().toString());
+        if (snap == null) return false;
+        Vec3 from = player.position();
+        player.teleportTo(snap.pos().x, snap.pos().y, snap.pos().z);
+        player.setHealth(Math.max(player.getHealth(), snap.health()));
+        data.shield = Math.max(data.shield, snap.shield());
+        player.fallDistance = 0.0f;
+        player.clearFire();
+        ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", from.add(0, 1, 0), snap.pos().add(0, 1, 0), 1.5f, 30, 0xFFE266, 0xFFF8D0);
+        sl.playSound(null, player.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.75f, 1.35f);
+        return true;
+    }
+
+    public static void triggerMirageBackstep(ServerLevel sl, Player player) {
+        Vec3 oldPos = player.position();
+        Vec3 back = player.getLookAngle().multiply(1, 0, 1).normalize().scale(-6.0);
+        Vec3 dest = oldPos.add(back);
+        player.teleportTo(dest.x, oldPos.y + 0.1, dest.z);
+        player.fallDistance = 0.0f;
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(oldPos, oldPos).inflate(5.0),
+                e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+            foe.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0));
+            if (foe instanceof Mob m) m.setTarget(null);
+        }
+        sl.sendParticles(ParticleTypes.CLOUD, oldPos.x, oldPos.y + 1.0, oldPos.z, 26, 0.7, 0.7, 0.7, 0.06);
+    }
+
+    private static boolean firePortalGun(ServerLevel sl, Player player, boolean orange) {
+        BlockHitResult hit = sl.clip(new ClipContext(player.getEyePosition(),
+                player.getEyePosition().add(player.getLookAngle().scale(42.0)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        boolean horizontal = hit.getType() == HitResult.Type.BLOCK && hit.getDirection().getAxis().isVertical();
+        Vec3 spawnPos = hit.getType() == HitResult.Type.BLOCK
+                ? Vec3.atBottomCenterOf(hit.getBlockPos().relative(hit.getDirection()))
+                : player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(4.0));
+        float exitYaw = hit.getType() == HitResult.Type.BLOCK && hit.getDirection().getAxis().isHorizontal()
+                ? hit.getDirection().toYRot()
+                : player.getYRot();
+
+        var data = PlayerArsenalData.get(player);
+        java.util.UUID oldId = orange ? data.orangePortalId : data.bluePortalId;
+        if (oldId != null && sl.getEntity(oldId) instanceof ArsenalFieldEntity old) {
+            old.discard();
+        }
+
+        var portal = ArsenalEntities.FIELD.get().create(sl);
+        if (portal == null) return false;
+        portal.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, exitYaw, 0.0f);
+        int subMode = (orange ? 1 : 0) + (horizontal ? 2 : 0);
+        portal.configure(player.getUUID(), "portal_gun", orange ? "portal_orange" : "portal_blue", 1.25f, 2400, subMode);
+        sl.addFreshEntity(portal);
+
+        if (orange) data.orangePortalId = portal.getUUID();
+        else data.bluePortalId = portal.getUUID();
+
+        // Cross-link blue <-> orange!
+        if (data.bluePortalId != null && data.orangePortalId != null) {
+            Entity b = sl.getEntity(data.bluePortalId);
+            Entity o = sl.getEntity(data.orangePortalId);
+            if (b instanceof ArsenalFieldEntity bf && o instanceof ArsenalFieldEntity of) {
+                bf.setLinkedEntity(of.getUUID());
+                of.setLinkedEntity(bf.getUUID());
+            }
+        }
+        int col = orange ? 0xFF8E24 : 0x26D0FF;
+        Vec3 muzzle = player.getEyePosition().add(player.getLookAngle().scale(0.65)).add(0, -0.1, 0);
+        Vec3 targetCenter = spawnPos.add(0, horizontal ? 0.15 : 1.15, 0);
+        ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", muzzle, targetCenter, 0.45f, 10, col, 0xFFFFFF);
+        ArsenalPayloads.broadcastVfx(sl, "SPATIAL_DOOR_SHIMMER", targetCenter, targetCenter.add(0, 1.0, 0), 1.35f, 22, col, 0xFFFFFF);
+        sl.playSound(null, BlockPos.containing(spawnPos), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.85f, orange ? 1.05f : 1.45f);
+        player.displayClientMessage(Component.literal(orange ? "§6[传送门枪] 橙色相位漩涡门已展开" : "§b[传送门枪] 蓝色相位漩涡门已展开"), true);
+        return true;
+    }
+
+    private static boolean useGravityGun(ServerLevel sl, Player player, ArsenalSpec spec) {
+        var data = PlayerArsenalData.get(player);
+        if (data.heldGravityEntity != null) {
+            Entity held = sl.getEntity(data.heldGravityEntity);
+            data.heldGravityEntity = null;
+            if (held != null && held.isAlive()) {
+                Vec3 launch = player.getLookAngle().normalize().scale(2.25);
+                held.setDeltaMovement(launch);
+                held.hasImpulse = true;
+                held.hurtMarked = true;
+                if (held instanceof LivingEntity l && BioHumArsenalBridge.getTierRank(l) <= 3) {
+                    float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, l);
+                    l.hurt(sl.damageSources().playerAttack(player), dmg);
+                }
+                sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.7f, 1.5f);
+                return true;
+            }
+        }
+        Entity grab = sl.getEntities(player, player.getBoundingBox().expandTowards(player.getLookAngle().scale(8.0)).inflate(1.5),
+                        e -> e.isAlive() && !(e instanceof Player) && BioHumArsenalBridge.getTierRank(e) <= 2)
+                .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+        if (grab != null) {
+            data.heldGravityEntity = grab.getUUID();
+            Vec3 holdAt = player.getEyePosition().add(player.getLookAngle().scale(2.4));
+            grab.moveTo(holdAt.x, holdAt.y - 0.4, holdAt.z);
+            grab.setDeltaMovement(Vec3.ZERO);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean castElderWandSpell(ServerLevel sl, Player player, int mode, ArsenalSpec spec) {
+        if (mode == 0) { // Lumos
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0));
+            sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getEyeY(), player.getZ(), 16, 0.5, 0.5, 0.5, 0.04);
+            return true;
+        }
+        if (mode == 1) { // Expelliarmus
+            LivingEntity hit = findAimedLiving(sl, player, 18.0);
+            if (hit != null) {
+                float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, hit);
+                hit.hurt(sl.damageSources().indirectMagic(player, player), dmg);
+                Vec3 kb = hit.position().subtract(player.position()).normalize().scale(1.35);
+                hit.push(kb.x, 0.42, kb.z);
+                hit.hurtMarked = true;
+                ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", player.getEyePosition(), hit.getBoundingBox().getCenter(), 1.0f, 14, 0xFF4848, 0xFFD27A);
+                return true;
+            }
+            return false;
+        }
+        if (mode == 2) { // Apparition
+            Vec3 dest = player.position().add(player.getLookAngle().scale(12.0));
+            sl.sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1.0, player.getZ(), 18, 0.4, 0.6, 0.4, 0.04);
+            player.teleportTo(dest.x, dest.y + 0.1, dest.z);
+            player.fallDistance = 0.0f;
+            return true;
+        }
+        // Patronus
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(10.0),
+                e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+            double raw = foe.getType().is(EntityTypeTags.UNDEAD) ? spec.baseDamage() * 1.35 : spec.baseDamage() * 0.85;
+            float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), raw, player, foe);
+            foe.hurt(sl.damageSources().indirectMagic(player, player), dmg);
+            Vec3 push = foe.position().subtract(player.position()).normalize().scale(1.1);
+            foe.push(push.x, 0.3, push.z);
+        }
+        ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.position().add(0, 1, 0), player.position().add(0, 1, 0), 10.0f, 24, 0x92F2FF, 0xFFFFFF);
+        return true;
+    }
+
+    private static boolean performPocketWatchTransmute(ServerLevel sl, Player player, BlockPos origin, int mode, ArsenalSpec spec) {
+        Direction dir = player.getDirection();
+        Direction right = dir.getClockWise();
+        int placed = 0;
+        if (mode == 0) { // 3x2 Cover Wall
+            for (int w = -1; w <= 1; w++) {
+                for (int h = 0; h < 2; h++) {
+                    BlockPos p = origin.relative(right, w).above(h);
+                    if (sl.isInWorldBounds(p) && sl.getBlockState(p).isAir()) {
+                        sl.setBlock(p, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+                        placed++;
+                    }
+                }
+            }
+        } else if (mode == 1) { // 5-block Step Bridge
+            for (int s = 0; s < 5; s++) {
+                BlockPos p = origin.relative(dir, s);
+                if (sl.isInWorldBounds(p) && (sl.getBlockState(p).isAir() || !sl.getFluidState(p).isEmpty())) {
+                    sl.setBlock(p, Blocks.SMOOTH_STONE_SLAB.defaultBlockState(), 3);
+                    placed++;
+                }
+            }
+        } else { // Earth Spike Strike
+            Vec3 spikeCenter = Vec3.atCenterOf(origin.relative(dir, 2));
+            for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(spikeCenter, spikeCenter).inflate(3.0),
+                    e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
+                float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
+                foe.hurt(sl.damageSources().playerAttack(player), dmg);
+                foe.push(0.0, 0.52, 0.0);
+                foe.hurtMarked = true;
+            }
+            placed = 1;
+        }
+        if (placed > 0) {
+            ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", Vec3.atCenterOf(origin).add(0, 2, 0), Vec3.atCenterOf(origin), 1.8f, 16, 0x48D8FF, 0xFFFFFF);
+            return true;
+        }
+        return false;
+    }
+
+    private static void toggleEntityShrink(LivingEntity entity) {
+        var scaleAttr = entity.getAttribute(Attributes.SCALE);
+        if (scaleAttr == null) return;
+        if (scaleAttr.hasModifier(SHRINK_MOD_ID)) {
+            scaleAttr.removeModifier(SHRINK_MOD_ID);
+        } else {
+            scaleAttr.addTransientModifier(new AttributeModifier(SHRINK_MOD_ID, -0.60, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+    }
+
+    private static LivingEntity findAimedLiving(ServerLevel sl, Player player, double range) {
+        Vec3 start = player.getEyePosition();
+        Vec3 end = start.add(player.getLookAngle().scale(range));
+        AABB box = new AABB(start, end).inflate(1.5);
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity cand : sl.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive())) {
+            if (cand.getBoundingBox().inflate(0.85).clip(start, end).isPresent()) {
+                double d = cand.distanceToSqr(player);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = cand;
+                }
+            }
+        }
+        return best;
+    }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GPG",
+    "QEQ",
+    "QQQ"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_block"
+    },
+    "P": {
+      "item": "academy:grimoire_page"
+    },
+    "Q": {
+      "item": "minecraft:quartz_block"
+    },
+    "E": {
+      "item": "academy:alchemy_astrolabe"
+    }
+  },
+  "result": {
+    "id": "academy:astral_ritual_altar",
+    "count": 1
+  }
+}

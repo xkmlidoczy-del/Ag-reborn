@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " Y ",
+    "YFY",
+    " O "
+  ],
+  "key": {
+    "Y": {
+      "item": "minecraft:yellow_dye"
+    },
+    "F": {
+      "item": "minecraft:feather"
+    },
+    "O": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "id": "academy:rubber_chicken",
+    "count": 1
+  }
+}

@@ -33,6 +33,23 @@ public final class AgEffectMaterials{
     static boolean glyphs(){return glyph!=null&&VisualTierConfig.tier()!=VisualTier.OFF&&!cn.academy.port.client.ShaderPackState.active();}
     static void set(ShaderInstance s,String n,float v){var u=s.getUniform(n);if(u!=null)u.set(v);}
     static RenderType type(int mode){return TYPES.computeIfAbsent(mode,Material::make);}
+    public static RenderType tubeLayer(){return type(0);}
+    public static RenderType tubeSoftLayer(){return type(6);}
+    public static RenderType impactAdditiveLayer(){return type(3);}
+    public static RenderType impactTranslucentLayer(){return type(4);}
+    public static RenderType glyphLayer(){return type(5);}
+    public static RenderType fx4HoloLayer(){
+        var m=CanonFx4.effective(CanonFx4.Mode.HOLO);
+        return CanonFx4.type("fd_slice_ring",m==null?CanonFx4.Mode.ADD:m);
+    }
+    public static RenderType fx4FlowLayer(){
+        var m=CanonFx4.effective(CanonFx4.Mode.FLOW);
+        return CanonFx4.type("ah_stream",m==null?CanonFx4.Mode.ALPHA:m);
+    }
+    public static RenderType fx4DissolveLayer(){
+        var m=CanonFx4.effective(CanonFx4.Mode.DISSOLVE);
+        return CanonFx4.type("common_shock_ring_sheet",m==null?CanonFx4.Mode.ALPHA:m);
+    }
     @EventBusSubscriber(modid="academy",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD) public static final class Programs{
         @SubscribeEvent public static void register(RegisterShadersEvent e){
             filament=tube=impact=glyph=null;TYPES.clear();
@@ -49,7 +66,7 @@ public final class AgEffectMaterials{
         static RenderType make(int mode){
             var state=CompositeState.builder().setShaderState(new ShaderStateShard(()->{
                 var selected=mode<3||mode>=6?tube:mode<5?impact:glyph;
-                if(selected==null)return GameRenderer.getPositionTexColorShader();
+                if(selected==null||VisualTierConfig.tier()==VisualTier.OFF||cn.academy.port.client.ShaderPackState.active())return GameRenderer.getPositionTexColorShader();
                 set(selected,"Time",time());
                 if(selected==tube){
                     set(selected,"Layer",mode==11?2:mode>=8?mode-8:mode>=6?mode-6:mode);

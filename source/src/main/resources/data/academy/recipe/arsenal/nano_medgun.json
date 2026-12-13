@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "IRI",
+    " C "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glistering_melon_slice"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "item": "minecraft:glass_bottle"
+    }
+  },
+  "result": {
+    "id": "academy:nano_medgun",
+    "count": 1
+  }
+}
