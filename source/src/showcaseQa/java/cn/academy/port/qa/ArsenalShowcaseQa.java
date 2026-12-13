@@ -881,6 +881,9 @@ public final class ArsenalShowcaseQa {
                 case "p3_stage_science" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.SCIENCE, "holographic_display");
                 case "p3_stage_magic" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.MAGIC, "arcane_pedestal");
                 case "p3_stage_phase999" -> stageP3(sl, sp, base, cn.academy.port.arsenal.ArsenalTrack.PHASE999, "holographic_display");
+                case "v2_stage_r1" -> stageV2R1(sl, sp, base);
+                case "v2_stage_r2" -> stageV2R2(sl, sp, base);
+                case "v2_stage_r3" -> stageV2R3(sl, sp, base);
                 default -> {}
             }
         }).join();
@@ -947,6 +950,191 @@ public final class ArsenalShowcaseQa {
             armorIdx++;
         }
         sp.teleportTo(sl, 0.5, 64.0, -24.0, 0.0f, 0.0f);
+    }
+
+    private static void stageV2R1(ServerLevel sl, ServerPlayer sp, BlockPos base) {
+        sl.setDayTime(2500L);
+        sp.closeContainer();
+        sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        for (int dx = -24; dx <= 24; dx++) {
+            for (int dz = -24; dz <= 24; dz++) {
+                boolean accent = (Math.abs(dx) % 6 == 0) || (Math.abs(dz) % 6 == 0);
+                sl.setBlock(base.offset(dx, -1, dz),
+                        (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                for (int dy = 0; dy <= 16; dy++) {
+                    sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        // 1. Phase Replicator (-10, 0, -10)
+        BlockPos repPos = base.offset(-10, 0, -10);
+        sl.setBlock(repPos, ArsenalRegistries.block("phase_replicator").defaultBlockState(), 3);
+        if (sl.getBlockEntity(repPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+            be.injectEnergy(40_000_000.0);
+            be.setBlueprintsUnlocked(true);
+            be.startCrafting(sl, sp, "five_over_rail", false);
+        }
+        // 2. Astral Ritual Altar (+10, 0, -10)
+        BlockPos altPos = base.offset(10, 0, -10);
+        sl.setBlock(altPos, ArsenalRegistries.block("astral_ritual_altar").defaultBlockState(), 3);
+        if (sl.getBlockEntity(altPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+            be.startCrafting(sl, sp, "ascalon_sword", false);
+        }
+        // 3. AIM Assembly Matrix (-10, 0, 8)
+        BlockPos aimPos = base.offset(-10, 0, 8);
+        sl.setBlock(aimPos, ArsenalRegistries.block("aim_assembly_matrix").defaultBlockState(), 3);
+        if (sl.getBlockEntity(aimPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+            be.injectEnergy(10_000_000.0);
+            be.setBlueprintsUnlocked(true);
+        }
+        // 4. Alchemy Astrolabe (+10, 0, 8)
+        BlockPos astPos = base.offset(10, 0, 8);
+        sl.setBlock(astPos, ArsenalRegistries.block("alchemy_astrolabe").defaultBlockState(), 3);
+        if (sl.getBlockEntity(astPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+        }
+        // 5. Six V2-rebaked showcase items along z = 18
+        String[][] heroes = {
+                {"-10", "five_over_rail", "holographic_display"},
+                {"-6",  "ascalon_sword", "arcane_pedestal"},
+                {"-2",  "excalibur", "arcane_pedestal"},
+                {"2",   "frying_pan", "holographic_display"},
+                {"6",   "vibranium_shield", "holographic_display"},
+                {"10",  "stealth_box", "holographic_display"},
+        };
+        for (String[] h : heroes) {
+            BlockPos hp = base.offset(Integer.parseInt(h[0]), 0, 18);
+            sl.setBlock(hp, ArsenalRegistries.block(h[2]).defaultBlockState(), 3);
+            if (sl.getBlockEntity(hp) instanceof ArsenalFacilityBlockEntity be) {
+                Item it = ArsenalRegistries.item(h[1]);
+                if (it != null) be.setDisplayedStack(new ItemStack(it));
+            }
+        }
+        sp.teleportTo(sl, 0.5, 65.0, -28.0, 0.0f, 0.0f);
+    }
+
+    private static void stageV2R2(ServerLevel sl, ServerPlayer sp, BlockPos base) {
+        sl.setDayTime(2500L);
+        sp.closeContainer();
+        sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        for (int dx = -32; dx <= 32; dx++) {
+            for (int dz = -32; dz <= 32; dz++) {
+                boolean accent = (Math.abs(dx) % 6 == 0) || (Math.abs(dz) % 6 == 0);
+                sl.setBlock(base.offset(dx, -1, dz),
+                        (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                for (int dy = 0; dy <= 24; dy++) {
+                    sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        // Row A (z = 16): displays & benches
+        BlockPos holoPos = base.offset(-12, 0, 16);
+        sl.setBlock(holoPos, ArsenalRegistries.block("holographic_display").defaultBlockState(), 3);
+        if (sl.getBlockEntity(holoPos) instanceof ArsenalFacilityBlockEntity be) {
+            Item it = ArsenalRegistries.item("five_over_rail");
+            if (it != null) be.setDisplayedStack(new ItemStack(it));
+        }
+        BlockPos pedPos = base.offset(-4, 0, 16);
+        sl.setBlock(pedPos, ArsenalRegistries.block("arcane_pedestal").defaultBlockState(), 3);
+        if (sl.getBlockEntity(pedPos) instanceof ArsenalFacilityBlockEntity be) {
+            Item it = ArsenalRegistries.item("excalibur");
+            if (it != null) be.setDisplayedStack(new ItemStack(it));
+        }
+        BlockPos deskPos = base.offset(4, 0, 16);
+        sl.setBlock(deskPos, ArsenalRegistries.block("rune_scribe_desk").defaultBlockState(), 3);
+        BlockPos gachaPos = base.offset(12, 0, 16);
+        sl.setBlock(gachaPos, ArsenalRegistries.block("phase999_gacha").defaultBlockState(), 3);
+
+        // Row B (z = 2): 3x3x3 reactors
+        BlockPos compPos = base.offset(-10, 0, 2);
+        sl.setBlock(compPos, ArsenalRegistries.block("singularity_compressor").defaultBlockState(), 3);
+        if (sl.getBlockEntity(compPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+            be.injectEnergy(40_000_000.0);
+            be.setBlueprintsUnlocked(true);
+            var recs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.forStationIncludingCompatible(be.kind());
+            if (!recs.isEmpty()) be.startCrafting(sl, sp, recs.get(0).outputId(), false);
+        }
+        BlockPos crucPos = base.offset(10, 0, 2);
+        sl.setBlock(crucPos, ArsenalRegistries.block("arcana_crucible").defaultBlockState(), 3);
+        if (sl.getBlockEntity(crucPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+            var recs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry.forStationIncludingCompatible(be.kind());
+            if (!recs.isEmpty()) be.startCrafting(sl, sp, recs.get(0).outputId(), false);
+        }
+
+        // Row C (z = -18): 9x9 apex megastructures
+        BlockPos tdPos = base.offset(-14, 0, -18);
+        sl.setBlock(tdPos, ArsenalRegistries.block("tree_diagram_forge").defaultBlockState(), 3);
+        if (sl.getBlockEntity(tdPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+            be.injectEnergy(100_000_000.0);
+            be.setBlueprintsUnlocked(true);
+        }
+        BlockPos sepPos = base.offset(14, 0, -18);
+        sl.setBlock(sepPos, ArsenalRegistries.block("sephiroth_forge").defaultBlockState(), 3);
+        if (sl.getBlockEntity(sepPos) instanceof ArsenalFacilityBlockEntity be) {
+            be.autoBuildMultiblockForTestOrCreative(sl);
+        }
+
+        sp.teleportTo(sl, 0.5, 65.0, 34.0, 180.0f, 0.0f);
+    }
+
+    private static void stageV2R3(ServerLevel sl, ServerPlayer sp, BlockPos base) {
+        sl.setDayTime(2500L);
+        sp.closeContainer();
+        sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        for (int dx = -20; dx <= 20; dx++) {
+            for (int dz = -18; dz <= 18; dz++) {
+                boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 6 == 0);
+                sl.setBlock(base.offset(dx, -1, dz),
+                        (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                for (int dy = 0; dy <= 10; dy++) {
+                    sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        String[][] entries = {
+                // Row 1 (z = -12): 8 Science flagships
+                {"-14", "-12", "five_over_rail", "holographic_display"},
+                {"-10", "-12", "aaa_exosuit", "holographic_display"},
+                {"-6",  "-12", "phase_cleaver", "holographic_display"},
+                {"-2",  "-12", "singularity_cannon", "holographic_display"},
+                {"2",   "-12", "kihara_gauntlet", "holographic_display"},
+                {"6",   "-12", "dm_wings_rig", "holographic_display"},
+                {"10",  "-12", "hf_katana", "holographic_display"},
+                {"14",  "-12", "sonic_pick", "holographic_display"},
+                // Row 2 (z = 0): 6 Magic + 2 Phase-999
+                {"-14", "0",   "ascalon_sword", "arcane_pedestal"},
+                {"-10", "0",   "shichiten_blade", "arcane_pedestal"},
+                {"-6",  "0",   "blasting_rod", "arcane_pedestal"},
+                {"-2",  "0",   "saint_regalia", "arcane_pedestal"},
+                {"2",   "0",   "original_grimoire", "arcane_pedestal"},
+                {"6",   "0",   "rune_stylus", "arcane_pedestal"},
+                {"10",  "0",   "excalibur", "holographic_display"},
+                {"14",  "0",   "portal_gun", "holographic_display"},
+                // Row 3 (z = +12): 8 Phase-999
+                {"-14", "12",  "kamen_belt", "holographic_display"},
+                {"-10", "12",  "plastic_chair", "holographic_display"},
+                {"-6",  "12",  "gate_of_babylon", "holographic_display"},
+                {"-2",  "12",  "mjolnir", "holographic_display"},
+                {"2",   "12",  "master_sword", "holographic_display"},
+                {"6",   "12",  "vibranium_shield", "holographic_display"},
+                {"10",  "12",  "frying_pan", "holographic_display"},
+                {"14",  "12",  "cube_999", "holographic_display"},
+        };
+        for (String[] row : entries) {
+            BlockPos hp = base.offset(Integer.parseInt(row[0]), 0, Integer.parseInt(row[1]));
+            sl.setBlock(hp, ArsenalRegistries.block(row[3]).defaultBlockState(), 3);
+            if (sl.getBlockEntity(hp) instanceof ArsenalFacilityBlockEntity be) {
+                Item it = ArsenalRegistries.item(row[2]);
+                if (it != null) be.setDisplayedStack(new ItemStack(it));
+            }
+        }
+        sp.teleportTo(sl, 0.5, 65.0, -28.0, 0.0f, 0.0f);
     }
 
     private static void placeGalleryGrid(ServerLevel sl, BlockPos base,
