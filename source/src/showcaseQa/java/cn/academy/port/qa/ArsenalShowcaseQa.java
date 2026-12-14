@@ -124,7 +124,7 @@ public final class ArsenalShowcaseQa {
                 ItemStack stack = sp.getMainHandItem();
                 if (!stack.isEmpty()) {
                     for (int i = 0; i < mode; i++) {
-                        cn.academy.port.arsenal.item.ArsenalGeoItem.cycleMode(stack, 4);
+                        cn.academy.port.arsenal.item.ArsenalGeoItem.cycleMode(stack, 2);
                     }
                     sp.getCooldowns().removeCooldown(stack.getItem());
                     stack.getItem().use(sl, sp, InteractionHand.MAIN_HAND);
@@ -279,8 +279,10 @@ public final class ArsenalShowcaseQa {
                     sp.stopRiding();
                     sp.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
                     sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
                     sp.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-                    sp.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    sp.getInventory().setItem(8, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
                     sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("portal_gun")));
                     sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
                     sp.teleportTo(sl, 0.5, 64.0, -1.0, 0.0f, 0.0f);
@@ -498,11 +500,13 @@ public final class ArsenalShowcaseQa {
                     sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
                     sp.teleportTo(sl, 0.5, 64.0, 2.0, 0.0f, 0.0f);
 
-                    // 1. Equip Zero-One Driver -> trigger WORN HOTKEY (exosuit_skill) against live Husk target!
+                    // 1. Activate Zero-One Driver morph -> trigger WORN HOTKEY (exosuit_skill) against live Husk target!
                     sp.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
                     sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
                     sp.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-                    sp.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    sp.getInventory().setItem(8, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
                     sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("portal_gun")));
 
                     var dummy = EntityType.HUSK.create(sl);
@@ -790,8 +794,10 @@ public final class ArsenalShowcaseQa {
                     sp.closeContainer();
                     sp.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
                     sp.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    sp.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
                     sp.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
-                    sp.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    sp.getInventory().setItem(8, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+                    Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
                     sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("portal_gun")));
                     sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
                     sp.teleportTo(sl, 0.5, 64.0, 8.5, 0.0f, 0.0f);
@@ -1349,6 +1355,9 @@ public final class ArsenalShowcaseQa {
                 Item reg = ArsenalRegistries.item(specAll.id());
                 if (reg != null) sp.getCooldowns().removeCooldown(reg);
             }
+            if (sp.getPersistentData().getBoolean("ArsenalZeroOneActive")) {
+                Phase999ItemLogic.deactivateZeroOne(sl, sp);
+            }
 
             // Rebuild clean 25x27 quartz/deepslate studio floor & clear air above
             for (int dx = -12; dx <= 12; dx++) {
@@ -1428,6 +1437,10 @@ public final class ArsenalShowcaseQa {
             }
 
             if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.ARMOR) {
+                if ("kamen_belt".equals(itemId)) {
+                    Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
+                    return;
+                }
                 if (item instanceof ArsenalArmorItem aa && aa.getEquipmentSlot() != null) {
                     sp.setItemSlot(aa.getEquipmentSlot(), new ItemStack(item));
                 }
@@ -1620,6 +1633,10 @@ public final class ArsenalShowcaseQa {
                     Phase999ItemLogic.throwBoomerangSlipper(sl, sp, spec);
                     return;
                 }
+                if ("kamen_belt".equals(itemId)) {
+                    Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
+                    return;
+                }
                 if (item instanceof ArsenalArmorItem aa && aa.getEquipmentSlot() != null) {
                     ItemStack worn = sp.getItemBySlot(aa.getEquipmentSlot());
                     if (aa.triggerActiveExosuitSkill(sl, sp, worn)) {
@@ -1797,6 +1814,11 @@ public final class ArsenalShowcaseQa {
                 sp.setShiftKeyDown(false);
                 sp.getCooldowns().removeCooldown(item);
                 item.use(sl, sp, InteractionHand.MAIN_HAND);
+                return;
+            }
+            if ("kamen_belt".equals(itemId)) {
+                var spSpec = ArsenalCatalog.get("kamen_belt");
+                if (spSpec != null) Phase999ItemLogic.triggerRiderKick(sl, sp, spSpec);
                 return;
             }
             if (REC_REPEAT_ACT2.contains(itemId)) {

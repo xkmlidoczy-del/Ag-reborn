@@ -45,7 +45,7 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
     @Override
     public RenderType getRenderType(ArsenalFacilityBlockEntity animatable, ResourceLocation texture,
                                     MultiBufferSource bufferSource, float partialTick) {
-        return RenderType.entityCutoutNoCull(texture);
+        return ArsenalPbrMaterials.entityCutout(texture);
     }
 
     @Override

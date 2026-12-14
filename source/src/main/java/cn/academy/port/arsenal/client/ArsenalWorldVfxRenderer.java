@@ -190,6 +190,8 @@ public final class ArsenalWorldVfxRenderer {
         buffers.endBatch(AgEffectMaterials.fx4HoloLayer());
         buffers.endBatch(AgEffectMaterials.fx4FlowLayer());
         buffers.endBatch(AgEffectMaterials.fx4DissolveLayer());
+        buffers.endBatch(pureTranslucentLayer());
+        buffers.endBatch(pureAdditiveLayer());
         buffers.endBatch(vfxLayer());
         buffers.endBatch(xrayLayer());
     }
@@ -416,6 +418,25 @@ public final class ArsenalWorldVfxRenderer {
                 poseStack.pushPose();
                 poseStack.translate(from.x, from.y + 0.06, from.z);
                 drawShaderFlatRing(poseStack, buffers, pureTranslucentLayer(), r * 0.55f, r, 28, c1, 0.52f * alpha, age * 3.8f);
+                poseStack.popPose();
+            }
+            case "ZEROONE_HENSHIN" -> {
+                Matrix4f mat = poseStack.last().pose();
+                Vec3 pillarTop = from.add(0, 4.6, 0);
+                float coreR = Mth.clamp(0.45f * (1.25f - 0.85f * life), 0.10f, 0.60f);
+                emitShaderTube(buffers.getBuffer(pureAdditiveLayer()), mat, from, pillarTop, coreR, 214, 255, 42, Math.round(215 * alpha));
+                emitShaderTube(buffers.getBuffer(pureTranslucentLayer()), mat, from, pillarTop, coreR * 1.9f, 128, 255, 64, Math.round(135 * alpha));
+                for (int ringIdx = 0; ringIdx < 3; ringIdx++) {
+                    float h = 0.25f + ((ringIdx * 0.9f + life * 2.4f) % 2.4f);
+                    float rRing = Math.max(0.4f, cue.radius() * (0.45f + 0.55f * life) - ringIdx * 0.22f);
+                    poseStack.pushPose();
+                    poseStack.translate(from.x, from.y + h, from.z);
+                    drawShaderFlatRing(poseStack, buffers, pureAdditiveLayer(), Math.max(0.05f, rRing - 0.16f), rRing, 6, c1, 0.82f * alpha, age * (ringIdx % 2 == 0 ? 7.5f : -6.5f));
+                    poseStack.popPose();
+                }
+                poseStack.pushPose();
+                poseStack.translate(from.x, from.y + 0.08, from.z);
+                drawShaderFlatRing(poseStack, buffers, pureTranslucentLayer(), cue.radius() * 0.55f, cue.radius(), 24, c2, 0.48f * alpha, age * 4.5f);
                 poseStack.popPose();
             }
             case "SEPHIROTH_SIGIL", "RUNE_CIRCLE", "ROSE_WINDOW_ARRAY", "RUNE_CIRCLE_GROUND" -> {

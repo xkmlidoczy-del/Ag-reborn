@@ -168,7 +168,13 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
                 return InteractionResultHolder.consume(stack);
             }
         }
-        return super.use(level, player, hand);
+        InteractionResultHolder<ItemStack> equipped = super.use(level, player, hand);
+        if (!level.isClientSide && level instanceof ServerLevel sl
+                && "kamen_belt".equals(spec.id())
+                && equipped.getResult().consumesAction()) {
+            Phase999ItemLogic.triggerZeroOneHenshin(sl, player);
+        }
+        return equipped;
     }
 
     public boolean triggerActiveExosuitSkill(ServerLevel sl, Player player, ItemStack stack) {

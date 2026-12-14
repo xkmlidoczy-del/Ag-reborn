@@ -52,6 +52,7 @@ public final class ArsenalClientInit {
         ArsenalPayloads.CLIENT_VFX_HANDLER = ArsenalWorldVfxRenderer::enqueue;
         ArsenalPayloads.CLIENT_RADAR_HANDLER = UnderLineHudOverlay::updateRadar;
         ArsenalPayloads.CLIENT_SHIELD_HANDLER = UnderLineHudOverlay::updateShield;
+        ArsenalPayloads.CLIENT_RIDER_FORM_HANDLER = ZeroOneMorphRenderer::onSync;
     }
 
     @SubscribeEvent
@@ -59,10 +60,12 @@ public final class ArsenalClientInit {
         installBridges();
         NeoForge.EVENT_BUS.addListener(ArsenalWorldVfxRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(UnderLineHudOverlay::onRenderGui);
+        NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onRenderPlayerPre);
         NeoForge.EVENT_BUS.addListener(ArsenalHandPoseHandler::onRenderPlayerPre);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             ArsenalWorldVfxRenderer.clearAll();
             UnderLineHudOverlay.clearAll();
+            ZeroOneMorphRenderer.clearAll();
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             Minecraft mc = Minecraft.getInstance();
@@ -79,8 +82,16 @@ public final class ArsenalClientInit {
     }
 
     @SubscribeEvent
+    public static void registerShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
+        ArsenalPbrMaterials.registerShaders(event);
+    }
+
+    @SubscribeEvent
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) rm -> ArsenalGlowingLayer.clearCache());
+        event.registerReloadListener((ResourceManagerReloadListener) rm -> {
+            ArsenalGlowingLayer.clearCache();
+            ArsenalPbrMaterials.clearCache();
+        });
     }
 
     @SubscribeEvent

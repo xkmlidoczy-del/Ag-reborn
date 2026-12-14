@@ -19,6 +19,7 @@ public final class ArsenalPayloads {
     public static Consumer<VfxCue> CLIENT_VFX_HANDLER = cue -> {};
     public static Consumer<RadarSync> CLIENT_RADAR_HANDLER = sync -> {};
     public static Consumer<ShieldSync> CLIENT_SHIELD_HANDLER = sync -> {};
+    public static Consumer<RiderFormSync> CLIENT_RIDER_FORM_HANDLER = sync -> {};
     public static ServerActionHandler SERVER_ACTION_HANDLER = (player, action) -> {};
 
     @FunctionalInterface
@@ -118,11 +119,24 @@ public final class ArsenalPayloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    public record RiderFormSync(int entityId, boolean active) implements CustomPacketPayload {
+        public static final Type<RiderFormSync> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("academy", "arsenal_rider_form"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RiderFormSync> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.entityId);
+                    buf.writeBoolean(p.active);
+                },
+                buf -> new RiderFormSync(buf.readVarInt(), buf.readBoolean())
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         var reg = event.registrar("1");
         reg.playToClient(VfxCue.TYPE, VfxCue.CODEC, (payload, ctx) -> CLIENT_VFX_HANDLER.accept(payload));
         reg.playToClient(RadarSync.TYPE, RadarSync.CODEC, (payload, ctx) -> CLIENT_RADAR_HANDLER.accept(payload));
         reg.playToClient(ShieldSync.TYPE, ShieldSync.CODEC, (payload, ctx) -> CLIENT_SHIELD_HANDLER.accept(payload));
+        reg.playToClient(RiderFormSync.TYPE, RiderFormSync.CODEC, (payload, ctx) -> CLIENT_RIDER_FORM_HANDLER.accept(payload));
         reg.playToServer(StationAction.TYPE, StationAction.CODEC, (payload, ctx) -> {
             if (ctx.player() instanceof ServerPlayer sp) {
                 SERVER_ACTION_HANDLER.handle(sp, payload);

@@ -143,6 +143,16 @@ public final class ArsenalRegistries {
                         }
                     }
                 }
+                if (player.getPersistentData().getBoolean("ArsenalZeroOneActive")
+                        && ArsenalCombatEvents.hasItemInInventory(player, "kamen_belt")) {
+                    Item kb = item("kamen_belt");
+                    ArsenalSpec kbSpec = ArsenalCatalog.get("kamen_belt");
+                    if (kb != null && kbSpec != null && !player.getCooldowns().isOnCooldown(kb)) {
+                        if (cn.academy.port.arsenal.item.Phase999ItemLogic.triggerRiderKick(sl, player, kbSpec)) {
+                            player.getCooldowns().addCooldown(kb, kbSpec.cooldownTicks());
+                        }
+                    }
+                }
                 return;
             }
             if ("spatial_page".equals(action.action())) {

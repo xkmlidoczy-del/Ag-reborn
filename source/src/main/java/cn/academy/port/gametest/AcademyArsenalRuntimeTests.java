@@ -383,11 +383,15 @@ public final class AcademyArsenalRuntimeTests {
             h.assertTrue(jumper.position().distanceTo(floorExit.position()) < 3.5 && jumper.getDeltaMovement().y > 0.75,
                     "flat floor portal flung entity upward conserving fall momentum: vy=" + jumper.getDeltaMovement().y);
 
-            // 4b. Kamen Rider Zero-One (kamen_belt) full Henshin activation & Rising Impact Rider Kick!
-            player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ArsenalRegistries.item("kamen_belt")));
+            // 4b. Kamen Rider Zero-One (kamen_belt) launcher morph activation & Rising Impact Rider Kick!
+            player.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+            ItemStack beltStack = new ItemStack(ArsenalRegistries.item("kamen_belt"));
+            player.setItemInHand(InteractionHand.MAIN_HAND, beltStack);
+            player.setShiftKeyDown(false);
+            Phase999ItemLogic.onRightClick(scene.world, player, beltStack, InteractionHand.MAIN_HAND, ArsenalCatalog.get("kamen_belt"));
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
             h.assertTrue(player.getPersistentData().getBoolean("ArsenalZeroOneActive"),
-                    "equipping kamen_belt activated Kamen Rider Zero-One Henshin state");
+                    "using kamen_belt launcher activated Kamen Rider Zero-One Henshin morph state");
             Husk kickDummy = scene.spawnHusk(0, 3, 120f);
             float kickHpBefore = kickDummy.getHealth();
             player.setPos(scene.centerAbs.getX() + 0.5, scene.centerAbs.getY() + 1.2, scene.centerAbs.getZ() + 0.5);
@@ -396,7 +400,7 @@ public final class AcademyArsenalRuntimeTests {
             h.assertTrue(kickDummy.getHealth() < kickHpBefore,
                     "Zero-One Rising Impact Rider Kick dealt live combat damage: " + kickHpBefore + " -> " + kickDummy.getHealth());
 
-            // 4c. Worn Exosuit Hotkey packet triggers worn kamen_belt skill directly + Dedicated companion visual IDs!
+            // 4c. Morph Hotkey [V] packet triggers Zero-One Rider Kick directly + Dedicated companion visual IDs!
             player.getCooldowns().removeCooldown(ArsenalRegistries.item("kamen_belt"));
             Husk kickDummy2 = scene.spawnHusk(0, 3, 120f);
             float kickHpBeforeKey = kickDummy2.getHealth();
@@ -404,7 +408,8 @@ public final class AcademyArsenalRuntimeTests {
             cn.academy.port.arsenal.ArsenalPayloads.SERVER_ACTION_HANDLER.handle(player,
                     new cn.academy.port.arsenal.ArsenalPayloads.StationAction(BlockPos.ZERO, "exosuit_skill", "", 0));
             h.assertTrue(kickDummy2.getHealth() < kickHpBeforeKey,
-                    "exosuit_skill hotkey action triggered worn kamen_belt Rider Kick directly!");
+                    "exosuit_skill hotkey action triggered Zero-One Rider Kick directly while morphed!");
+            Phase999ItemLogic.deactivateZeroOne(scene.world, player);
 
             Phase999ItemLogic.onRightClick(scene.world, player, new ItemStack(ArsenalRegistries.item("summon_flute")),
                     InteractionHand.MAIN_HAND, ArsenalCatalog.get("summon_flute"));

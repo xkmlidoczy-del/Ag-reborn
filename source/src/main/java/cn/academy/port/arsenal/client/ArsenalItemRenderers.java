@@ -72,7 +72,7 @@ public final class ArsenalItemRenderers {
             if (translucent) {
                 return RenderType.entityTranslucent(texture);
             }
-            return RenderType.entityCutoutNoCull(texture);
+            return ArsenalPbrMaterials.entityCutout(texture);
         }
     }
 
@@ -104,8 +104,7 @@ public final class ArsenalItemRenderers {
             super(ArsenalGeoModels.forSpec(spec));
             this.translucent = spec.translucentModel();
             String id = spec.id();
-            this.fullBodySuit = "kamen_belt".equals(id)
-                    || "aaa_exosuit".equals(id)
+            this.fullBodySuit = "aaa_exosuit".equals(id)
                     || "powered_suit".equals(id)
                     || "saint_regalia".equals(id);
             addRenderLayer(new ArsenalGlowingLayer<>(this));
@@ -126,7 +125,7 @@ public final class ArsenalItemRenderers {
             if (translucent) {
                 return RenderType.entityTranslucent(texture);
             }
-            return RenderType.entityCutoutNoCull(texture);
+            return ArsenalPbrMaterials.entityCutout(texture);
         }
     }
 

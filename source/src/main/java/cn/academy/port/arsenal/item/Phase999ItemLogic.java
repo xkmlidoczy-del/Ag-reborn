@@ -165,6 +165,8 @@ public final class Phase999ItemLogic {
                     player.startRiding(chair, true);
                     if (!player.isCreative()) stack.shrink(1);
                     sl.playSound(null, placeAt, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 0.95f);
+                    ArsenalPayloads.broadcastVfx(sl, "STORM_AURA_RING", Vec3.atBottomCenterOf(placeAt).add(0, 0.15, 0),
+                            Vec3.atBottomCenterOf(placeAt).add(0, 0.35, 0), 2.0f, 16, 0x68C8FF, 0xE8F6FF);
                     return true;
                 }
                 return false;
@@ -237,6 +239,9 @@ public final class Phase999ItemLogic {
                     sl.addFreshEntity(chair);
                     player.startRiding(chair, true);
                     if (!player.isCreative()) stack.shrink(1);
+                    sl.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.9f, 0.95f);
+                    ArsenalPayloads.broadcastVfx(sl, "STORM_AURA_RING", player.position().add(0, 0.15, 0),
+                            player.position().add(0, 0.35, 0), 2.0f, 16, 0x68C8FF, 0xE8F6FF);
                     return true;
                 }
                 return false;
@@ -634,18 +639,13 @@ public final class Phase999ItemLogic {
             }
             case "gate_of_babylon" -> {
                 if (player.isShiftKeyDown()) {
-                    int m = ArsenalGeoItem.cycleMode(stack, 4);
-                    String label = switch (m) {
-                        case 0 -> "王律齐射 · 宝具雨";
-                        case 1 -> "天之锁 · 恩奇都缚阵";
-                        case 2 -> "王之守御 · 防空截击阵";
-                        default -> "剑林归墟 · 终焉引爆";
-                    };
+                    int m = ArsenalGeoItem.cycleMode(stack, 2);
+                    String label = (m == 0) ? "宝具齐发 · 王律齐射" : "黄金空间门 · 宝库存取";
                     player.displayClientMessage(Component.literal("§6[王之财宝] 模式切换: §e" + label), true);
                     sl.playSound(null, player.blockPosition(), SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 0.8f, 1.35f);
                     return true;
                 }
-                return castGateOfBabylon(sl, player, ArsenalGeoItem.getMode(stack, 4), spec);
+                return castGateOfBabylon(sl, player, ArsenalGeoItem.getMode(stack, 2), spec);
             }
             case "time_stop_watch" -> {
                 // 3.5s (70 ticks) 16m local Chronos sphere; T6/T7 strictly anti-cheesed via clampControlTicksAgainstTarget!
@@ -783,6 +783,18 @@ public final class Phase999ItemLogic {
                 }
                 return true;
             }
+            case "kamen_belt" -> {
+                if (player.isShiftKeyDown() && player.getPersistentData().getBoolean("ArsenalZeroOneActive")) {
+                    return triggerRiderKick(sl, player, spec);
+                }
+                boolean next = !player.getPersistentData().getBoolean("ArsenalZeroOneActive");
+                if (next) {
+                    triggerZeroOneHenshin(sl, player);
+                } else {
+                    deactivateZeroOne(sl, player);
+                }
+                return true;
+            }
             case "cube_999" -> {
                 // 5s (100 ticks) 999 Safe Observation Bubble: blocks mid/low projectiles, refreshes short CDs, cushions T6/T7 impacts!
                 ScienceItemLogic.deployField(sl, player, "cube_999", "cube999_bubble", 7.5f, 100, 0);
@@ -824,6 +836,29 @@ public final class Phase999ItemLogic {
             player.displayClientMessage(Component.literal("§b[浮游盾翼] 360°正四面体金字塔I力场护盾展开！"), true);
         }
         return true;
+    }
+
+    public static void triggerZeroOneHenshin(ServerLevel sl, Player player) {
+        player.getPersistentData().putBoolean("ArsenalZeroOneActive", true);
+        player.addEffect(new MobEffectInstance(MobEffects.JUMP, 80, 2, true, false));
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, 1, true, false));
+        player.displayClientMessage(Component.literal("§a[飞电零一驱动器] §eProgrise! 跃升蝗虫 — 假面骑士零一变身！"), true);
+        ArsenalPayloads.broadcastVfx(sl, "ZEROONE_HENSHIN", player.position(), player.position().add(0, 2.4, 0), 2.4f, 32, 0xCCFF00, 0xFF2848);
+        sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.95f, 1.45f);
+        sl.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.85f, 1.65f);
+        syncRiderForm(sl, player, true);
+    }
+
+    public static void deactivateZeroOne(ServerLevel sl, Player player) {
+        player.getPersistentData().putBoolean("ArsenalZeroOneActive", false);
+        player.displayClientMessage(Component.literal("§7[飞电零一驱动器] 已解除零一变身形态"), true);
+        sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.75f, 1.25f);
+        syncRiderForm(sl, player, false);
+    }
+
+    public static void syncRiderForm(ServerLevel sl, Player player, boolean active) {
+        var pkt = new ArsenalPayloads.RiderFormSync(player.getId(), active);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, pkt);
     }
 
     public static boolean triggerRiderKick(ServerLevel sl, Player player, ArsenalSpec spec) {
@@ -934,71 +969,20 @@ public final class Phase999ItemLogic {
         right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
         Vec3 back = player.position().add(0, 1.85, 0).subtract(look.scale(1.1));
 
-        if (mode == 1) { // Enkidu Chains
-            LivingEntity foe = findAimedLiving(sl, player, 26.0);
-            if (foe == null) {
-                foe = sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(24.0),
-                                e -> e != player && e.isAlive() && !e.isAlliedTo(player))
-                        .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+        if (mode == 1) { // Mode 1: Open Golden Spatial Vault Gate to store / retrieve items!
+            Vec3 gatePos = player.getEyePosition().add(look.scale(2.2)).subtract(0, 0.35, 0);
+            ArsenalPayloads.broadcastVfx(sl, "SPATIAL_DOOR_SHIMMER", gatePos, gatePos.add(0, 1.0, 0), 1.65f, 32, 0xFFD84A, 0xFFF4B8);
+            ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", back, gatePos, 3.6f, 28, 0xFFE056, 0xFFAC28);
+            sl.playSound(null, player.blockPosition(), SoundEvents.ENDER_CHEST_OPEN, SoundSource.PLAYERS, 0.95f, 1.15f);
+            if (player instanceof ServerPlayer sp) {
+                sp.openMenu(new SimpleMenuProvider(
+                        (cid, inv, p) -> new SpatialStorageMenu(cid, inv, false, 0),
+                        Component.literal("王之财宝 · 黄金空间宝库")
+                ), buf -> {
+                    buf.writeBoolean(false);
+                    buf.writeVarInt(0);
+                });
             }
-            if (foe == null) {
-                player.displayClientMessage(Component.literal("§6[王之财宝 · 天之锁] 视野 26m 内未锁定目标"), true);
-                return false;
-            }
-            var chainField = ArsenalEntities.FIELD.get().create(sl);
-            if (chainField != null) {
-                chainField.moveTo(foe.getX(), foe.getY(), foe.getZ(), 0, 0);
-                chainField.configure(player.getUUID(), "gate_of_babylon", "enkidu_chains", 2.8f, 120, 0);
-                chainField.setLinkedEntity(foe.getUUID());
-                sl.addFreshEntity(chainField);
-            }
-            ArsenalPayloads.broadcastVfx(sl, "ENKIDU_CHAINS", player.getEyePosition(), foe.getBoundingBox().getCenter(), 3.0f, 70, 0xFFE678, 0xFFF6C2);
-            sl.playSound(null, foe.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.1f, 0.85f);
-            return true;
-        }
-
-        if (mode == 2) { // Royal Defense Array
-            var def = ScienceItemLogic.deployField(sl, player, "gate_of_babylon", "babylon_defense", 5.2f, 240, 0);
-            if (def != null) {
-                ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", player.position().add(0, 1.6, 0),
-                        player.position().add(look.scale(3.0)), 4.6f, 40, 0xFFE056, 0xFFFFFF);
-                sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.25f);
-                return true;
-            }
-            return false;
-        }
-
-        if (mode == 3) { // Sword Forest Detonation (or Sky Rain fallback)
-            List<cn.academy.port.arsenal.entity.ArsenalProjectileEntity> stuck = sl.getEntitiesOfClass(
-                    cn.academy.port.arsenal.entity.ArsenalProjectileEntity.class,
-                    player.getBoundingBox().inflate(36.0),
-                    p -> p.isAlive() && "babylon_blade".equals(p.behavior()) && p.getOwner() == player && p.stuckTicks() > 0);
-            if (!stuck.isEmpty()) {
-                for (var blade : stuck) {
-                    blade.detonateStuckBabylonBlade(sl, player);
-                }
-                player.displayClientMessage(Component.literal("§6[王之财宝 · 剑林归墟] 引爆 " + stuck.size() + " 柄驻留宝具！"), true);
-                return true;
-            }
-            Vec3 aimSpot = ScienceItemLogic.raytraceBlocks(sl, player, 24.0).getLocation();
-            Vec3 skyCenter = aimSpot.add(0, 11.0, 0);
-            String[] pool = {"excalibur", "ascalon_sword", "shichiten_blade", "rebellion_sword", "master_sword", "dark_moon_gs", "hf_katana", "phase_cleaver"};
-            for (int i = 0; i < 16; i++) {
-                double ang = (Math.PI * 2.0 * i) / 16.0;
-                double rad = 1.6 + (i % 4) * 1.15;
-                Vec3 portalPos = skyCenter.add(Math.cos(ang) * rad, (i % 3) * 0.7, Math.sin(ang) * rad);
-                var blade = ArsenalEntities.PROJECTILE.get().create(sl);
-                if (blade != null) {
-                    blade.moveTo(portalPos.x, portalPos.y, portalPos.z, player.getYRot(), 90.0f);
-                    blade.configure(player, pool[i % pool.length], "babylon_blade", spec.tier(), (float) (spec.baseDamage() * 0.24), 95, 0);
-                    Vec3 dropVel = aimSpot.subtract(portalPos).normalize().scale(2.15);
-                    blade.configureBabylonBlade(2 + i, i % 4, dropVel);
-                    sl.addFreshEntity(blade);
-                }
-            }
-            ArsenalPayloads.broadcastVfx(sl, "BABYLON_PORTALS", skyCenter, aimSpot, 6.2f, 44, 0xFFE866, 0xFFAC28);
-            ArsenalPayloads.broadcastVfx(sl, "BABYLON_PILLAR_BURST", aimSpot, skyCenter, 4.8f, 24, 0xFFE866, 0xFFFFFF);
-            sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.9f, 1.35f);
             return true;
         }
 

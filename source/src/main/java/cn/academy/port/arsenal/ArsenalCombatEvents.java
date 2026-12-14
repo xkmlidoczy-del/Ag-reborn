@@ -111,8 +111,21 @@ public final class ArsenalCombatEvents {
                 if ("aaa_exosuit".equals(id)) hasAaa = true;
                 if ("puritan_coat".equals(id)) hasPuritanCoat = true;
                 if ("powered_suit".equals(id)) hasPoweredSuit = true;
-                if ("kamen_belt".equals(id)) hasKamenBelt = true;
             }
+        }
+        boolean wasZeroOne = player.getPersistentData().getBoolean("ArsenalZeroOneActive");
+        boolean zeroOneForm = wasZeroOne && hasItemInInventory(player, "kamen_belt");
+        if (zeroOneForm) {
+            if (ArsenalTier.MK_III.level > highestArmorTier.level) highestArmorTier = ArsenalTier.MK_III;
+            totalRequestedShield += 44_000.0;
+            totalDr = Math.min(0.48, totalDr + 0.25);
+            activeSuitId = "kamen_belt";
+            Item kbItem = ArsenalRegistries.item("kamen_belt");
+            ArsenalSpec kbSpec = ArsenalCatalog.get("kamen_belt");
+            if (kbItem != null && kbSpec != null) {
+                activeSkillCd = Math.round(player.getCooldowns().getCooldownPercent(kbItem, 0.0f) * kbSpec.cooldownTicks());
+            }
+            hasKamenBelt = true;
         }
 
         // Auto-sync gained MaxHealth when putting on health-boosting Arsenal armors
@@ -198,21 +211,15 @@ public final class ArsenalCombatEvents {
             }
         }
 
-        boolean wasZeroOne = player.getPersistentData().getBoolean("ArsenalZeroOneActive");
         if (hasKamenBelt) {
-            if (!wasZeroOne) {
-                player.getPersistentData().putBoolean("ArsenalZeroOneActive", true);
-                player.displayClientMessage(net.minecraft.network.chat.Component.literal("§e[飞电零一驱动器] §aProgrise! 跃升蝗虫 (Rising Hopper) — 变身！"), true);
-                ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", player.position(), player.position().add(0, 2.2, 0), 2.4f, 28, 0xD8F624, 0x3CE8FF);
-                ArsenalPayloads.broadcastVfx(sl, "STORM_AURA_RING", player.position(), player.position().add(0, 0.2, 0), 2.8f, 24, 0xD8F624, 0xFF2838);
-                sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.45f);
-            }
+            player.fallDistance = 0.0f;
             if (now % 20 == 0) {
                 player.addEffect(new MobEffectInstance(MobEffects.JUMP, 60, 2, true, false));
                 player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1, true, false));
+                cn.academy.port.arsenal.item.Phase999ItemLogic.syncRiderForm(sl, player, true);
             }
         } else if (wasZeroOne) {
-            player.getPersistentData().putBoolean("ArsenalZeroOneActive", false);
+            cn.academy.port.arsenal.item.Phase999ItemLogic.deactivateZeroOne(sl, player);
         }
 
         // Powered Suit Heavy-Frame Landing Shockwave (>4 blocks fall -> ground slam!)
@@ -404,7 +411,7 @@ public final class ArsenalCombatEvents {
             event.setCanceled(true);
             return;
         }
-        if (entity instanceof Player p && isWearing(p, EquipmentSlot.LEGS, "kamen_belt")) {
+        if (entity instanceof Player p && p.getPersistentData().getBoolean("ArsenalZeroOneActive")) {
             event.setStrength(event.getStrength() * 0.35f);
         }
     }
@@ -489,6 +496,9 @@ public final class ArsenalCombatEvents {
                     m.setTarget(player);
                 }
                 sl.sendParticles(ParticleTypes.FIREWORK, player.getX(), player.getY() + 1.2, player.getZ(), 20, 0.5, 0.5, 0.5, 0.12);
+                sl.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.9f, 1.35f);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", player.position().add(0, 1.0, 0),
+                        player.position().add(0, 1.0, 0), 4.5f, 14, 0xFFD438, 0xFF6B58);
                 event.setCanceled(true);
                 return;
             }
@@ -545,7 +555,7 @@ public final class ArsenalCombatEvents {
                 }
             }
             // 4. Kamen Rider Zero-One Airborne Sprint-Attack -> Rising Impact bonus surge!
-            if (isWearing(attacker, EquipmentSlot.LEGS, "kamen_belt")
+            if (attacker.getPersistentData().getBoolean("ArsenalZeroOneActive")
                     && !attacker.onGround() && attacker.getDeltaMovement().y < -0.05) {
                 long nowAtk = atkSl.getGameTime();
                 long kickCd = attacker.getPersistentData().getLong("ArsenalZeroOneKickCd");
@@ -684,10 +694,10 @@ public final class ArsenalCombatEvents {
         return item != null && player.getItemBySlot(slot).is(item);
     }
 
-    private static boolean hasItemInInventory(Player player, String itemId) {
+    public static boolean hasItemInInventory(Player player, String itemId) {
         Item item = ArsenalRegistries.item(itemId);
         if (item == null) return false;
-        if (player.getOffhandItem().is(item)) return true;
+        if (player.getMainHandItem().is(item) || player.getOffhandItem().is(item)) return true;
         for (int i = 0; i < player.getInventory().items.size(); i++) {
             if (player.getInventory().items.get(i).is(item)) return true;
         }

@@ -180,7 +180,7 @@ public final class ArsenalCatalog {
         add(ArsenalSpec.armor("hi_nu_shield_wing", ArsenalTrack.PHASE999, 3, ArmorItem.Type.CHESTPLATE, 4_200.0, 28_000.0, 56_000.0, 22, true));
         add(ArsenalSpec.item("senzu_pouch", ArsenalTrack.PHASE999, 3, 100.0, 2400, false));
         add(ArsenalSpec.item("mjolnir", ArsenalTrack.PHASE999, 3, 5_150.0, 24, false));
-        add(ArsenalSpec.armor("kamen_belt", ArsenalTrack.PHASE999, 3, ArmorItem.Type.LEGGINGS, 4_850.0, 20_000.0, 44_000.0, 20, false));
+        add(ArsenalSpec.item("kamen_belt", ArsenalTrack.PHASE999, 3, 4_850.0, 20, false));
         add(ArsenalSpec.item("dark_moon_gs", ArsenalTrack.PHASE999, 3, 5_250.0, 20, true));
         add(ArsenalSpec.item("sand_of_time", ArsenalTrack.PHASE999, 3, 850.0, 1800, true));
         add(ArsenalSpec.item("hiraishin_kunai", ArsenalTrack.PHASE999, 3, 4_600.0, 16, false));
