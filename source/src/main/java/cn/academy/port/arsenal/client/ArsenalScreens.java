@@ -15,6 +15,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -36,15 +37,17 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Phase-1 & Phase-2 Bespoke Art-Backed Interactive UIs for Arsenal-999:
+ * Bespoke Art-Backed Interactive UIs for Arsenal-999:
  * 1. {@link StationScreen} with 5 bespoke layouts:
- *    - Science CAD Bay (AIM Assembly Matrix / Phase Replicator / Singularity Compressor)
- *    - Magic Open Grimoire x Brass Astrolabe (Rune Scribe Desk / Alchemy Astrolabe / Astral Ritual Altar / Arcana Crucible)
- *    - Apex Science Orbital Constellation Star-Map (Tree Diagram Forge)
- *    - Apex Magic Kabbalah Tree of Life 10-Sephirot x 22-Path Matrix (Sephiroth Forge)
- *    - Phase-999 Retro-Cyber Gacha Arcade (Dome Capsules, Pool Tabs, Collection/Pity Bars & Mechanical Lever)
+ *    - Science CAD Bay (AIM Assembly Matrix / Phase Replicator / Singularity Compressor) — aligned 8-slot dock & clean telemetry
+ *    - Magic Open Grimoire x Brass Astrolabe (Rune Scribe Desk / Alchemy Astrolabe / Astral Ritual Altar / Arcana Crucible) — 8 orbital nodes & non-overlapping index
+ *    - Apex Science Orbital Constellation Star-Map (Tree Diagram Forge) — paged non-overlapping outer ring, hover-paused orbit & node tooltips
+ *    - Apex Magic Kabbalah Tree of Life 10-Sephirot x 22-Path Matrix (Sephiroth Forge) — multi-scroll pagination & full node tooltips
+ *    - Phase-999 Retro-Cyber Gacha Arcade — exact 144px CRT bezel fit, lower button bay & MK-III/IV crafting guidance
  * 2. {@link SpatialScreen}:
- *    - Tactical Hard-Shell Briefcase (Spatial Case 4-Page 216 slots) & Fourth-Dimensional Cosmic Velvet Pouch (54 slots).
+ *    - Tactical Hard-Shell Briefcase (Spatial Case 4-Page 216 slots)
+ *    - Fourth-Dimensional Cosmic Velvet Pouch (Dimension Pocket 54 slots with preserved filigree corners)
+ *    - Gate of Babylon Imperial Golden Treasury (54-slot Uruk gold-and-obsidian spatial vault)
  */
 public final class ArsenalScreens {
     private static final ResourceLocation UI_SCIENCE_BAY =
@@ -201,12 +204,45 @@ public final class ArsenalScreens {
         g.fill(x - 1, y - 1, x + 2, y + 2, col);
     }
 
+    /** Exact survival multiblock construction guide tooltip for Tier-III and Tier-IV facilities. */
+    public static List<Component> multiblockGuideTooltip(FacilityKind kind, boolean formed) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(formed ? "§a✔ 多方块基座与联动状态：已就绪" : "§c✘ 多方块基座未成型（生存建造指引）"));
+        switch (kind) {
+            case PHASE_REPLICATOR -> {
+                lines.add(Component.literal("§7• 在工作台正下方 (§fY-1§7) 铺设 §b5×5 实心基座平台 §7(至少20格非空气方块，推荐平滑石英+四角海晶灯)"));
+                lines.add(Component.literal("§7• 接入学园都市无线 §bIF 虚数学能网络 §7即可驱动四臂激光 3D 打印"));
+            }
+            case ASTRAL_RITUAL_ALTAR -> {
+                lines.add(Component.literal("§7• 在祭坛正下方 (§fY-1§7) 铺设 §65×5 实心圣坛地基 §7(至少20格非空气方块，推荐磨制深板岩+四角金块)"));
+                lines.add(Component.literal("§7• 无需 IF 电能，地基完整即可开启四柱圣咏锻造仪式"));
+            }
+            case TREE_DIAGRAM_FORGE -> {
+                lines.add(Component.literal("§7• 在主机正下方 (§fY-1§7) 铺设 §b9×9 实心演算基座 §7(至少65格实心方块)"));
+                lines.add(Component.literal("§7• 水平 §b18格§7、垂直 §b±4格§7 范围内须放置一台 §e相位复制机 §7建立双台联动"));
+                lines.add(Component.literal("§7• 接入无线 §bIF 虚数学能网络 §7供能"));
+            }
+            case SEPHIROTH_FORGE -> {
+                lines.add(Component.literal("§7• 在神殿正下方 (§fY-1§7) 铺设 §69×9 实心礼拜地基 §7(至少65格实心方块)"));
+                lines.add(Component.literal("§7• 水平 §618格§7、垂直 §6±4格§7 范围内须放置一座 §e星象祭坛 §7建立圣树共鸣"));
+            }
+            default -> lines.add(Component.literal("§7• 单方块独立工位，直接放置即可使用"));
+        }
+        return lines;
+    }
+
     public static final class StationScreen extends AbstractContainerScreen<ArsenalStationMenu> {
         private enum UiMode { SCIENCE_BAY, MAGIC_GRIMOIRE, APEX_SCIENCE, APEX_MAGIC, GACHA_ARCADE }
 
         private List<ArsenalRecipeRegistry.StationRecipe> recipes = List.of();
         private int selectedIndex = 0;
         private int scrollOffset = 0;
+
+        // Apex Science & Apex Magic pagination + smooth hover-freeze orbital timer
+        private int apexOuterPage = 0;
+        private int apexMagPage = 0;
+        private double orbitAnimSeconds = 0.0;
+        private long lastOrbitTickMs = 0L;
 
         // Interactive 360° 3D Turntable Inspector state
         private float previewYaw = -32.0f;
@@ -222,25 +258,29 @@ public final class ArsenalScreens {
         private final List<List<ArsenalSpec>> gachaPools = new ArrayList<>(3);
         private int totalGachaPoolCount = 0;
 
-        // Science CAD Bay measured coords (384x256)
+        // Science CAD Bay measured coords (384x256) — 8 dock bays aligned to x=64..320 inner tray!
         private static final int SCI_CHAMBER_X = 192, SCI_CHAMBER_Y = 114, SCI_CHAMBER_R = 47;
         private static final int[][] SCI_PODS = {{84, 72}, {84, 155}, {300, 72}, {300, 155}};
-        private static final int SCI_EXTRA_X = 333, SCI_EXTRA_Y = 136, SCI_EXTRA_STEP = 17;
-        private static final int SCI_DOCK_VISIBLE = 9;
-        private static final int SCI_DOCK_X = 76, SCI_DOCK_Y = 204, SCI_DOCK_STEP = 26;
+        private static final int SCI_EXTRA_X = 330, SCI_EXTRA_Y = 133, SCI_EXTRA_STEP = 15;
+        private static final int SCI_DOCK_VISIBLE = 8;
+        private static final int SCI_DOCK_X = 77, SCI_DOCK_Y = 204, SCI_DOCK_STEP = 29, SCI_DOCK_W = 25;
         private static final int SCI_LAUNCH_X = 142, SCI_LAUNCH_Y = 175, SCI_LAUNCH_W = 100, SCI_LAUNCH_H = 18;
         private static final int SCI_BUILD_X = 20, SCI_BUILD_Y = 206, SCI_BUILD_W = 38, SCI_BUILD_H = 18;
 
-        // Magic Grimoire & Astrolabe measured coords (384x256)
+        // Magic Grimoire & Astrolabe measured coords (384x256) — 8 orbital brass nodes!
         private static final int MAG_VISIBLE_ROWS = 7;
         private static final int MAG_LIST_X = 40, MAG_LIST_Y = 48, MAG_LIST_W = 112, MAG_ROW_H = 22;
         private static final int MAG_CHAMBER_X = 275, MAG_CHAMBER_Y = 126, MAG_CHAMBER_R = 32;
-        private static final int[][] MAG_NODES = {{228, 76}, {322, 76}, {228, 176}, {322, 176}, {206, 126}, {344, 126}};
+        private static final int[][] MAG_NODES = {
+                {228, 76}, {322, 76}, {228, 176}, {322, 176},
+                {205, 126}, {345, 126}, {275, 62}, {275, 168}
+        };
         private static final int MAG_SEAL_X = 275, MAG_SEAL_Y = 204, MAG_SEAL_R = 18;
         private static final int MAG_BUILD_X = 40, MAG_BUILD_Y = 207, MAG_BUILD_W = 46, MAG_BUILD_H = 16;
 
         // Apex Science Orbital Star-Map measured coords (384x256 on arsenal_ui_apex_science)
-        private static final int AP_SCI_ORBIT_X = 119, AP_SCI_ORBIT_Y = 138;
+        private static final int AP_SCI_ORBIT_X = 119, AP_SCI_ORBIT_Y = 135;
+        private static final int AP_SCI_OUTER_PER_PAGE = 12;
         private static final int AP_SCI_CHAMBER_X = 303, AP_SCI_CHAMBER_Y = 75, AP_SCI_CHAMBER_R = 40;
         private static final int AP_SCI_LAUNCH_X = 254, AP_SCI_LAUNCH_Y = 206, AP_SCI_LAUNCH_W = 102, AP_SCI_LAUNCH_H = 17;
         private static final int AP_SCI_BUILD_X = 20, AP_SCI_BUILD_Y = 216, AP_SCI_BUILD_W = 44, AP_SCI_BUILD_H = 16;
@@ -254,10 +294,10 @@ public final class ArsenalScreens {
         private static final int AP_MAG_LAUNCH_X = 252, AP_MAG_LAUNCH_Y = 217, AP_MAG_LAUNCH_W = 102, AP_MAG_LAUNCH_H = 16;
         private static final int AP_MAG_BUILD_X = 20, AP_MAG_BUILD_Y = 216, AP_MAG_BUILD_W = 44, AP_MAG_BUILD_H = 16;
         private static final float[][] SEPH_COORDS = {
-                {0.50f, 0.07f}, {0.82f, 0.20f}, {0.18f, 0.20f},
-                {0.82f, 0.42f}, {0.18f, 0.42f}, {0.50f, 0.52f},
-                {0.82f, 0.68f}, {0.18f, 0.68f}, {0.50f, 0.80f},
-                {0.50f, 0.95f}, {0.50f, 0.30f} // 10: Da'at
+                {0.50f, 0.06f}, {0.82f, 0.19f}, {0.18f, 0.19f},
+                {0.82f, 0.40f}, {0.18f, 0.40f}, {0.50f, 0.50f},
+                {0.82f, 0.65f}, {0.18f, 0.65f}, {0.50f, 0.77f},
+                {0.50f, 0.91f}, {0.50f, 0.28f} // 10: Da'at
         };
         private static final int[][] SEPH_PATHS = {
                 {0, 1}, {0, 2}, {0, 5}, {1, 2}, {1, 3}, {1, 5}, {2, 4}, {2, 5},
@@ -266,9 +306,10 @@ public final class ArsenalScreens {
         };
 
         // Gacha Arcade measured coords (384x256 on arsenal_ui_gacha_arcade)
+        // Exact CRT glass interior is x=176..320 (width=144px), y=50..174; lower button bay is y=195..234!
         private static final int GACHA_DOME_X = 84, GACHA_DOME_Y = 96, GACHA_DOME_R = 54;
-        private static final int GACHA_SCR_X = 176, GACHA_SCR_Y = 48;
-        private static final int GACHA_BTN_Y1 = 183, GACHA_BTN_Y2 = 207, GACHA_BTN_H = 20;
+        private static final int GACHA_SCR_X = 176, GACHA_SCR_Y = 50, GACHA_SCR_W = 144;
+        private static final int GACHA_BTN_Y1 = 195, GACHA_BTN_Y2 = 215, GACHA_BTN_H = 17;
         private static final int GACHA_LEVER_X0 = 342, GACHA_LEVER_X1 = 366, GACHA_LEVER_Y0 = 56, GACHA_LEVER_Y1 = 190;
         private static final float[][] CAPSULE_BASE = {
                 {-0.62f, 0.45f, 0}, {-0.32f, 0.56f, 1}, {0.02f, 0.60f, 2}, {0.35f, 0.54f, 3}, {0.62f, 0.42f, 4},
@@ -291,16 +332,15 @@ public final class ArsenalScreens {
             return menu.stationKind.track == ArsenalTrack.SCIENCE ? UiMode.SCIENCE_BAY : UiMode.MAGIC_GRIMOIRE;
         }
 
-        private boolean isScience() {
-            return menu.stationKind.track == ArsenalTrack.SCIENCE;
-        }
-
         @Override
         protected void init() {
             super.init();
             this.recipes = ArsenalRecipeRegistry.forStationIncludingCompatible(menu.stationKind);
             this.selectedIndex = 0;
             this.scrollOffset = 0;
+            this.apexOuterPage = 0;
+            this.apexMagPage = 0;
+            this.lastOrbitTickMs = System.currentTimeMillis();
             this.previewYaw = -32.0f;
             this.previewPitch = 14.0f;
             this.previewZoom = 1.0f;
@@ -331,6 +371,12 @@ public final class ArsenalScreens {
             return dx * dx + dy * dy <= r * r;
         }
 
+        private boolean isHoveringApexOrbitCanvas(double mx, double my) {
+            int dx = (int) mx - (leftPos + AP_SCI_ORBIT_X);
+            int dy = (int) my - (topPos + AP_SCI_ORBIT_Y);
+            return dx * dx + dy * dy <= 90 * 90;
+        }
+
         private boolean canCraftRecipe(Player player, ArsenalRecipeRegistry.StationRecipe rec, boolean mbFormed, boolean bpUnlocked) {
             if (rec == null) return false;
             if (!mbFormed && (player == null || !player.isCreative())) return false;
@@ -350,28 +396,55 @@ public final class ArsenalScreens {
             return canCraftRecipe(player, recipes.get(selectedIndex), mbFormed, bpUnlocked);
         }
 
-        private int[] apexSciNodePos(int idx, long ms) {
+        private List<Integer> apexSciInnerIndices() {
             List<Integer> inner = new ArrayList<>();
-            List<Integer> outer = new ArrayList<>();
             for (int i = 0; i < recipes.size(); i++) {
                 if (recipes.get(i).station() == menu.stationKind) inner.add(i);
-                else outer.add(i);
             }
+            return inner;
+        }
+
+        private List<Integer> apexSciOuterIndices() {
+            List<Integer> outer = new ArrayList<>();
+            for (int i = 0; i < recipes.size(); i++) {
+                if (recipes.get(i).station() != menu.stationKind) outer.add(i);
+            }
+            return outer;
+        }
+
+        private int apexSciTotalOuterPages() {
+            int n = apexSciOuterIndices().size();
+            return Math.max(1, (n + AP_SCI_OUTER_PER_PAGE - 1) / AP_SCI_OUTER_PER_PAGE);
+        }
+
+        /** Returns visible [x, y] for recipe idx on current Apex Science star-chart page, or null if on another page. */
+        private int[] apexSciNodePos(int idx) {
+            List<Integer> inner = apexSciInnerIndices();
             int cx = leftPos + AP_SCI_ORBIT_X;
             int cy = topPos + AP_SCI_ORBIT_Y;
             int inPos = inner.indexOf(idx);
             if (inPos >= 0) {
-                double ang = (2.0 * Math.PI * inPos) / Math.max(1, inner.size()) + (ms * 0.00022) - Math.PI * 0.5;
-                return new int[]{cx + (int) Math.round(Math.cos(ang) * 34.0), cy + (int) Math.round(Math.sin(ang) * 34.0)};
+                double ang = (2.0 * Math.PI * inPos) / Math.max(1, inner.size()) + (orbitAnimSeconds * 0.22) - Math.PI * 0.5;
+                return new int[]{cx + (int) Math.round(Math.cos(ang) * 35.0), cy + (int) Math.round(Math.sin(ang) * 35.0)};
             }
-            int outPos = Math.max(0, outer.indexOf(idx));
-            double ang = (2.0 * Math.PI * outPos) / Math.max(1, outer.size()) - (ms * 0.00014) - Math.PI * 0.5;
-            return new int[]{cx + (int) Math.round(Math.cos(ang) * 76.0), cy + (int) Math.round(Math.sin(ang) * 76.0)};
+            List<Integer> outer = apexSciOuterIndices();
+            int outGlobal = outer.indexOf(idx);
+            if (outGlobal < 0) return null;
+            int pageStart = apexOuterPage * AP_SCI_OUTER_PER_PAGE;
+            int pageCount = Math.min(AP_SCI_OUTER_PER_PAGE, Math.max(0, outer.size() - pageStart));
+            if (outGlobal < pageStart || outGlobal >= pageStart + pageCount) return null;
+            int localPos = outGlobal - pageStart;
+            double ang = (2.0 * Math.PI * localPos) / Math.max(1, pageCount) - (orbitAnimSeconds * 0.14) - Math.PI * 0.5;
+            return new int[]{cx + (int) Math.round(Math.cos(ang) * 72.0), cy + (int) Math.round(Math.sin(ang) * 72.0)};
         }
 
-        private int[] apexMagNodePos(int idx) {
-            float[] norm = SEPH_COORDS[Math.min(idx, SEPH_COORDS.length - 1)];
-            int tx0 = leftPos + 28, ty0 = topPos + 28, tw = 182, th = 198;
+        private int apexMagTotalPages() {
+            return Math.max(1, (recipes.size() + SEPH_COORDS.length - 1) / SEPH_COORDS.length);
+        }
+
+        private int[] apexMagNodePos(int slotIdx) {
+            float[] norm = SEPH_COORDS[Math.min(slotIdx, SEPH_COORDS.length - 1)];
+            int tx0 = leftPos + 28, ty0 = topPos + 28, tw = 182, th = 186;
             return new int[]{tx0 + Math.round(norm[0] * tw), ty0 + Math.round(norm[1] * th)};
         }
 
@@ -391,18 +464,18 @@ public final class ArsenalScreens {
                 case SCIENCE_BAY -> {
                     int dy = topPos + SCI_DOCK_Y;
                     if (mouseY >= dy && mouseY <= dy + 22) {
-                        if (mouseX >= leftPos + 63 && mouseX <= leftPos + 74) {
+                        if (mouseX >= leftPos + 63 && mouseX <= leftPos + 75) {
                             if (scrollOffset > 0) { scrollOffset--; playClickSound(); }
                             return true;
                         }
-                        if (mouseX >= leftPos + 310 && mouseX <= leftPos + 321) {
+                        if (mouseX >= leftPos + 308 && mouseX <= leftPos + 321) {
                             int maxS = Math.max(0, recipes.size() - SCI_DOCK_VISIBLE);
                             if (scrollOffset < maxS) { scrollOffset++; playClickSound(); }
                             return true;
                         }
                         for (int i = 0; i < SCI_DOCK_VISIBLE; i++) {
                             int cx = leftPos + SCI_DOCK_X + i * SCI_DOCK_STEP;
-                            if (mouseX >= cx && mouseX <= cx + 23) {
+                            if (mouseX >= cx && mouseX <= cx + SCI_DOCK_W) {
                                 int idx = scrollOffset + i;
                                 if (idx >= 0 && idx < recipes.size()) {
                                     selectedIndex = idx;
@@ -469,10 +542,24 @@ public final class ArsenalScreens {
                     }
                 }
                 case APEX_SCIENCE -> {
-                    long ms = System.currentTimeMillis();
+                    // Outer ring pagination controls (bottom center of star-chart x=82..176, y=217..231)
+                    int py = topPos + 216;
+                    int totP = apexSciTotalOuterPages();
+                    if (totP > 1 && mouseY >= py && mouseY <= py + 16) {
+                        if (mouseX >= leftPos + 76 && mouseX <= leftPos + 100) {
+                            apexOuterPage = (apexOuterPage + totP - 1) % totP;
+                            playClickSound();
+                            return true;
+                        }
+                        if (mouseX >= leftPos + 152 && mouseX <= leftPos + 176) {
+                            apexOuterPage = (apexOuterPage + 1) % totP;
+                            playClickSound();
+                            return true;
+                        }
+                    }
                     for (int i = 0; i < recipes.size(); i++) {
-                        int[] pt = apexSciNodePos(i, ms);
-                        if ((mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0) {
+                        int[] pt = apexSciNodePos(i);
+                        if (pt != null && (mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0) {
                             selectedIndex = i;
                             playClickSound();
                             return true;
@@ -496,10 +583,28 @@ public final class ArsenalScreens {
                     }
                 }
                 case APEX_MAGIC -> {
-                    for (int i = 0; i < Math.min(recipes.size(), SEPH_COORDS.length); i++) {
-                        int[] pt = apexMagNodePos(i);
+                    // Kabbalah page controls (bottom center of tree x=76..176, y=216..232)
+                    int py = topPos + 216;
+                    int totP = apexMagTotalPages();
+                    if (totP > 1 && mouseY >= py && mouseY <= py + 16) {
+                        if (mouseX >= leftPos + 76 && mouseX <= leftPos + 100) {
+                            apexMagPage = (apexMagPage + totP - 1) % totP;
+                            playClickSound();
+                            return true;
+                        }
+                        if (mouseX >= leftPos + 152 && mouseX <= leftPos + 176) {
+                            apexMagPage = (apexMagPage + 1) % totP;
+                            playClickSound();
+                            return true;
+                        }
+                    }
+                    int baseIdx = apexMagPage * SEPH_COORDS.length;
+                    for (int slot = 0; slot < SEPH_COORDS.length; slot++) {
+                        int recIdx = baseIdx + slot;
+                        if (recIdx >= recipes.size()) break;
+                        int[] pt = apexMagNodePos(slot);
                         if ((mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0) {
-                            selectedIndex = i;
+                            selectedIndex = recIdx;
                             playClickSound();
                             return true;
                         }
@@ -522,35 +627,35 @@ public final class ArsenalScreens {
                     }
                 }
                 case GACHA_ARCADE -> {
-                    // 3 Tier tabs
+                    // 3 Tier tabs strictly inside 144px CRT screen (x=176..320)
                     for (int t = 0; t < 3; t++) {
-                        int tx = leftPos + GACHA_SCR_X + 4 + t * 49;
+                        int tx = leftPos + GACHA_SCR_X + 3 + t * 46;
                         int ty = topPos + GACHA_SCR_Y + 14;
-                        if (mouseX >= tx && mouseX <= tx + 47 && mouseY >= ty && mouseY <= ty + 13) {
+                        if (mouseX >= tx && mouseX <= tx + 44 && mouseY >= ty && mouseY <= ty + 13) {
                             gachaTab = t;
                             gachaScroll = 0;
                             playClickSound();
                             return true;
                         }
                     }
-                    // Single / Premium / Ten buttons
+                    // Single / Premium / Ten buttons inside lower cabinet bay (x=174..320, y=195..232)
                     int y1 = topPos + GACHA_BTN_Y1;
                     int y2 = topPos + GACHA_BTN_Y2;
                     if (mouseY >= y1 && mouseY <= y1 + GACHA_BTN_H) {
-                        if (mouseX >= leftPos + 170 && mouseX <= leftPos + 250) {
+                        if (mouseX >= leftPos + 174 && mouseX <= leftPos + 245) {
                             gachaLeverAnimMs = System.currentTimeMillis();
                             playClickSound();
                             PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(menu.pos, "gacha", "single", 0));
                             return true;
                         }
-                        if (mouseX >= leftPos + 254 && mouseX <= leftPos + 334) {
+                        if (mouseX >= leftPos + 249 && mouseX <= leftPos + 320) {
                             gachaLeverAnimMs = System.currentTimeMillis();
                             playClickSound();
                             PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(menu.pos, "gacha", "premium", 0));
                             return true;
                         }
                     }
-                    if (mouseY >= y2 && mouseY <= y2 + GACHA_BTN_H && mouseX >= leftPos + 170 && mouseX <= leftPos + 334) {
+                    if (mouseY >= y2 && mouseY <= y2 + GACHA_BTN_H && mouseX >= leftPos + 174 && mouseX <= leftPos + 320) {
                         gachaLeverAnimMs = System.currentTimeMillis();
                         playClickSound();
                         PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(menu.pos, "gacha", "ten", 0));
@@ -608,12 +713,31 @@ public final class ArsenalScreens {
                 if (scrollY < 0 && scrollOffset < maxScroll) { scrollOffset++; return true; }
                 if (scrollY > 0 && scrollOffset > 0) { scrollOffset--; return true; }
             }
+            if (m == UiMode.APEX_SCIENCE && mouseX < leftPos + 230) {
+                int totP = apexSciTotalOuterPages();
+                if (totP > 1) {
+                    apexOuterPage = (scrollY < 0) ? ((apexOuterPage + 1) % totP) : ((apexOuterPage + totP - 1) % totP);
+                    return true;
+                }
+            }
+            if (m == UiMode.APEX_MAGIC && mouseX < leftPos + 230) {
+                int totP = apexMagTotalPages();
+                if (totP > 1) {
+                    apexMagPage = (scrollY < 0) ? ((apexMagPage + 1) % totP) : ((apexMagPage + totP - 1) % totP);
+                    return true;
+                }
+            }
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
 
         @Override
         protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
             long ms = System.currentTimeMillis();
+            long dtOrbit = Math.max(0L, Math.min(100L, ms - lastOrbitTickMs));
+            lastOrbitTickMs = ms;
+            if (mode() == UiMode.APEX_SCIENCE && !isHoveringApexOrbitCanvas(mouseX, mouseY)) {
+                orbitAnimSeconds += dtOrbit / 1000.0;
+            }
             if (autoSpin) {
                 previewYaw = (ms % 14000L) / 14000.0f * 360.0f;
             }
@@ -675,7 +799,7 @@ public final class ArsenalScreens {
                     }
                 }
 
-                // 4 Flanking Hexagonal Satellite Pods + vertical mini slots (5th-8th ingredients)
+                // 4 Flanking Hexagonal Satellite Pods + compact right-telemetry slots (5th-8th ingredients)
                 int idxIng = 0;
                 for (var ing : rec.ingredients()) {
                     Item ingItem = ing.resolveItem();
@@ -703,10 +827,15 @@ public final class ArsenalScreens {
                     } else if (idxIng < 8) {
                         int sx = leftPos + SCI_EXTRA_X;
                         int sy = topPos + SCI_EXTRA_Y + (idxIng - 4) * SCI_EXTRA_STEP;
-                        g.fill(sx - 1, sy, sx + 37, sy + 16, enough ? 0xBB092622 : 0xBB321018);
-                        g.fill(sx - 1, sy, sx + 1, sy + 16, enough ? 0xFF3CE89A : 0xFFFF4868);
-                        g.renderItem(ist, sx + 1, sy);
-                        g.drawString(font, cntStr, sx + 18, sy + 4, enough ? 0xFF64FFB8 : 0xFFFF6C84, false);
+                        g.fill(sx, sy, sx + 34, sy + 13, enough ? 0xBB092622 : 0xBB321018);
+                        g.fill(sx, sy, sx + 2, sy + 13, enough ? 0xFF3CE89A : 0xFFFF4868);
+                        g.pose().pushPose();
+                        g.pose().translate(sx + 2, sy, 0);
+                        g.pose().scale(0.75f, 0.75f, 1.0f);
+                        g.renderItem(ist, 0, 0);
+                        g.pose().popPose();
+                        String shortCnt = font.plainSubstrByWidth(cntStr, 18);
+                        g.drawString(font, shortCnt, sx + 15, sy + 3, enough ? 0xFF64FFB8 : 0xFFFF6C84, false);
                     }
                     idxIng++;
                 }
@@ -722,9 +851,9 @@ public final class ArsenalScreens {
                 int col = on ? (s >= 8 ? 0xFF8CFFFF : 0xFF34D8F8) : 0xFF102434;
                 g.fill(tx + 2, sy, tx + 14, sy + 3, col);
             }
-            g.drawString(font, mbFormed ? "§a●基座" : "§c●缺基", leftPos + 332, topPos + 109, 0xFFFFFFFF, false);
+            g.drawString(font, mbFormed ? "§a●基座" : "§c●缺基", leftPos + 331, topPos + 107, 0xFFFFFFFF, false);
             if (selectedIndex >= 0 && selectedIndex < recipes.size() && recipes.get(selectedIndex).requiresBlueprint()) {
-                g.drawString(font, bpUnlocked ? "§b◆蓝图" : "§e◆需芯", leftPos + 332, topPos + 121, 0xFFFFFFFF, false);
+                g.drawString(font, bpUnlocked ? "§b◆蓝图" : "§e◆需芯", leftPos + 331, topPos + 119, 0xFFFFFFFF, false);
             }
 
             int lx = leftPos + SCI_LAUNCH_X, ly = topPos + SCI_LAUNCH_Y;
@@ -741,11 +870,12 @@ public final class ArsenalScreens {
             g.drawString(font, btnLbl, lx + (SCI_LAUNCH_W - font.width(btnLbl)) / 2, ly + 5,
                     (canStart || prog > 0) ? 0xFFFFFFFF : 0xFF7E90A0, false);
 
+            // 8 Dock Slots aligned symmetrically inside x=64..320 bottom tray!
             int dy = topPos + SCI_DOCK_Y;
             boolean canPrev = scrollOffset > 0;
             boolean canNext = scrollOffset + SCI_DOCK_VISIBLE < recipes.size();
             g.drawString(font, "‹", leftPos + 67, dy + 7, canPrev ? 0xFF7CF4FF : 0xFF365062, false);
-            g.drawString(font, "›", leftPos + 313, dy + 7, canNext ? 0xFF7CF4FF : 0xFF365062, false);
+            g.drawString(font, "›", leftPos + 312, dy + 7, canNext ? 0xFF7CF4FF : 0xFF365062, false);
 
             for (int i = 0; i < SCI_DOCK_VISIBLE; i++) {
                 int idx = scrollOffset + i;
@@ -753,20 +883,20 @@ public final class ArsenalScreens {
                 var rec = recipes.get(idx);
                 int cx = leftPos + SCI_DOCK_X + i * SCI_DOCK_STEP;
                 boolean sel = (idx == selectedIndex);
-                boolean hov = mouseX >= cx && mouseX <= cx + 23 && mouseY >= dy && mouseY <= dy + 22;
+                boolean hov = mouseX >= cx && mouseX <= cx + SCI_DOCK_W && mouseY >= dy && mouseY <= dy + 22;
                 ArsenalSpec sp = ArsenalCatalog.get(rec.outputId());
                 int tCol = tierAccentColor(sp != null ? sp.tier().level : 1);
 
-                g.fill(cx, dy, cx + 23, dy + 22, sel ? 0xCC185A78 : (hov ? 0x99123B52 : 0x66081724));
-                g.fill(cx, dy, cx + 23, dy + 2, tCol);
+                g.fill(cx, dy, cx + SCI_DOCK_W, dy + 22, sel ? 0xCC185A78 : (hov ? 0x99123B52 : 0x66081724));
+                g.fill(cx, dy, cx + SCI_DOCK_W, dy + 2, tCol);
                 if (sel) {
-                    g.fill(cx, dy + 21, cx + 23, dy + 22, 0xFF88F8FF);
+                    g.fill(cx, dy + 21, cx + SCI_DOCK_W, dy + 22, 0xFF88F8FF);
                     g.fill(cx, dy, cx + 1, dy + 22, 0xFF88F8FF);
-                    g.fill(cx + 22, dy, cx + 23, dy + 22, 0xFF88F8FF);
+                    g.fill(cx + SCI_DOCK_W - 1, dy, cx + SCI_DOCK_W, dy + 22, 0xFF88F8FF);
                 }
                 Item outItem = ArsenalRegistries.item(rec.outputId());
                 if (outItem != null) {
-                    g.renderItem(new ItemStack(outItem), cx + 3, dy + 4);
+                    g.renderItem(new ItemStack(outItem), cx + 4, dy + 4);
                 }
             }
 
@@ -808,14 +938,18 @@ public final class ArsenalScreens {
                 Item outItem = ArsenalRegistries.item(rec.outputId());
                 if (outItem != null) {
                     ItemStack st = new ItemStack(outItem);
-                    g.renderItem(st, lx + 5, ry + 2);
-                    String name = st.getHoverName().getString();
-                    g.drawString(font, name, lx + 25, ry + 6, sel ? 0xFF28120A : 0xFF4A2E1B, false);
+                    g.renderItem(st, lx + 4, ry + 2);
                     ArsenalSpec sp = ArsenalCatalog.get(rec.outputId());
-                    if (sp != null) {
-                        String roman = tierRoman(sp.tier().level);
-                        g.drawString(font, roman, lx + MAG_LIST_W - font.width(roman) - 4, ry + 6, tierSepiaColor(sp.tier().level), false);
-                    }
+                    String roman = sp != null ? tierRoman(sp.tier().level) : "I";
+                    int romanW = font.width(roman);
+                    String rawName = st.getHoverName().getString();
+                    int maxNameW = MAG_LIST_W - 28 - romanW;
+                    String shownName = font.width(rawName) > maxNameW
+                            ? (font.plainSubstrByWidth(rawName, Math.max(12, maxNameW - 6)) + "·")
+                            : rawName;
+                    g.drawString(font, shownName, lx + 23, ry + 6, sel ? 0xFF28120A : 0xFF4A2E1B, false);
+                    g.drawString(font, roman, lx + MAG_LIST_W - romanW - 3, ry + 6,
+                            tierSepiaColor(sp != null ? sp.tier().level : 1), false);
                 }
             }
 
@@ -858,11 +992,10 @@ public final class ArsenalScreens {
                     }
                 }
 
-                // Up to 6 Orbital Brass Diamond Star-Nodes (4 diagonal + 2 outer cardinal) with Starlight Motes!
+                // Up to 8 Orbital Brass Diamond Star-Nodes with Starlight Motes!
                 int idxIng = 0;
-                int totalIng = rec.ingredients().size();
                 for (var ing : rec.ingredients()) {
-                    if (idxIng >= 6) break;
+                    if (idxIng >= MAG_NODES.length) break;
                     int nx = leftPos + MAG_NODES[idxIng][0];
                     int ny = topPos + MAG_NODES[idxIng][1];
                     Item ingItem = ing.resolveItem();
@@ -870,15 +1003,15 @@ public final class ArsenalScreens {
                     int owned = countOwned(player, ingItem);
                     boolean enough = (player != null && player.isCreative()) || owned >= ing.count();
 
-                    g.fill(nx - 11, ny - 11, nx + 11, ny + 11, enough ? 0xCC1C1428 : 0xCC301018);
-                    g.fill(nx - 11, ny - 11, nx + 11, ny - 10, enough ? 0xFFE6B84C : 0xFFFF5268);
-                    g.fill(nx - 11, ny + 10, nx + 11, ny + 11, enough ? 0xFFE6B84C : 0xFFFF5268);
+                    g.fill(nx - 10, ny - 10, nx + 10, ny + 10, enough ? 0xCC1C1428 : 0xCC301018);
+                    g.fill(nx - 10, ny - 10, nx + 10, ny - 9, enough ? 0xFFE6B84C : 0xFFFF5268);
+                    g.fill(nx - 10, ny + 9, nx + 10, ny + 10, enough ? 0xFFE6B84C : 0xFFFF5268);
                     g.renderItem(ist, nx - 8, ny - 8);
 
                     String cntStr = (player != null && player.isCreative()) ? ("×" + ing.count()) : (owned + "/" + ing.count());
                     int cw = font.width(cntStr);
-                    g.fill(nx - cw / 2 - 2, ny + 12, nx + cw / 2 + 2, ny + 22, 0xCC120A18);
-                    g.drawString(font, cntStr, nx - cw / 2, ny + 13, enough ? 0xFFFFDF7A : 0xFFFF687C, false);
+                    g.fill(nx - cw / 2 - 2, ny + 11, nx + cw / 2 + 2, ny + 20, 0xCC120A18);
+                    g.drawString(font, cntStr, nx - cw / 2, ny + 12, enough ? 0xFFFFDF7A : 0xFFFF687C, false);
 
                     float f = ((ms + idxIng * 480L) % 1800L) / 1800.0f;
                     int mx = Math.round(Mth.lerp(f, nx, cx));
@@ -887,10 +1020,6 @@ public final class ArsenalScreens {
                             enough ? 0xFFFFEA98 : 0xFFFF5872,
                             enough ? 0x55E6B03C : 0x55C82840);
                     idxIng++;
-                }
-                if (totalIng > 6) {
-                    String extra = "+" + (totalIng - 6);
-                    g.drawString(font, extra, cx + 38, cy + 28, 0xFFFFD86A, false);
                 }
             }
 
@@ -940,20 +1069,21 @@ public final class ArsenalScreens {
                 }
             }
 
-            // Concentric rotating orbital rings in left star-chart canvas
+            // Concentric rotating orbital rings in left star-chart canvas (hover pauses rotation cleanly!)
             int ox = leftPos + AP_SCI_ORBIT_X;
             int oy = topPos + AP_SCI_ORBIT_Y;
-            drawCircle(g, ox, oy, 34, 48, 0x663CE8FF);
-            drawCircle(g, ox, oy, 76, 64, 0x443CE8FF);
+            drawCircle(g, ox, oy, 35, 48, 0x663CE8FF);
+            drawCircle(g, ox, oy, 72, 64, 0x443CE8FF);
             drawDisc(g, ox, oy, 11, 0xCC0D364A);
             drawCircle(g, ox, oy, 11, 24, 0xFF7CF4FF);
             String ifPct = (ifPermyriad / 100) + "%";
             g.drawString(font, ifPct, ox - font.width(ifPct) / 2, oy - 4, 0xFF9CF8FF, false);
 
-            // Constellation Nodes
+            // Non-overlapping Constellation Nodes (Inner MK-IV ring + Paged 12-node Outer ring)
             for (int i = 0; i < recipes.size(); i++) {
+                int[] pt = apexSciNodePos(i);
+                if (pt == null) continue;
                 var rec = recipes.get(i);
-                int[] pt = apexSciNodePos(i, ms);
                 boolean craftable = canCraftRecipe(player, rec, mbFormed, bpUnlocked);
                 boolean sel = (i == selectedIndex);
                 boolean hov = (mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0;
@@ -974,6 +1104,17 @@ public final class ArsenalScreens {
                 if (outItem != null) {
                     g.renderItem(new ItemStack(outItem), pt[0] - 8, pt[1] - 8);
                 }
+            }
+
+            // Outer Orbit Page Selector Pill
+            int totPages = apexSciTotalOuterPages();
+            if (totPages > 1) {
+                int py = topPos + 216;
+                drawChamferPanel(g, leftPos + 76, py, 100, 15, 2, 0xCC081D2C, 0xAA3CE8FF, 0xFF8CF8FF);
+                String pgLbl = "星环 " + (apexOuterPage + 1) + "/" + totPages;
+                g.drawString(font, "◀", leftPos + 82, py + 4, 0xFF7CF4FF, false);
+                g.drawString(font, pgLbl, leftPos + 126 - font.width(pgLbl) / 2, py + 4, 0xFFE6FAFF, false);
+                g.drawString(font, "▶", leftPos + 164, py + 4, 0xFF7CF4FF, false);
             }
 
             // Right Telemetry Column
@@ -997,10 +1138,8 @@ public final class ArsenalScreens {
                             tierAccentColor(sp != null ? sp.tier().level : 4), false);
                 }
 
-                // Link status inside lower blueprint bay top
                 g.drawString(font, mbFormed ? "§a✔ 联动复制机就绪" : "§c✘ 缺5×5打印舱联动", leftPos + 255, topPos + 139, 0xFFFFFFFF, false);
 
-                // 2 columns x 4 rows compact ingredient matrix (up to 8 ingredients)
                 int idxIng = 0;
                 for (var ing : rec.ingredients()) {
                     if (idxIng >= 8) break;
@@ -1025,7 +1164,6 @@ public final class ArsenalScreens {
                 }
             }
 
-            // Launch Button
             int lx = leftPos + AP_SCI_LAUNCH_X, ly = topPos + AP_SCI_LAUNCH_Y;
             boolean canStart = canStartSelected(player);
             boolean hov = mouseX >= lx && mouseX <= lx + AP_SCI_LAUNCH_W && mouseY >= ly && mouseY <= ly + AP_SCI_LAUNCH_H;
@@ -1047,7 +1185,7 @@ public final class ArsenalScreens {
             }
         }
 
-        // ==================== APEX MAGIC: KABBALAH TREE OF LIFE (10 SEPHIROT x 22 PATHS) ====================
+        // ==================== APEX MAGIC: KABBALAH TREE OF LIFE (PAGINATED 11 SEPHIROT x 22 PATHS) ====================
         private void renderApexMagic(GuiGraphics g, Player player, long ms, int mouseX, int mouseY) {
             g.blit(UI_APEX_MAGIC, leftPos, topPos, 384, 256, 0, 0, 768, 512, 768, 512);
 
@@ -1058,15 +1196,18 @@ public final class ArsenalScreens {
 
             g.drawString(font, title, leftPos + 20, topPos + 19, 0xFFFFE494, false);
 
+            int baseIdx = apexMagPage * SEPH_COORDS.length;
+
             // 22 Sacred Kabbalah Connecting Paths
             for (int[] path : SEPH_PATHS) {
                 int a = path[0], b = path[1];
+                int recA = baseIdx + a, recB = baseIdx + b;
                 int[] p0 = apexMagNodePos(a);
                 int[] p1 = apexMagNodePos(b);
-                boolean touchesSel = (a == selectedIndex || b == selectedIndex);
-                boolean bothReady = a < recipes.size() && b < recipes.size()
-                        && canCraftRecipe(player, recipes.get(a), mbFormed, bpUnlocked)
-                        && canCraftRecipe(player, recipes.get(b), mbFormed, bpUnlocked);
+                boolean touchesSel = (recA == selectedIndex || recB == selectedIndex);
+                boolean bothReady = recA < recipes.size() && recB < recipes.size()
+                        && canCraftRecipe(player, recipes.get(recA), mbFormed, bpUnlocked)
+                        && canCraftRecipe(player, recipes.get(recB), mbFormed, bpUnlocked);
                 int lineCol = touchesSel ? 0xFFFFC848 : (bothReady ? 0xCCD89C28 : 0x664A4256);
                 drawLine(g, p0[0], p0[1], p1[0], p1[1], lineCol);
                 if (touchesSel) {
@@ -1077,13 +1218,14 @@ public final class ArsenalScreens {
                 }
             }
 
-            // 10 Sephirot + Da'at Nodes
-            for (int i = 0; i < SEPH_COORDS.length; i++) {
-                int[] pt = apexMagNodePos(i);
-                if (i < recipes.size()) {
-                    var rec = recipes.get(i);
+            // 10 Sephirot + Da'at Nodes for current Kabbalah page
+            for (int slot = 0; slot < SEPH_COORDS.length; slot++) {
+                int[] pt = apexMagNodePos(slot);
+                int recIdx = baseIdx + slot;
+                if (recIdx < recipes.size()) {
+                    var rec = recipes.get(recIdx);
                     boolean craftable = canCraftRecipe(player, rec, mbFormed, bpUnlocked);
-                    boolean sel = (i == selectedIndex);
+                    boolean sel = (recIdx == selectedIndex);
                     boolean hov = (mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0;
                     drawDisc(g, pt[0], pt[1], 11, sel ? 0xEE4A2A12 : (hov ? 0xDD341E14 : 0xCC1A1224));
                     int rimCol = sel ? (((ms / 240) % 2 == 0) ? 0xFFFFF6B0 : 0xFFFFB830)
@@ -1094,9 +1236,20 @@ public final class ArsenalScreens {
                         g.renderItem(new ItemStack(outItem), pt[0] - 8, pt[1] - 8);
                     }
                 } else {
-                    drawDisc(g, pt[0], pt[1], 7, 0xCC1B1424);
-                    drawCircle(g, pt[0], pt[1], 7, 14, 0x88846438);
+                    drawDisc(g, pt[0], pt[1], 6, 0xCC1B1424);
+                    drawCircle(g, pt[0], pt[1], 6, 14, 0x88846438);
                 }
+            }
+
+            // Kabbalah Chapter Page Selector Pill
+            int totPages = apexMagTotalPages();
+            if (totPages > 1) {
+                int py = topPos + 216;
+                drawChamferPanel(g, leftPos + 76, py, 100, 15, 2, 0xCC241610, 0xAAD4A048, 0xFFFFDC74);
+                String pgLbl = "圣树卷 " + (apexMagPage + 1) + "/" + totPages;
+                g.drawString(font, "◀", leftPos + 82, py + 4, 0xFFFFDC74, false);
+                g.drawString(font, pgLbl, leftPos + 126 - font.width(pgLbl) / 2, py + 4, 0xFFFFF0C4, false);
+                g.drawString(font, "▶", leftPos + 164, py + 4, 0xFFFFDC74, false);
             }
 
             // Right Obsidian-Brass Instrument Column
@@ -1206,27 +1359,27 @@ public final class ArsenalScreens {
                 drawGachaCapsule(g, Math.round(cxF), Math.round(cyF), 7, cRgb);
             }
 
-            // 2. Right Neon Arcade Screen (x=176..330, y=48..166)
+            // 2. Right Neon Arcade CRT Screen (strictly inside x=176..320 [144px], y=50..172)
             int sx = leftPos + GACHA_SCR_X;
             int sy = topPos + GACHA_SCR_Y;
-            String hdr = "魔神999 · 异相位奇物扭蛋";
-            g.drawString(font, hdr, sx + (154 - font.width(hdr)) / 2, sy + 4, 0xFFFF86F8, false);
+            String hdr = "魔神999 · 异相位扭蛋";
+            g.drawString(font, hdr, sx + (GACHA_SCR_W - font.width(hdr)) / 2, sy + 3, 0xFFFF86F8, false);
 
-            // 3 Pool Tier Tabs
+            // 3 Pool Tier Tabs (width 44px, step 46px -> spans sx+3 .. sx+139, strictly inside 144px!)
             String[] tabLabels = {"蓝·MK-0", "紫·MK-I", "金·MK-II"};
             int[] tabCols = {0xFF3CE8FF, 0xFFC65BFF, 0xFFFFD24A};
             for (int t = 0; t < 3; t++) {
-                int tx = sx + 4 + t * 49;
+                int tx = sx + 3 + t * 46;
                 int ty = sy + 14;
                 boolean act = (t == gachaTab);
-                g.fill(tx, ty, tx + 47, ty + 13, act ? 0xDD321452 : 0x99120A22);
-                g.fill(tx, ty, tx + 47, ty + 1, act ? tabCols[t] : 0x66684498);
-                g.fill(tx, ty + 12, tx + 47, ty + 13, act ? tabCols[t] : 0x44402860);
-                g.drawString(font, tabLabels[t], tx + (47 - font.width(tabLabels[t])) / 2, ty + 3,
+                g.fill(tx, ty, tx + 44, ty + 13, act ? 0xDD321452 : 0x99120A22);
+                g.fill(tx, ty, tx + 44, ty + 1, act ? tabCols[t] : 0x66684498);
+                g.fill(tx, ty + 12, tx + 44, ty + 13, act ? tabCols[t] : 0x44402860);
+                g.drawString(font, tabLabels[t], tx + (44 - font.width(tabLabels[t])) / 2, ty + 3,
                         act ? tabCols[t] : 0xFFA490C8, false);
             }
 
-            // 7-column prize pool grid (3 visible rows)
+            // 7-column prize pool grid (3 visible rows, step 19px -> spans sx+6 .. sx+137, zero bezel overflow!)
             List<ArsenalSpec> pool = gachaPools.isEmpty() ? List.of() : gachaPools.get(gachaTab);
             int tierCol = tabCols[gachaTab];
             int startIdx = gachaScroll * 7;
@@ -1235,7 +1388,7 @@ public final class ArsenalScreens {
                 if (idx >= pool.size()) break;
                 int col = slot % 7;
                 int row = slot / 7;
-                int ix = sx + 8 + col * 20;
+                int ix = sx + 6 + col * 19;
                 int iy = sy + 30 + row * 19;
                 g.fill(ix - 1, iy - 1, ix + 17, iy + 17, 0x99140E28);
                 g.fill(ix - 1, iy - 1, ix + 17, iy, tierCol);
@@ -1245,19 +1398,25 @@ public final class ArsenalScreens {
                 }
             }
 
-            // Collection & Pity bars inside bottom of neon screen
+            // Collection & Pity bars + MK-III/IV crafting note inside CRT glass bottom
             int poolTotal = Math.max(1, totalGachaPoolCount);
             String colTxt = "图鉴 " + collected + "/" + poolTotal;
             String pitTxt = "保底 " + pity + "/10";
-            g.drawString(font, colTxt, sx + 5, sy + 92, 0xFF8CF0FF, false);
-            g.drawString(font, pitTxt, sx + 149 - font.width(pitTxt), sy + 92, 0xFFFFD86A, false);
-            // Dual horizontal neon progress bars
-            g.fill(sx + 5, sy + 102, sx + 74, sy + 106, 0xFF14182C);
-            g.fill(sx + 5, sy + 102, sx + 5 + Math.round(69.0f * Mth.clamp(collected / (float) poolTotal, 0f, 1f)), sy + 106, 0xFF3CE8FF);
-            g.fill(sx + 80, sy + 102, sx + 149, sy + 106, 0xFF281422);
-            g.fill(sx + 80, sy + 102, sx + 80 + Math.round(69.0f * Mth.clamp(pity / 10.0f, 0f, 1f)), sy + 106, 0xFFFFD24A);
+            g.drawString(font, colTxt, sx + 5, sy + 89, 0xFF8CF0FF, false);
+            g.drawString(font, pitTxt, sx + 139 - font.width(pitTxt), sy + 89, 0xFFFFD86A, false);
+            g.fill(sx + 5, sy + 99, sx + 69, sy + 103, 0xFF14182C);
+            g.fill(sx + 5, sy + 99, sx + 5 + Math.round(64.0f * Mth.clamp(collected / (float) poolTotal, 0f, 1f)), sy + 103, 0xFF3CE8FF);
+            g.fill(sx + 75, sy + 99, sx + 139, sy + 103, 0xFF281422);
+            g.fill(sx + 75, sy + 99, sx + 75 + Math.round(64.0f * Mth.clamp(pity / 10.0f, 0f, 1f)), sy + 103, 0xFFFFD24A);
 
-            // 3. Lower Cabinet Action Buttons
+            String apexHint = "MK-III/IV 奇物于高阶台锻造";
+            g.pose().pushPose();
+            g.pose().translate(sx + 72, sy + 108, 0);
+            g.pose().scale(0.82f, 0.82f, 1.0f);
+            g.drawString(font, apexHint, -font.width(apexHint) / 2, 0, 0xCCB8A6E0, false);
+            g.pose().popPose();
+
+            // 3. Lower Cabinet Action Buttons cleanly inside lower recess (x=174..320, y=195..232)
             int ingotHave = countOwned(player, Items.IRON_INGOT) + countOwned(player, Items.GOLD_INGOT);
             Item shardItem = ArsenalRegistries.item("phase999_shard");
             int shardHave = shardItem != null ? countOwned(player, shardItem) : 0;
@@ -1265,13 +1424,13 @@ public final class ArsenalScreens {
 
             int y1 = topPos + GACHA_BTN_Y1;
             int y2 = topPos + GACHA_BTN_Y2;
-            String sLbl = creative ? "单抽 · 免费" : ("单抽·锭(" + ingotHave + "/1)");
-            String pLbl = creative ? "高爆·免费" : ("高级·碎(" + shardHave + "/1)");
+            String sLbl = creative ? "单抽·免费" : ("单抽·锭(" + ingotHave + "/1)");
+            String pLbl = creative ? "高爆·免费" : ("高爆·碎(" + shardHave + "/1)");
             String tLbl = creative ? "十连抽 · 免费(必金)" : ("十连扭蛋 · 锭(" + ingotHave + "/10)");
 
-            drawGachaBtn(g, leftPos + 170, y1, 80, GACHA_BTN_H, sLbl, mouseX, mouseY, !rolling && (creative || ingotHave >= 1), 0xFF3CE8FF);
-            drawGachaBtn(g, leftPos + 254, y1, 80, GACHA_BTN_H, pLbl, mouseX, mouseY, !rolling && (creative || shardHave >= 1), 0xFFC65BFF);
-            drawGachaBtn(g, leftPos + 170, y2, 164, GACHA_BTN_H,
+            drawGachaBtn(g, leftPos + 174, y1, 71, GACHA_BTN_H, sLbl, mouseX, mouseY, !rolling && (creative || ingotHave >= 1), 0xFF3CE8FF);
+            drawGachaBtn(g, leftPos + 249, y1, 71, GACHA_BTN_H, pLbl, mouseX, mouseY, !rolling && (creative || shardHave >= 1), 0xFFC65BFF);
+            drawGachaBtn(g, leftPos + 174, y2, 146, GACHA_BTN_H,
                     rolling ? "扭蛋机轰鸣抽奖中..." : tLbl, mouseX, mouseY, !rolling && (creative || ingotHave >= 10), 0xFFFFD24A);
 
             // 4. Far-Right Animated Mechanical Lever Handle (x=354, y=68..176)
@@ -1294,7 +1453,17 @@ public final class ArsenalScreens {
             int fill = !enabled ? 0xBB161224 : (hov ? 0xDD481C6E : 0xCC281042);
             int border = !enabled ? 0x77524068 : (hov ? 0xFFFFFFFF : accent);
             drawChamferPanel(g, x, y, w, h, 3, fill, border, accent);
-            g.drawString(font, label, x + (w - font.width(label)) / 2, y + 6, enabled ? 0xFFFFFFFF : 0xFF88789C, false);
+            int tw = font.width(label);
+            if (tw > w - 6) {
+                float sc = (w - 6.0f) / tw;
+                g.pose().pushPose();
+                g.pose().translate(x + w / 2.0f, y + 5.0f, 0);
+                g.pose().scale(sc, sc, 1.0f);
+                g.drawString(font, label, -tw / 2, 0, enabled ? 0xFFFFFFFF : 0xFF88789C, false);
+                g.pose().popPose();
+            } else {
+                g.drawString(font, label, x + (w - tw) / 2, y + 5, enabled ? 0xFFFFFFFF : 0xFF88789C, false);
+            }
         }
 
         private static String tierRoman(int level) {
@@ -1320,12 +1489,28 @@ public final class ArsenalScreens {
             // Typography rendered cleanly aligned inside each bespoke layout
         }
 
+        private void renderRecipeNodeTooltip(GuiGraphics g, Player player, ArsenalRecipeRegistry.StationRecipe rec,
+                                             boolean mbFormed, boolean bpUnlocked, int mouseX, int mouseY) {
+            Item outItem = ArsenalRegistries.item(rec.outputId());
+            if (outItem == null) return;
+            ArsenalSpec sp = ArsenalCatalog.get(rec.outputId());
+            boolean ready = canCraftRecipe(player, rec, mbFormed, bpUnlocked);
+            List<Component> tip = new ArrayList<>();
+            tip.add(new ItemStack(outItem).getHoverName().copy()
+                    .append(Component.literal("  MK-" + tierRoman(sp != null ? sp.tier().level : 1)).withStyle(ChatFormatting.GOLD)));
+            tip.add(Component.translatable("tooltip.academy.arsenal." + rec.outputId()).withStyle(ChatFormatting.GRAY));
+            tip.add(Component.literal(ready ? "§a✔ 材料与条件齐备，点击选中锻造" : "§e• 点击检视详细配方与 3D 模型"));
+            g.renderComponentTooltip(font, tip, mouseX, mouseY);
+        }
+
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             super.render(g, mouseX, mouseY, partialTick);
             renderTooltip(g, mouseX, mouseY);
             Player player = Minecraft.getInstance().player;
             UiMode m = mode();
+            boolean mbFormed = menu.data.get(3) == 1;
+            boolean bpUnlocked = menu.data.get(4) == 1;
 
             if (m == UiMode.GACHA_ARCADE) {
                 int sx = leftPos + GACHA_SCR_X, sy = topPos + GACHA_SCR_Y;
@@ -1334,7 +1519,7 @@ public final class ArsenalScreens {
                 for (int slot = 0; slot < 21; slot++) {
                     int idx = startIdx + slot;
                     if (idx >= pool.size()) break;
-                    int ix = sx + 8 + (slot % 7) * 20;
+                    int ix = sx + 6 + (slot % 7) * 19;
                     int iy = sy + 30 + (slot / 7) * 19;
                     if (mouseX >= ix - 1 && mouseX <= ix + 17 && mouseY >= iy - 1 && mouseY <= iy + 17) {
                         Item item = ArsenalRegistries.item(pool.get(idx).id());
@@ -1345,6 +1530,50 @@ public final class ArsenalScreens {
                     }
                 }
                 return;
+            }
+
+            // Multiblock status badge hover tooltips across all 4 crafting screens!
+            if (m == UiMode.SCIENCE_BAY && mouseX >= leftPos + 329 && mouseX <= leftPos + 370
+                    && mouseY >= topPos + 105 && mouseY <= topPos + 117) {
+                g.renderComponentTooltip(font, multiblockGuideTooltip(menu.stationKind, mbFormed), mouseX, mouseY);
+                return;
+            }
+            if (m == UiMode.MAGIC_GRIMOIRE && mouseX >= leftPos + 225 && mouseX <= leftPos + 325
+                    && mouseY >= topPos + 29 && mouseY <= topPos + 41) {
+                g.renderComponentTooltip(font, multiblockGuideTooltip(menu.stationKind, mbFormed), mouseX, mouseY);
+                return;
+            }
+            if (m == UiMode.APEX_SCIENCE && mouseX >= leftPos + 252 && mouseX <= leftPos + 356
+                    && mouseY >= topPos + 137 && mouseY <= topPos + 149) {
+                g.renderComponentTooltip(font, multiblockGuideTooltip(menu.stationKind, mbFormed), mouseX, mouseY);
+                return;
+            }
+            if (m == UiMode.APEX_MAGIC && mouseX >= leftPos + 250 && mouseX <= leftPos + 356
+                    && mouseY >= topPos + 156 && mouseY <= topPos + 167) {
+                g.renderComponentTooltip(font, multiblockGuideTooltip(menu.stationKind, mbFormed), mouseX, mouseY);
+                return;
+            }
+
+            // Hover tooltips on Apex Science constellation nodes & Apex Magic Sephirot nodes!
+            if (m == UiMode.APEX_SCIENCE) {
+                for (int i = 0; i < recipes.size(); i++) {
+                    int[] pt = apexSciNodePos(i);
+                    if (pt != null && (mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0) {
+                        renderRecipeNodeTooltip(g, player, recipes.get(i), mbFormed, bpUnlocked, mouseX, mouseY);
+                        return;
+                    }
+                }
+            } else if (m == UiMode.APEX_MAGIC) {
+                int baseIdx = apexMagPage * SEPH_COORDS.length;
+                for (int slot = 0; slot < SEPH_COORDS.length; slot++) {
+                    int recIdx = baseIdx + slot;
+                    if (recIdx >= recipes.size()) break;
+                    int[] pt = apexMagNodePos(slot);
+                    if ((mouseX - pt[0]) * (mouseX - pt[0]) + (mouseY - pt[1]) * (mouseY - pt[1]) <= 144.0) {
+                        renderRecipeNodeTooltip(g, player, recipes.get(recIdx), mbFormed, bpUnlocked, mouseX, mouseY);
+                        return;
+                    }
+                }
             }
 
             if (selectedIndex < 0 || selectedIndex >= recipes.size()) return;
@@ -1362,12 +1591,12 @@ public final class ArsenalScreens {
                         } else if (idxIng < 8) {
                             int sx = leftPos + SCI_EXTRA_X;
                             int sy = topPos + SCI_EXTRA_Y + (idxIng - 4) * SCI_EXTRA_STEP;
-                            hit = mouseX >= sx - 1 && mouseX <= sx + 37 && mouseY >= sy && mouseY <= sy + 16;
+                            hit = mouseX >= sx && mouseX <= sx + 34 && mouseY >= sy && mouseY <= sy + 13;
                         }
-                    } else if (idxIng < 6) {
+                    } else if (idxIng < MAG_NODES.length) {
                         int px = leftPos + MAG_NODES[idxIng][0];
                         int py = topPos + MAG_NODES[idxIng][1];
-                        hit = Math.abs(mouseX - px) <= 14 && Math.abs(mouseY - py) <= 14;
+                        hit = Math.abs(mouseX - px) <= 13 && Math.abs(mouseY - py) <= 13;
                     }
                     if (hit) {
                         renderIngredientTooltip(g, player, ing, mouseX, mouseY);
@@ -1382,22 +1611,23 @@ public final class ArsenalScreens {
                             int idx = scrollOffset + i;
                             if (idx >= recipes.size()) break;
                             int cx = leftPos + SCI_DOCK_X + i * SCI_DOCK_STEP;
-                            if (mouseX >= cx && mouseX <= cx + 23) {
-                                var dRec = recipes.get(idx);
-                                Item outItem = ArsenalRegistries.item(dRec.outputId());
-                                if (outItem != null) {
-                                    g.renderComponentTooltip(font, List.of(
-                                            new ItemStack(outItem).getHoverName(),
-                                            Component.translatable("tooltip.academy.arsenal." + dRec.outputId())
-                                    ), mouseX, mouseY);
-                                }
+                            if (mouseX >= cx && mouseX <= cx + SCI_DOCK_W) {
+                                renderRecipeNodeTooltip(g, player, recipes.get(idx), mbFormed, bpUnlocked, mouseX, mouseY);
                                 return;
                             }
                         }
                     }
+                } else {
+                    int lx = leftPos + MAG_LIST_X, ly = topPos + MAG_LIST_Y;
+                    if (mouseX >= lx && mouseX <= lx + MAG_LIST_W && mouseY >= ly && mouseY <= ly + MAG_VISIBLE_ROWS * MAG_ROW_H) {
+                        int idx = scrollOffset + (int) ((mouseY - ly) / MAG_ROW_H);
+                        if (idx >= 0 && idx < recipes.size()) {
+                            renderRecipeNodeTooltip(g, player, recipes.get(idx), mbFormed, bpUnlocked, mouseX, mouseY);
+                            return;
+                        }
+                    }
                 }
             } else if (m == UiMode.APEX_SCIENCE || m == UiMode.APEX_MAGIC) {
-                // Ingredient tooltips in 2x4 grid
                 int baseX = m == UiMode.APEX_SCIENCE ? 253 : 251;
                 int baseY = m == UiMode.APEX_SCIENCE ? 150 : 168;
                 int rowH = m == UiMode.APEX_SCIENCE ? 13 : 12;
@@ -1413,7 +1643,6 @@ public final class ArsenalScreens {
                     idxIng++;
                 }
                 if (m == UiMode.APEX_SCIENCE) {
-                    // Singularity row tooltip
                     for (int i = 0; i < SINGULARITIES.length; i++) {
                         int sx = leftPos + 82 + i * 22;
                         int sy = topPos + 24;
@@ -1468,11 +1697,22 @@ public final class ArsenalScreens {
         @Override
         protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
             boolean sc = menu.isSpatialCase;
+            boolean babylon = menu.isBabylonVault;
             RenderSystem.enableBlend();
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            g.blit(sc ? UI_SPATIAL_CASE : UI_DIMENSION_POCKET, leftPos, topPos, 176, 224, 0, 0, 352, 448, 352, 448);
 
-            int accent = sc ? 0xFF7AF4FF : 0xFFE29CFF;
+            if (babylon) {
+                // Dedicated Imperial Uruk Gold-and-Obsidian Spatial Treasury Panel for Gate of Babylon!
+                drawChamferPanel(g, leftPos, topPos, 176, 224, 6, 0xF2140E06, 0xFFFFD24A, 0xFFFFF0A8);
+                drawChamferPanel(g, leftPos + 3, topPos + 3, 170, 218, 4, 0xCC1B1207, 0xAA9E6E1C, 0xFFE6B84C);
+                // Subtle golden ripple crown lines behind header
+                g.fill(leftPos + 7, topPos + 15, leftPos + 169, topPos + 16, 0xAAFFD24A);
+                g.fill(leftPos + 7, topPos + 127, leftPos + 169, topPos + 128, 0x88D49E32);
+            } else {
+                g.blit(sc ? UI_SPATIAL_CASE : UI_DIMENSION_POCKET, leftPos, topPos, 176, 224, 0, 0, 352, 448, 352, 448);
+            }
+
+            int accent = sc ? 0xFF7AF4FF : (babylon ? 0xFFFFD858 : 0xFFE29CFF);
             if (sc) {
                 for (int p = 0; p < 4; p++) {
                     int tx = leftPos + 96 + p * 18;
@@ -1486,16 +1726,30 @@ public final class ArsenalScreens {
                     g.fill(tx, ty + 11, tx + 16, ty + 12, bCol);
                     g.drawString(font, "P" + (p + 1), tx + 3, ty + 2, active ? 0xFFFFFFFF : 0xFF9AC4D8, false);
                 }
+            } else if (babylon) {
+                String badge = "URUK VAULT";
+                g.pose().pushPose();
+                g.pose().translate(leftPos + 168, topPos + 7, 0);
+                g.pose().scale(0.75f, 0.75f, 1.0f);
+                g.drawString(font, badge, -font.width(badge), 0, 0xCCFFD664, false);
+                g.pose().popPose();
             }
 
-            int frameCol = sc ? 0x663A6888 : 0x669E7638;
-            int innerCol = sc ? 0x99060E18 : 0x99120A1E;
+            // Use translucent inlaid slot cells on Dimension Pocket so golden filigree corners remain visible!
+            int frameCol = sc ? 0x663A6888 : (babylon ? 0x99D8A234 : 0x409E7638);
+            int innerCol = sc ? 0x99060E18 : (babylon ? 0xBB100B04 : 0x6E120A1E);
             for (int row = 0; row < 6; row++) {
                 for (int col = 0; col < 9; col++) {
                     int sx = leftPos + 7 + col * 18;
                     int sy = topPos + 17 + row * 18;
-                    g.fill(sx, sy, sx + 18, sy + 18, frameCol);
-                    g.fill(sx + 1, sy + 1, sx + 17, sy + 17, innerCol);
+                    boolean outerCorner = !sc && !babylon && ((row == 0 || row == 5) && (col == 0 || col == 8));
+                    if (outerCorner) {
+                        g.fill(sx + 1, sy + 1, sx + 17, sy + 17, frameCol);
+                        g.fill(sx + 2, sy + 2, sx + 16, sy + 16, innerCol);
+                    } else {
+                        g.fill(sx, sy, sx + 18, sy + 18, frameCol);
+                        g.fill(sx + 1, sy + 1, sx + 17, sy + 17, innerCol);
+                    }
                 }
             }
 
@@ -1508,10 +1762,11 @@ public final class ArsenalScreens {
                     g.fill(sx + 1, sy + 1, sx + 17, sy + 17, innerCol);
                 }
             }
+            int hotbarFrame = sc ? 0x774C88AA : (babylon ? 0xCCFFE066 : 0x66C89844);
             for (int col = 0; col < 9; col++) {
                 int sx = leftPos + 7 + col * 18;
                 int sy = invY + 58;
-                g.fill(sx, sy, sx + 18, sy + 18, sc ? 0x774C88AA : 0x77C89844);
+                g.fill(sx, sy, sx + 18, sy + 18, hotbarFrame);
                 g.fill(sx + 1, sy + 1, sx + 17, sy + 17, innerCol);
             }
         }
@@ -1519,8 +1774,11 @@ public final class ArsenalScreens {
         @Override
         protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
             boolean sc = menu.isSpatialCase;
-            g.drawString(font, title, 8, 6, sc ? 0xFFEAF8FF : 0xFFFFEEC8, false);
-            g.drawString(font, playerInventoryTitle, 8, inventoryLabelY, sc ? 0xFFB0CAE0 : 0xFFE2CFA8, false);
+            boolean babylon = menu.isBabylonVault;
+            int titleCol = sc ? 0xFFEAF8FF : (babylon ? 0xFFFFE684 : 0xFFFFEEC8);
+            int invCol = sc ? 0xFFB0CAE0 : (babylon ? 0xFFE6C878 : 0xFFE2CFA8);
+            g.drawString(font, title, 8, 5, titleCol, false);
+            g.drawString(font, playerInventoryTitle, 8, inventoryLabelY, invCol, false);
         }
 
         @Override

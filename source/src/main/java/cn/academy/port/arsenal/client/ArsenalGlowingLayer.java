@@ -3,6 +3,7 @@ package cn.academy.port.arsenal.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -17,31 +18,35 @@ import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 /**
- * Safe GeckoLib 4.7 AutoGlowing layer for Arsenal-999:
+ * Flicker-free GeckoLib 4.7 AutoGlowing layer for Arsenal-999:
  * - Only renders the _glowmask emissive pass when a matching *_glowmask.png resource actually exists.
- * - Applies a gentle sinusoidal breathing pulse so emissive trims feel alive without blowing out.
+ * - Uses {@link ArsenalPbrMaterials#emissiveGlow} with VIEW_OFFSET_Z_LAYERING so multi-pass emissive trims
+ *   never Z-fight against custom PBR vertex transforms.
  */
 public final class ArsenalGlowingLayer<T extends GeoAnimatable> extends AutoGlowingGeoLayer<T> {
-    private static final Map<ResourceLocation, Boolean> GLOWMASK_PRESENT = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Optional<ResourceLocation>> GLOWMASK_LOC = new ConcurrentHashMap<>();
 
     public ArsenalGlowingLayer(GeoRenderer<T> renderer) {
         super(renderer);
     }
 
     public static void clearCache() {
-        GLOWMASK_PRESENT.clear();
+        GLOWMASK_LOC.clear();
     }
 
-    private static boolean hasGlowmask(ResourceLocation baseTexture) {
-        return GLOWMASK_PRESENT.computeIfAbsent(baseTexture, tex -> {
+    private static ResourceLocation resolveGlowmask(ResourceLocation baseTexture) {
+        return GLOWMASK_LOC.computeIfAbsent(baseTexture, tex -> {
             String path = tex.getPath();
             String glowPath = path.endsWith(".png")
                     ? path.substring(0, path.length() - 4) + "_glowmask.png"
                     : path + "_glowmask.png";
             ResourceLocation glowLoc = ResourceLocation.fromNamespaceAndPath(tex.getNamespace(), glowPath);
             Minecraft mc = Minecraft.getInstance();
-            return mc != null && mc.getResourceManager().getResource(glowLoc).isPresent();
-        });
+            if (mc != null && mc.getResourceManager().getResource(glowLoc).isPresent()) {
+                return Optional.of(glowLoc);
+            }
+            return Optional.empty();
+        }).orElse(null);
     }
 
     private static int breathingColor(ResourceLocation baseTex, float partialTick) {
@@ -61,10 +66,14 @@ public final class ArsenalGlowingLayer<T extends GeoAnimatable> extends AutoGlow
                        MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick,
                        int packedLight, int packedOverlay) {
         ResourceLocation baseTex = getTextureResource(animatable);
-        if (baseTex == null || !hasGlowmask(baseTex)) {
+        if (baseTex == null) {
             return;
         }
-        RenderType glowRenderType = getRenderType(animatable, bufferSource);
+        ResourceLocation glowTex = resolveGlowmask(baseTex);
+        if (glowTex == null) {
+            return;
+        }
+        RenderType glowRenderType = ArsenalPbrMaterials.emissiveGlow(glowTex);
         if (glowRenderType == null) {
             return;
         }

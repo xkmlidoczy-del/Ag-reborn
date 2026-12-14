@@ -38,6 +38,50 @@ public class ArsenalGeoBlockItem extends BlockItem implements GeoItem {
                 .withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("tooltip.academy.arsenal." + spec.id())
                 .withStyle(ChatFormatting.GRAY));
+        switch (spec.id()) {
+            case "holographic_display", "arcane_pedestal" ->
+                    tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.display_op")
+                            .withStyle(ChatFormatting.YELLOW));
+            case "phase999_gacha" ->
+                    tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.gacha_op")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE));
+            case "phase_replicator" -> {
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.pad5x5")
+                        .withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.blueprint")
+                        .withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.if_power")
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+            case "astral_ritual_altar" -> {
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.pad5x5")
+                        .withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.diag_hint")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+            case "tree_diagram_forge" -> {
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.pad9x9_tree")
+                        .withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.if_power")
+                        .withStyle(ChatFormatting.DARK_AQUA));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.diag_hint")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+            case "sephiroth_forge" -> {
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.pad9x9_seph")
+                        .withStyle(ChatFormatting.GOLD));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.diag_hint")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+            case "aim_assembly_matrix", "singularity_compressor" -> {
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.if_power")
+                        .withStyle(ChatFormatting.DARK_AQUA));
+                tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.diag_hint")
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+            default -> tooltip.add(Component.translatable("tooltip.academy.arsenal.facility.diag_hint")
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
     }
 
     @Override

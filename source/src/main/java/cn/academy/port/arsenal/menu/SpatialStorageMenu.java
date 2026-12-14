@@ -12,10 +12,12 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 54-slot paged quantum/dimensional storage menu for Spatial Case (4 pages x 54 = 216 slots) and Dimension Pocket (54 slots).
+ * 54-slot paged quantum/dimensional storage menu for Spatial Case (4 pages x 54 = 216 slots),
+ * Dimension Pocket (54 slots, rawPage=0), and Gate of Babylon Golden Treasury (54 slots, rawPage=1).
  */
 public class SpatialStorageMenu extends AbstractContainerMenu {
     public final boolean isSpatialCase;
+    public final boolean isBabylonVault;
     public final int page;
     private final SimpleContainer pageContainer = new SimpleContainer(54);
     private final Player owner;
@@ -24,20 +26,20 @@ public class SpatialStorageMenu extends AbstractContainerMenu {
         this(containerId, playerInv, extra.readBoolean(), extra.readVarInt());
     }
 
-    public SpatialStorageMenu(int containerId, Inventory playerInv, boolean isSpatialCase, int page) {
+    public SpatialStorageMenu(int containerId, Inventory playerInv, boolean isSpatialCase, int rawPage) {
         super(ArsenalRegistries.SPATIAL_MENU.get(), containerId);
         this.isSpatialCase = isSpatialCase;
-        this.page = Math.max(0, Math.min(isSpatialCase ? 3 : 0, page));
+        this.isBabylonVault = !isSpatialCase && rawPage == 1;
+        this.page = isSpatialCase ? Math.max(0, Math.min(3, rawPage)) : 0;
         this.owner = playerInv.player;
 
         if (!owner.level().isClientSide) {
             var data = PlayerArsenalData.get(owner);
-            NonNullList<ItemStack> backing = isSpatialCase ? data.spatialCase : data.dimensionPocket;
+            NonNullList<ItemStack> backing = resolveBacking(data);
             int offset = this.page * 54;
             for (int i = 0; i < 54; i++) {
                 pageContainer.setItem(i, backing.get(offset + i).copy());
             }
-            // Write back immediately on every slot mutation so server crash/disconnect never loses items!
             pageContainer.addListener(container -> {
                 for (int i = 0; i < 54; i++) {
                     backing.set(offset + i, container.getItem(i).copy());
@@ -63,12 +65,18 @@ public class SpatialStorageMenu extends AbstractContainerMenu {
         }
     }
 
+    private NonNullList<ItemStack> resolveBacking(PlayerArsenalData data) {
+        if (isSpatialCase) return data.spatialCase;
+        if (isBabylonVault) return data.babylonVault;
+        return data.dimensionPocket;
+    }
+
     @Override
     public void removed(Player player) {
         super.removed(player);
         if (!player.level().isClientSide) {
             var data = PlayerArsenalData.get(player);
-            NonNullList<ItemStack> backing = isSpatialCase ? data.spatialCase : data.dimensionPocket;
+            NonNullList<ItemStack> backing = resolveBacking(data);
             int offset = this.page * 54;
             for (int i = 0; i < 54; i++) {
                 backing.set(offset + i, pageContainer.getItem(i).copy());

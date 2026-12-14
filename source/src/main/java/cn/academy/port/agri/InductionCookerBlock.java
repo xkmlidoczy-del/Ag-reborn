@@ -3,7 +3,11 @@ package cn.academy.port.agri;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -72,6 +76,13 @@ public final class InductionCookerBlock extends BaseEntityBlock {
             Level level, BlockState state, BlockEntityType<T> type) {
         return level.isClientSide ? null
                 : createTickerHelper(type, AgriContent.INDUCTION_COOKER_BE.get(), InductionCookerBlockEntity::serverTick);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        tooltip.add(Component.translatable("tooltip.academy.induction_cooker").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.academy.induction_cooker.power").withStyle(ChatFormatting.AQUA));
     }
 
     @Override

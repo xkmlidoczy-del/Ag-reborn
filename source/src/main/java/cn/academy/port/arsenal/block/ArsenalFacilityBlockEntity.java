@@ -3,14 +3,15 @@ package cn.academy.port.arsenal.block;
 import cn.academy.port.arsenal.ArsenalCatalog;
 import cn.academy.port.arsenal.ArsenalPayloads;
 import cn.academy.port.arsenal.ArsenalRegistries;
+import cn.academy.port.arsenal.ArsenalSounds;
 import cn.academy.port.arsenal.ArsenalSpec;
+import cn.academy.port.arsenal.ArsenalTier;
 import cn.academy.port.arsenal.ArsenalTrack;
 import cn.academy.port.arsenal.PlayerArsenalData;
 import cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry;
 import cn.academy.port.machine.ImagFluxReceiver;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.world.item.Items;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
@@ -20,13 +21,12 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -46,8 +46,14 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * - Implements {@link ImagFluxReceiver} to connect directly to AcademyCraft's native wireless IF energy network!
  * - Supports 3D item levitation display, 5x5x5 multiblock verification, 30-90s 4-arm laser 3D printing,
  *   4-pillar cathedral chanting rituals, 9x9 sky-beam linked endgame forges, and 2.5s 3-color 999 Gacha spins!
+ * - Tick-accurate multi-stage mechanical, ritual, multiblock lock-in, and rarity-differentiated Gacha audio choreography.
  */
 public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockEntity, ImagFluxReceiver {
+    private static final double[][] ASTRAL_SPIRES = {
+            {-1.22, 2.85, -1.22}, {-1.22, 2.85, 2.22}, {2.22, 2.85, -1.22}, {2.22, 2.85, 2.22}
+    };
+    private static final float[] SACRED_SCALE = {0.92f, 1.03f, 1.15f, 1.29f, 1.38f, 1.54f};
+
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
     private ItemStack displayedStack = ItemStack.EMPTY;
@@ -59,10 +65,19 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     private String activeRecipeId = "";
     private int craftProgress = 0;
     private int craftTotalTicks = 0;
-    private int gachaTierColor = 0; // 0: none, 1: black/cyan, 2: purple, 3: gold
+    private int gachaTierColor = 0; // 0: none, 1: black/cyan (MK-0), 2: purple (MK-I), 3: gold (MK-II)
     private boolean gachaPremium = false;
     private int[] pendingTiers = null;
     private UUID gachaRoller = null;
+
+    // Transient server-side multi-stage audio choreography state (zero NBT breakage!)
+    private boolean mbStateInitialized = false;
+    private boolean lastKnownMbFormed = false;
+    private int mbFormationAnimTick = -1;
+    private int blueprintDecodeTick = -1;
+    private boolean powerStalled = false;
+    private int gachaPostCascadeTick = -1;
+    private int gachaPostCascadeTier = 1;
 
     public final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -120,6 +135,28 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         syncToClient();
     }
 
+    public void playDisplayModeCycleSound(ServerLevel sl) {
+        float pitch = 1.12f + this.displayMode * 0.14f;
+        if (kind() == FacilityKind.HOLOGRAPHIC_DISPLAY) {
+            ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_SCI_LASER_STEP, 0.62f, pitch);
+        } else {
+            ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MAG_CHANT_PULSE, 0.64f, pitch);
+        }
+    }
+
+    public void triggerBlueprintDecodeSequence(ServerLevel sl) {
+        this.blueprintDecodeTick = 0;
+        ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_SCI_BOOT, 0.88f, 1.26f);
+    }
+
+    public void triggerMultiblockFormationSequence(ServerLevel sl) {
+        FacilityKind k = kind();
+        boolean apex9x9 = (k == FacilityKind.TREE_DIAGRAM_FORGE || k == FacilityKind.SEPHIROTH_FORGE);
+        this.mbFormationAnimTick = 0;
+        ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MULTIBLOCK_LOCK,
+                1.05f, apex9x9 ? 0.86f : 0.98f);
+    }
+
     public void setBlueprintsUnlocked(boolean unlocked) {
         this.blueprintsUnlocked = unlocked;
         syncToClient();
@@ -154,6 +191,13 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         return new AABB(worldPosition).inflate(6.0, 8.0, 6.0);
     }
 
+    private static boolean requiresMultiblockStructure(FacilityKind k) {
+        return k == FacilityKind.PHASE_REPLICATOR
+                || k == FacilityKind.ASTRAL_RITUAL_ALTAR
+                || k == FacilityKind.TREE_DIAGRAM_FORGE
+                || k == FacilityKind.SEPHIROTH_FORGE;
+    }
+
     /** Checks multiblock & partner-link requirements for Tier III (5x5x5) and Tier IV (9x9 linked) facilities. */
     public boolean isMultiblockFormed() {
         if (level == null) return true;
@@ -182,7 +226,6 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
     }
 
     private static boolean check5x5Pillars(Level level, BlockPos center, boolean science) {
-        // Accepts a clean 5x5 flush foundation pad at y-1 (the massive 5x4.5x5 3D gantry/cathedral is rendered directly!)
         int solidFloor = 0;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
@@ -230,6 +273,9 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
                 }
             }
         }
+        this.mbStateInitialized = true;
+        this.lastKnownMbFormed = isMultiblockFormed();
+        triggerMultiblockFormationSequence(sl);
         syncToClient();
         return true;
     }
@@ -279,7 +325,15 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         this.pendingTiers = tiers;
         this.gachaRoller = player != null ? player.getUUID() : null;
         this.gachaTierColor = maxTier;
-        sl.playSound(null, worldPosition, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 1.0f, 1.2f);
+
+        // Stage 1 (t=0): Coin / 999 Phase Shard slot clink-drop + spring-ratchet mechanical lever crank!
+        ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.GACHA_COIN_LEVER,
+                1.02f, highOdds ? 1.10f : 1.00f);
+        if (highOdds || n >= 10) {
+            ArsenalSounds.playBlockAt(sl, Vec3.atCenterOf(worldPosition).add(0, 0.75, 0),
+                    ArsenalSounds.BABYLON_GATE_CHIME, 0.70f, highOdds ? 1.38f : 1.22f);
+        }
+
         int beamColor = gachaTierColor == 3 ? 0xFFD24A : (gachaTierColor == 2 ? 0xC65BFF : 0x3CE8FF);
         ArsenalPayloads.broadcastVfx(sl, "GACHA_BEAM", Vec3.atBottomCenterOf(worldPosition),
                 Vec3.atBottomCenterOf(worldPosition).add(0, 4.5, 0), 1.6f, 52, beamColor, 0xFFFFFF);
@@ -369,9 +423,239 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         this.activeRecipeId = outputId;
         this.craftProgress = 0;
         this.craftTotalTicks = instantTestSpeed ? 20 : Math.max(20, recipe.durationTicks());
-        sl.playSound(null, worldPosition, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.85f, 1.15f);
+        this.powerStalled = false;
+        emitCraftingStartSound(sl, kind());
         syncToClient();
         return true;
+    }
+
+    /** Stage 1 (t=0): Track- and station-differentiated mechanical clamp / sacred ritual seal ignition! */
+    private void emitCraftingStartSound(ServerLevel sl, FacilityKind k) {
+        Vec3 base = Vec3.atBottomCenterOf(worldPosition);
+        switch (k) {
+            case AIM_ASSEMBLY_MATRIX ->
+                    ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_SCI_BOOT, 0.88f, 1.14f);
+            case PHASE_REPLICATOR -> {
+                ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_SCI_BOOT, 0.96f, 1.00f);
+                ArsenalSounds.playBlockAt(sl, base.add(0, 2.1, 0), ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.58f, 1.28f);
+            }
+            case SINGULARITY_COMPRESSOR -> {
+                ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_SCI_BOOT, 0.95f, 0.86f);
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.2, 0), ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.64f, 1.18f);
+            }
+            case TREE_DIAGRAM_FORGE -> {
+                ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MULTIBLOCK_LOCK, 0.92f, 1.10f);
+                ArsenalSounds.playBlockAt(sl, base.add(0, 3.2, 0), ArsenalSounds.FACILITY_SCI_BOOT, 1.00f, 0.92f);
+            }
+            case RUNE_SCRIBE_DESK ->
+                    ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MAG_BOOT, 0.85f, 1.22f);
+            case ALCHEMY_ASTROLABE ->
+                    ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MAG_BOOT, 0.90f, 1.06f);
+            case ASTRAL_RITUAL_ALTAR -> {
+                ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MAG_BOOT, 0.98f, 0.96f);
+                ArsenalSounds.playBlockAt(sl, base.add(0, 2.4, 0), ArsenalSounds.BABYLON_GATE_CHIME, 0.68f, 0.94f);
+            }
+            case ARCANA_CRUCIBLE -> {
+                ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MAG_BOOT, 0.95f, 0.86f);
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.3, 0), ArsenalSounds.EXCALIBUR_TORRENT, 0.48f, 1.45f);
+            }
+            case SEPHIROTH_FORGE -> {
+                ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_MULTIBLOCK_LOCK, 0.92f, 0.96f);
+                ArsenalSounds.playBlockAt(sl, base.add(0, 3.5, 0), ArsenalSounds.FACILITY_MAG_BOOT, 1.05f, 0.88f);
+            }
+            default ->
+                    ArsenalSounds.playBlockPos(sl, worldPosition, ArsenalSounds.FACILITY_SCI_BOOT, 0.85f, 1.05f);
+        }
+    }
+
+    /** Stage 2 & Stage 3: Rhythmic mid-craft mechanical/ritual cadence + -12t pre-climax convergence! */
+    private void emitCraftingProgressAudio(ServerLevel sl, BlockPos pos, FacilityKind k) {
+        if (craftTotalTicks <= 0) return;
+        float frac = Math.clamp(craftProgress / (float) craftTotalTicks, 0.0f, 1.0f);
+        Vec3 base = Vec3.atBottomCenterOf(pos);
+
+        // Pre-climax convergence cue 12 ticks (0.6s) before item materialization on medium/long crafts
+        if (craftTotalTicks >= 60 && craftProgress == craftTotalTicks - 12) {
+            if (k.track == ArsenalTrack.SCIENCE) {
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.6, 0), ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.72f, 1.38f);
+            } else {
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.8, 0), ArsenalSounds.BABYLON_GATE_CHIME, 0.76f, 1.32f);
+            }
+            return;
+        }
+
+        int cadence = craftTotalTicks <= 60 ? 12
+                : (craftTotalTicks <= 220 ? 20
+                : (craftTotalTicks <= 700 ? 30 : 40));
+        if (craftProgress <= 2 || craftProgress >= craftTotalTicks - 6 || (craftProgress % cadence) != 0) {
+            return;
+        }
+        int stepIdx = craftProgress / cadence;
+
+        switch (k) {
+            case AIM_ASSEMBLY_MATRIX ->
+                    ArsenalSounds.playBlockAt(sl, base.add(0, 1.05, 0), ArsenalSounds.FACILITY_SCI_LASER_STEP,
+                            0.54f, 1.10f + 0.24f * frac + ((stepIdx & 1) * 0.06f));
+            case PHASE_REPLICATOR -> {
+                // Emitted right at the rising 4-arm holographic 3D-print slice plane (Y + 1.05 .. 2.20)!
+                Vec3 sliceAt = base.add(0, 1.05 + 1.15 * frac, 0);
+                ArsenalSounds.playBlockAt(sl, sliceAt, ArsenalSounds.FACILITY_SCI_LASER_STEP,
+                        0.62f, 0.94f + 0.36f * frac);
+            }
+            case SINGULARITY_COMPRESSOR -> {
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.15, 0), ArsenalSounds.FACILITY_SCI_LASER_STEP,
+                        0.58f, 0.76f + 0.28f * frac);
+                if ((stepIdx & 1) == 0) {
+                    ArsenalSounds.playBlockAt(sl, base.add(0, 1.15, 0), ArsenalSounds.SPATIAL_CHRONOS_PULSE,
+                            0.44f, 0.94f + 0.34f * frac);
+                }
+            }
+            case TREE_DIAGRAM_FORGE -> {
+                ArsenalSounds.playBlockAt(sl, base.add(0, 3.20, 0), ArsenalSounds.FACILITY_SCI_LASER_STEP,
+                        0.60f, 0.90f + 0.38f * frac);
+                if (stepIdx % 3 == 0) {
+                    ArsenalSounds.playBlockAt(sl, base.add(0, 3.20, 0), ArsenalSounds.ZEROONE_ZEA_MATRIX,
+                            0.48f, 1.06f + 0.26f * frac);
+                }
+            }
+            case RUNE_SCRIBE_DESK, ALCHEMY_ASTROLABE -> {
+                float scalePitch = SACRED_SCALE[stepIdx % SACRED_SCALE.length];
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.05, 0), ArsenalSounds.FACILITY_MAG_CHANT_PULSE,
+                        0.55f, scalePitch);
+            }
+            case ASTRAL_RITUAL_ALTAR -> {
+                // Orbits spatially around the 4 Gothic amethyst cathedral spires, converging toward the apex!
+                double[] sp = ASTRAL_SPIRES[stepIdx % ASTRAL_SPIRES.length];
+                double shrink = 1.0 - 0.65 * frac;
+                Vec3 spirePos = new Vec3(pos.getX() + 0.5 + (sp[0] - 0.5) * shrink,
+                        pos.getY() + 1.45 + 1.25 * frac,
+                        pos.getZ() + 0.5 + (sp[2] - 0.5) * shrink);
+                ArsenalSounds.playBlockAt(sl, spirePos, ArsenalSounds.FACILITY_MAG_CHANT_PULSE,
+                        0.64f, 0.92f + 0.34f * frac);
+            }
+            case ARCANA_CRUCIBLE, SEPHIROTH_FORGE -> {
+                double yOff = (k == FacilityKind.SEPHIROTH_FORGE) ? 3.55 : 1.35;
+                ArsenalSounds.playBlockAt(sl, base.add(0, yOff, 0), ArsenalSounds.FACILITY_MAG_CHANT_PULSE,
+                        0.62f, 0.86f + 0.48f * frac);
+                if (stepIdx % 3 == 0) {
+                    ArsenalSounds.playBlockAt(sl, base.add(0, yOff, 0), ArsenalSounds.BABYLON_GATE_CHIME,
+                            0.46f, 0.95f + 0.35f * frac);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    /** Stage 4: Track- & tier-differentiated fabrication completion fanfare! */
+    private void emitCraftingCompleteSound(ServerLevel sl, BlockPos pos, FacilityKind k) {
+        Vec3 base = Vec3.atBottomCenterOf(pos);
+        if (k.track == ArsenalTrack.SCIENCE) {
+            ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_COMPLETE, 0.96f,
+                    k.tier == ArsenalTier.MK_IV ? 0.96f : 1.04f);
+            if (k.tier == ArsenalTier.MK_IV) {
+                ArsenalSounds.playBlockAt(sl, base.add(0, 2.2, 0), ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.68f, 1.24f);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", base.add(0, 1.5, 0), base.add(0, 1.5, 0),
+                        3.6f, 20, 0x48E4FF, 0xFFFFFF);
+            }
+        } else {
+            ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_MAG_COMPLETE, 0.98f,
+                    k.tier == ArsenalTier.MK_IV ? 0.95f : 1.02f);
+            if (k.tier == ArsenalTier.MK_IV) {
+                ArsenalSounds.playBlockAt(sl, base.add(0, 2.4, 0), ArsenalSounds.EXCALIBUR_TORRENT, 0.62f, 1.28f);
+                ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", base.add(0, 1.2, 0), base.add(0, 1.2, 0),
+                        3.8f, 24, 0xFFE066, 0x8AE0FF);
+            }
+        }
+    }
+
+    /** Ticks non-blocking multiblock lock-in, blueprint decryption, survival multiblock detection, and 10-pull chime cascades. */
+    private void tickAuxiliaryAudioSequences(ServerLevel sl, BlockPos pos, FacilityKind k) {
+        Vec3 base = Vec3.atBottomCenterOf(pos);
+
+        // A. Survival Multiblock Completion / Break Edge Detector (polled every 15 ticks, silent on initial chunk load)
+        if (requiresMultiblockStructure(k)) {
+            if (!mbStateInitialized) {
+                lastKnownMbFormed = isMultiblockFormed();
+                mbStateInitialized = true;
+            } else if (((sl.getGameTime() + pos.asLong()) % 15L) == 0L) {
+                boolean nowFormed = isMultiblockFormed();
+                if (!lastKnownMbFormed && nowFormed) {
+                    lastKnownMbFormed = true;
+                    triggerMultiblockFormationSequence(sl);
+                    syncToClient();
+                } else if (lastKnownMbFormed && !nowFormed) {
+                    lastKnownMbFormed = false;
+                    if (k.track == ArsenalTrack.SCIENCE) {
+                        ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.ZEROONE_DEHENSHIN, 0.65f, 0.92f);
+                    } else {
+                        ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_MAG_CHANT_PULSE, 0.58f, 0.68f);
+                    }
+                    syncToClient();
+                }
+            }
+        }
+
+        // B. 3-Stage Multiblock Lock & Partner Conduit Handshake (t=0 -> t=5 -> t=11)
+        if (mbFormationAnimTick >= 0) {
+            mbFormationAnimTick++;
+            boolean apex = (k == FacilityKind.TREE_DIAGRAM_FORGE || k == FacilityKind.SEPHIROTH_FORGE);
+            float vfxRadius = apex ? 4.6f : 2.8f;
+            if (mbFormationAnimTick == 5) {
+                if (k.track == ArsenalTrack.SCIENCE) {
+                    ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_BOOT, 0.90f, 1.12f);
+                    ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", base, base.add(0, 2.6, 0), vfxRadius, 24, 0x3CE8FF, 0xA8FAFF);
+                } else {
+                    ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_MAG_BOOT, 0.92f, 1.08f);
+                    ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE_GROUND", base.add(0, 0.08, 0), base.add(0, 0.5, 0),
+                            vfxRadius, 28, 0xFFD858, 0xFFF2B2);
+                }
+            } else if (mbFormationAnimTick >= 11) {
+                if (apex) {
+                    BlockPos partner = getLinkedPartnerPos();
+                    Vec3 linkMid = partner != null
+                            ? base.add(0, 1.5, 0).lerp(Vec3.atCenterOf(partner).add(0, 1.2, 0), 0.5)
+                            : base.add(0, 2.8, 0);
+                    if (k == FacilityKind.TREE_DIAGRAM_FORGE) {
+                        ArsenalSounds.playBlockAt(sl, linkMid, ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.88f, 1.18f);
+                    } else {
+                        ArsenalSounds.playBlockAt(sl, linkMid, ArsenalSounds.BABYLON_GATE_CHIME, 0.90f, 1.16f);
+                    }
+                } else {
+                    ArsenalSounds.playBlockPos(sl, pos, k.track == ArsenalTrack.SCIENCE
+                            ? ArsenalSounds.FACILITY_SCI_COMPLETE : ArsenalSounds.FACILITY_MAG_COMPLETE, 0.68f, 1.24f);
+                }
+                mbFormationAnimTick = -1;
+            }
+        }
+
+        // C. 3-Stage Blueprint Chip Decryption Sequence (t=0 -> t=4 -> t=8)
+        if (blueprintDecodeTick >= 0) {
+            blueprintDecodeTick++;
+            if (blueprintDecodeTick == 4) {
+                ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_LASER_STEP, 0.76f, 1.52f);
+            } else if (blueprintDecodeTick >= 8) {
+                ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_COMPLETE, 0.88f, 1.18f);
+                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", base.add(0, 1.2, 0), base.add(0, 1.2, 0),
+                        2.4f, 16, 0x3CE8FF, 0xFFFFFF);
+                blueprintDecodeTick = -1;
+            }
+        }
+
+        // D. Non-blocking 10-Pull Multi-Capsule Chute Celebration Cascade (+2, +4, +6, +8 ticks)
+        if (gachaPostCascadeTick >= 0) {
+            gachaPostCascadeTick++;
+            if (gachaPostCascadeTick == 2 || gachaPostCascadeTick == 4 || gachaPostCascadeTick == 6 || gachaPostCascadeTick == 8) {
+                int step = gachaPostCascadeTick / 2;
+                ArsenalSounds.playBlockAt(sl, base.add(0, 1.1, 0), ArsenalSounds.GACHA_CAPSULE_SPIN,
+                        0.62f, 1.15f + step * 0.10f);
+                if (gachaPostCascadeTier >= 3 && step == 4) {
+                    ArsenalSounds.playBlockAt(sl, base.add(0, 1.5, 0), ArsenalSounds.BABYLON_GATE_CHIME, 0.72f, 1.48f);
+                }
+            }
+            if (gachaPostCascadeTick >= 9) {
+                gachaPostCascadeTick = -1;
+            }
+        }
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, ArsenalFacilityBlockEntity be) {
@@ -391,11 +675,38 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         }
 
         if (!(level instanceof ServerLevel sl)) return;
+        be.tickAuxiliaryAudioSequences(sl, pos, k);
+
         if (be.activeRecipeId.isEmpty()) return;
 
-        // 1. Gacha Roll Completion
+        // 1. Phase-999 Gacha Roll Multi-Stage Wheel Spin -> Suspense Tease -> Reveal!
         if ("__gacha__".equals(be.activeRecipeId)) {
             be.craftProgress++;
+            Vec3 domePos = Vec3.atBottomCenterOf(pos).add(0, 1.2, 0);
+            // Decelerating capsule wheel ticks across t = 5, 9, 13, 18, 24, 31, 39
+            float spinPitch = switch (be.craftProgress) {
+                case 5 -> 0.90f;
+                case 9 -> 0.96f;
+                case 13 -> 1.03f;
+                case 18 -> 1.10f;
+                case 24 -> 1.18f;
+                case 31 -> 1.27f;
+                case 39 -> 1.38f;
+                default -> -1.0f;
+            };
+            if (spinPitch > 0.0f) {
+                ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.GACHA_CAPSULE_SPIN, 0.74f, spinPitch);
+            } else if (be.craftProgress == 45) {
+                // Pre-reveal rarity aura suspense tease (0.25s before capsule pops out!)
+                if (be.gachaTierColor >= 3) {
+                    ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.BABYLON_GATE_CHIME, 0.92f, 1.44f);
+                    ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", domePos, domePos, 2.2f, 12, 0xFFD24A, 0xFFFFFF);
+                } else if (be.gachaTierColor == 2) {
+                    ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.78f, 1.30f);
+                } else {
+                    ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.FACILITY_SCI_LASER_STEP, 0.65f, 1.36f);
+                }
+            }
             if (be.craftProgress >= be.craftTotalTicks) {
                 be.finishGachaRoll(sl);
             }
@@ -406,6 +717,7 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         var recipe = ArsenalRecipeRegistry.byOutput(be.activeRecipeId);
         if (recipe == null) {
             be.activeRecipeId = "";
+            be.powerStalled = false;
             be.syncToClient();
             return;
         }
@@ -414,13 +726,23 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
             double perTickIf = recipe.requiredIfTotal() / Math.max(1.0, be.craftTotalTicks);
             if (be.ifEnergy >= perTickIf) {
                 be.ifEnergy -= perTickIf;
+                if (be.powerStalled) {
+                    be.powerStalled = false;
+                    ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_BOOT, 0.60f, 1.28f);
+                }
             } else {
-                // Paused waiting for IF grid power!
+                // Paused waiting for IF grid power — play single-edge stall warning without spamming!
+                if (!be.powerStalled) {
+                    be.powerStalled = true;
+                    ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.ZEROONE_DEHENSHIN, 0.56f, 1.32f);
+                }
                 return;
             }
         }
 
         be.craftProgress++;
+        be.emitCraftingProgressAudio(sl, pos, k);
+
         if (be.craftProgress % 10 == 0) {
             if (k == FacilityKind.PHASE_REPLICATOR || k == FacilityKind.AIM_ASSEMBLY_MATRIX) {
                 sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, pos.getX() + 0.5, pos.getY() + 1.15, pos.getZ() + 0.5, 5, 0.3, 0.3, 0.3, 0.03);
@@ -440,20 +762,23 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
                 } else {
                     Containers.dropItemStack(sl, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, result);
                 }
-                sl.playSound(null, pos, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.BLOCKS, 0.75f, 1.25f);
+                be.emitCraftingCompleteSound(sl, pos, k);
             }
             be.activeRecipeId = "";
             be.craftProgress = 0;
             be.craftTotalTicks = 0;
+            be.powerStalled = false;
             be.syncToClient();
         }
     }
 
     private void finishGachaRoll(ServerLevel sl) {
         int[] tiers = (pendingTiers != null && pendingTiers.length > 0) ? pendingTiers : new int[]{gachaTierColor};
+        int maxTier = Math.max(1, gachaTierColor);
         Player roller = gachaRoller != null ? sl.getServer().getPlayerList().getPlayer(gachaRoller) : null;
         PlayerArsenalData pdata = roller != null ? PlayerArsenalData.get(roller) : null;
         for (int t : tiers) {
+            if (t > maxTier) maxTier = t;
             int tierTarget = t == 3 ? 2 : (t == 2 ? 1 : 0);
             List<ArsenalSpec> pool = ArsenalCatalog.byTrack(ArsenalTrack.PHASE999).stream()
                     .filter(s -> s.kind() != ArsenalSpec.Kind.FACILITY && s.kind() != ArsenalSpec.Kind.MATERIAL && s.tier().level == tierTarget)
@@ -472,9 +797,31 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         if (roller != null && pdata != null) {
             PlayerArsenalData.saveToPlayer(roller);
         }
-        sl.sendParticles(ParticleTypes.FIREWORK, worldPosition.getX() + 0.5, worldPosition.getY() + 1.8, worldPosition.getZ() + 0.5,
-                24, 0.4, 0.5, 0.4, 0.12);
-        sl.playSound(null, worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.9f, 1.35f);
+
+        Vec3 chutePos = Vec3.atBottomCenterOf(worldPosition).add(0, 1.35, 0);
+        if (maxTier >= 3) {
+            // GOLD / PITY JACKPOT (MK-II Curio)!
+            ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.GACHA_REVEAL_JACKPOT, 1.15f, 1.00f);
+            ArsenalSounds.playBlockAt(sl, chutePos.add(0, 0.5, 0), ArsenalSounds.BABYLON_GATE_CHIME, 0.85f, 1.12f);
+            ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", chutePos, chutePos.add(0, 0.4, 0), 3.4f, 22, 0xFFD24A, 0xFFF6B8);
+            sl.sendParticles(ParticleTypes.FIREWORK, chutePos.x, chutePos.y + 0.45, chutePos.z, 36, 0.5, 0.6, 0.5, 0.14);
+        } else if (maxTier == 2) {
+            // PURPLE (MK-I Curio)!
+            ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.GACHA_REVEAL_STANDARD, 1.02f, 1.18f);
+            ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.58f, 1.36f);
+            ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", chutePos, chutePos, 2.5f, 18, 0xC65BFF, 0x8CE8FF);
+            sl.sendParticles(ParticleTypes.FIREWORK, chutePos.x, chutePos.y + 0.45, chutePos.z, 22, 0.4, 0.5, 0.4, 0.11);
+        } else {
+            // CYAN / BLUE (MK-0 Curio)
+            ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.GACHA_REVEAL_STANDARD, 0.92f, 1.00f);
+            sl.sendParticles(ParticleTypes.FIREWORK, chutePos.x, chutePos.y + 0.45, chutePos.z, 14, 0.35, 0.4, 0.35, 0.08);
+        }
+
+        if (tiers.length > 1) {
+            this.gachaPostCascadeTick = 0;
+            this.gachaPostCascadeTier = maxTier;
+        }
+
         pendingTiers = null;
         gachaRoller = null;
         activeRecipeId = "";

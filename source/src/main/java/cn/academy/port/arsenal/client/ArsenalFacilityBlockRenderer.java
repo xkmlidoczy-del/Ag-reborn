@@ -39,12 +39,17 @@ public final class ArsenalFacilityBlockRenderer extends GeoBlockRenderer<Arsenal
 
     public ArsenalFacilityBlockRenderer(BlockEntityRendererProvider.Context ctx) {
         super(ArsenalGeoModels.facilityModel());
+        addRenderLayer(new ArsenalGlassLayer<>(this));
         addRenderLayer(new ArsenalGlowingLayer<>(this));
     }
 
     @Override
     public RenderType getRenderType(ArsenalFacilityBlockEntity animatable, ResourceLocation texture,
                                     MultiBufferSource bufferSource, float partialTick) {
+        ArsenalSpec spec = ArsenalCatalog.get(animatable.kind().id);
+        if (spec != null && spec.translucentModel() && !ArsenalPbrMaterials.isPbrActive()) {
+            return RenderType.entityTranslucent(texture);
+        }
         return ArsenalPbrMaterials.entityCutout(texture);
     }
 

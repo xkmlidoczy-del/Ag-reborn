@@ -36,13 +36,14 @@ public final class ArsenalEntityRenderers {
         public ProjectileRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, ArsenalGeoModels.dynamicByVisualId(ArsenalProjectileEntity::visualItemId, "coil_pistol"));
             this.shadowRadius = 0.2f;
+            addRenderLayer(new ArsenalGlassLayer<>(this));
             addRenderLayer(new ArsenalGlowingLayer<>(this));
         }
 
         @Override
         public RenderType getRenderType(ArsenalProjectileEntity animatable, ResourceLocation texture,
                                         MultiBufferSource bufferSource, float partialTick) {
-            return RenderType.entityCutoutNoCull(texture);
+            return ArsenalPbrMaterials.entityCutout(texture);
         }
 
         @Override
@@ -183,42 +184,32 @@ public final class ArsenalEntityRenderers {
                 }
                 case "ascalon_wave", "zanpakuto_wave", "master_beam", "moon_wave" -> {
                     int outerRgb = switch (beh) {
-                        case "zanpakuto_wave" -> 0xFF2848;
-                        case "master_beam" -> 0x48D8FF;
-                        case "moon_wave" -> 0x62E6FF;
-                        default -> 0xFFD868;
+                        case "zanpakuto_wave" -> 0xFF2244;
+                        case "master_beam" -> 0x3CE8FF;
+                        case "moon_wave" -> 0x5CE6FF;
+                        default -> 0xFFD44A;
                     };
-                    int coreRgb = "zanpakuto_wave".equals(beh) ? 0x1A0610 : 0xF0FCFF;
-                    int r1 = (outerRgb >> 16) & 0xFF, g1 = (outerRgb >> 8) & 0xFF, b1 = outerRgb & 0xFF;
-                    int r2 = (coreRgb >> 16) & 0xFF, g2 = (coreRgb >> 8) & 0xFF, b2 = coreRgb & 0xFF;
-
+                    int coreRgb = "zanpakuto_wave".equals(beh) ? 0xFF7A96 : 0xF5FEFF;
                     poseStack.pushPose();
-                    poseStack.translate(0.0, 0.25, 0.0);
+                    poseStack.translate(0.0, 0.28, 0.0);
                     float yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
                     poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
                     if ("zanpakuto_wave".equals(beh)) {
-                        poseStack.mulPose(Axis.ZP.rotationDegrees(72.0f)); // vertical/diagonal Getsuga crescent!
+                        poseStack.mulPose(Axis.ZP.rotationDegrees(72.0f));
+                    } else if ("ascalon_wave".equals(beh)) {
+                        poseStack.mulPose(Axis.ZP.rotationDegrees(-24.0f));
                     }
                     Matrix4f mat = poseStack.last().pose();
-                    int segs = 10;
-                    float span = "moon_wave".equals(beh) ? 1.55f : 1.25f;
-                    Vec3[] arc = new Vec3[segs + 1];
-                    for (int i = 0; i <= segs; i++) {
-                        double ang = -Math.PI * 0.42 + (Math.PI * 0.84 * i) / segs;
-                        arc[i] = new Vec3(Math.sin(ang) * span, 0.0, Math.cos(ang) * 0.65 - 0.25);
-                    }
-                    VertexConsumer outerVc = bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureTranslucentLayer());
-                    for (int i = 0; i < segs; i++) {
-                        float taper = Mth.sin((float) Math.PI * ((i + 0.5f) / segs));
-                        ArsenalWorldVfxRenderer.emitShaderTube(outerVc, mat, arc[i], arc[i + 1],
-                                0.05f + 0.16f * taper, r1, g1, b1, Math.round(210 * fade));
-                    }
-                    VertexConsumer coreVc = bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureAdditiveLayer());
-                    for (int i = 0; i < segs; i++) {
-                        float taper = Mth.sin((float) Math.PI * ((i + 0.5f) / segs));
-                        ArsenalWorldVfxRenderer.emitShaderTube(coreVc, mat, arc[i], arc[i + 1],
-                                0.025f + 0.075f * taper, r2, g2, b2, Math.round(235 * fade));
-                    }
+                    float radius = "moon_wave".equals(beh) ? 1.65f : 1.38f;
+                    Vec3 center = new Vec3(0, 0, -radius * 0.55);
+                    Vec3 fwd = new Vec3(0, 0, 1);
+                    Vec3 up = new Vec3(0, 1, 0);
+                    ArsenalWorldVfxRenderer.emitSlashRibbonArc(
+                            bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureTranslucentLayer()),
+                            mat, center, fwd, up, radius, 2.35f, radius * 0.48f, 24, outerRgb, 0.90f * fade);
+                    ArsenalWorldVfxRenderer.emitSlashRibbonArc(
+                            bufferSource.getBuffer(ArsenalWorldVfxRenderer.pureAdditiveLayer()),
+                            mat, center, fwd, up, radius * 1.02f, 2.20f, radius * 0.24f, 24, coreRgb, 0.96f * fade);
                     poseStack.popPose();
                     yield true;
                 }
@@ -231,6 +222,7 @@ public final class ArsenalEntityRenderers {
         public FieldRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, ArsenalGeoModels.dynamicByVisualId(ArsenalFieldEntity::visualItemId, "plastic_chair"));
             this.shadowRadius = 0.35f;
+            addRenderLayer(new ArsenalGlassLayer<>(this));
             addRenderLayer(new ArsenalGlowingLayer<>(this));
         }
 
@@ -245,10 +237,11 @@ public final class ArsenalEntityRenderers {
         public RenderType getRenderType(ArsenalFieldEntity animatable, ResourceLocation texture,
                                         MultiBufferSource bufferSource, float partialTick) {
             String kind = animatable.fieldKind();
-            if ("portal_blue".equals(kind) || "portal_orange".equals(kind) || "cube999_bubble".equals(kind)) {
+            if (("portal_blue".equals(kind) || "portal_orange".equals(kind) || "cube999_bubble".equals(kind))
+                    && !ArsenalPbrMaterials.isPbrActive()) {
                 return RenderType.entityTranslucent(texture);
             }
-            return RenderType.entityCutoutNoCull(texture);
+            return ArsenalPbrMaterials.entityCutout(texture);
         }
 
         @Override
@@ -398,13 +391,14 @@ public final class ArsenalEntityRenderers {
         public CompanionRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, ArsenalGeoModels.dynamicByVisualId(ArsenalCompanionEntity::visualItemId, "cleaner_drone"));
             this.shadowRadius = 0.45f;
+            addRenderLayer(new ArsenalGlassLayer<>(this));
             addRenderLayer(new ArsenalGlowingLayer<>(this));
         }
 
         @Override
         public RenderType getRenderType(ArsenalCompanionEntity animatable, ResourceLocation texture,
                                         MultiBufferSource bufferSource, float partialTick) {
-            return RenderType.entityCutoutNoCull(texture);
+            return ArsenalPbrMaterials.entityCutout(texture);
         }
     }
 

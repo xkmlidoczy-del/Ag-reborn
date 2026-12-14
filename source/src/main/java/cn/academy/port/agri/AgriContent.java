@@ -56,7 +56,8 @@ public final class AgriContent {
                     .mapColor(MapColor.METAL)
                     .strength(2.2f, 4.0f)
                     .sound(SoundType.METAL)
-                    .lightLevel(state -> state.getValue(HydroponicPlanterBlock.LIT) ? 10 : 4)));
+                    .lightLevel(state -> state.getValue(HydroponicPlanterBlock.LIT) ? 10 : 4)
+                    .noOcclusion()));
 
     public static final DeferredItem<BlockItem> HYDROPONIC_PLANTER_ITEM =
             ITEMS.registerSimpleBlockItem(HYDROPONIC_PLANTER);
@@ -81,7 +82,8 @@ public final class AgriContent {
                     .mapColor(MapColor.METAL)
                     .strength(2.4f, 4.0f)
                     .sound(SoundType.METAL)
-                    .lightLevel(state -> state.getValue(InductionCookerBlock.LIT) ? 9 : 0)));
+                    .lightLevel(state -> state.getValue(InductionCookerBlock.LIT) ? 9 : 0)
+                    .noOcclusion()));
     public static final DeferredItem<BlockItem> INDUCTION_COOKER_ITEM = ITEMS.registerSimpleBlockItem(INDUCTION_COOKER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InductionCookerBlockEntity>> INDUCTION_COOKER_BE =
             BLOCK_ENTITIES.register(

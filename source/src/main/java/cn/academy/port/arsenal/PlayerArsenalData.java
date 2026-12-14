@@ -46,6 +46,7 @@ public final class PlayerArsenalData {
     public SavedAnchor anywhereTarget;
     public final NonNullList<ItemStack> spatialCase = NonNullList.withSize(SPATIAL_CASE_SLOTS, ItemStack.EMPTY);
     public final NonNullList<ItemStack> dimensionPocket = NonNullList.withSize(DIMENSION_POCKET_SLOTS, ItemStack.EMPTY);
+    public final NonNullList<ItemStack> babylonVault = NonNullList.withSize(DIMENSION_POCKET_SLOTS, ItemStack.EMPTY);
     public boolean pocketAutoFeed = true;
     public final Deque<TimeSnapshot> timeSnapshots = new ArrayDeque<>();
     public final Map<String, Long> rescueCooldowns = new HashMap<>();
@@ -161,6 +162,7 @@ public final class PlayerArsenalData {
 
         root.put("SpatialCase", saveInventory(spatialCase, registries));
         root.put("DimensionPocket", saveInventory(dimensionPocket, registries));
+        root.put("BabylonVault", saveInventory(babylonVault, registries));
         root.putBoolean("PocketAutoFeed", pocketAutoFeed);
         root.putDouble("Shield", shield);
         root.putDouble("MaxShield", maxShield);
@@ -193,6 +195,7 @@ public final class PlayerArsenalData {
         }
         loadInventory(root.getList("SpatialCase", Tag.TAG_COMPOUND), spatialCase, registries);
         loadInventory(root.getList("DimensionPocket", Tag.TAG_COMPOUND), dimensionPocket, registries);
+        loadInventory(root.getList("BabylonVault", Tag.TAG_COMPOUND), babylonVault, registries);
         pocketAutoFeed = !root.contains("PocketAutoFeed") || root.getBoolean("PocketAutoFeed");
         shield = root.getDouble("Shield");
         maxShield = root.getDouble("MaxShield");

@@ -49,6 +49,33 @@ public class ArsenalGeoItem extends Item implements GeoItem {
     private static final Set<String> MINING_TOOL_IDS = Set.of(
             "sonic_pick", "plasma_drill", "laser_multitool", "phase_deconstructor", "hf_saw", "midas_pick", "red_crowbar"
     );
+    private static final Set<String> MELEE_WEAPON_IDS = Set.of(
+            "sonic_pick", "plasma_drill", "laser_multitool", "phase_deconstructor", "hf_saw",
+            "arc_baton", "kihara_gauntlet", "hf_katana", "phase_cleaver", "riot_shield",
+            "midas_pick", "gale_sickle", "shichiten_blade", "blasting_rod", "ascalon_sword",
+            "frying_pan", "rubber_chicken", "red_brick", "eng_wrench", "red_crowbar",
+            "funny_shield", "lightsaber", "zanpakuto", "chaos_blades", "master_sword",
+            "vibranium_shield", "rebellion_sword", "psi_blades", "mjolnir", "dark_moon_gs",
+            "hiraishin_kunai", "excalibur"
+    );
+    private static final java.util.Map<String, Integer> MULTI_MODE_COUNTS = java.util.Map.ofEntries(
+            java.util.Map.entry("plasma_drill", 2),
+            java.util.Map.entry("laser_multitool", 3),
+            java.util.Map.entry("agr_beam", 3),
+            java.util.Map.entry("holo_builder", 3),
+            java.util.Map.entry("spatial_case", 4),
+            java.util.Map.entry("rune_stylus", 3),
+            java.util.Map.entry("alchemy_architect", 2),
+            java.util.Map.entry("original_grimoire", 3),
+            java.util.Map.entry("alchemy_watch", 3),
+            java.util.Map.entry("dragon_radar", 3),
+            java.util.Map.entry("shinobi_arm", 3),
+            java.util.Map.entry("lightsaber", 4),
+            java.util.Map.entry("elder_wand", 4),
+            java.util.Map.entry("gate_of_babylon", 2),
+            java.util.Map.entry("dark_moon_gs", 2),
+            java.util.Map.entry("excalibur", 2)
+    );
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private final ArsenalSpec spec;
@@ -70,7 +97,7 @@ public class ArsenalGeoItem extends Item implements GeoItem {
             return props.stacksTo(16);
         }
         Properties p = props.stacksTo(1);
-        if (spec.baseDamage() > 20.0) {
+        if (spec.baseDamage() > 20.0 && MELEE_WEAPON_IDS.contains(spec.id())) {
             double melee = Math.min(ArsenalBalanceCap.tierDamageCap(spec.tier()), Math.max(4.0, spec.baseDamage() * 0.65));
             p = p.attributes(ItemAttributeModifiers.builder()
                     .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(
@@ -138,6 +165,15 @@ public class ArsenalGeoItem extends Item implements GeoItem {
             }
         }
         return super.mineBlock(stack, level, state, pos, entity);
+    }
+
+    @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity, InteractionHand hand) {
+        if (!entity.level().isClientSide && entity.level() instanceof ServerLevel sl
+                && MELEE_WEAPON_IDS.contains(spec.id()) && !MINING_TOOL_IDS.contains(spec.id())) {
+            cn.academy.port.arsenal.ArsenalSoundChoreographer.onWeaponSwing(sl, entity, stack, spec);
+        }
+        return false;
     }
 
     @Override
@@ -259,12 +295,23 @@ public class ArsenalGeoItem extends Item implements GeoItem {
         };
         tooltip.add(Component.literal("[" + spec.tier().badge + " · " + spec.track().label + "]").withStyle(tierFmt));
         tooltip.add(Component.translatable("tooltip.academy.arsenal." + spec.id()).withStyle(ChatFormatting.GRAY));
+        Integer modes = MULTI_MODE_COUNTS.get(spec.id());
+        if (modes != null && modes > 1) {
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.hint.mode_switch",
+                    getMode(stack, modes) + 1, modes).withStyle(ChatFormatting.YELLOW));
+        }
+        if (SHIELD_GUARD_IDS.contains(spec.id())) {
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.hint.parry_guard")
+                    .withStyle(ChatFormatting.BLUE));
+        }
         if (spec.baseDamage() > 0 && spec.kind() != ArsenalSpec.Kind.MATERIAL) {
-            tooltip.add(Component.literal(String.format("· 基准功率 D: %.0f  (该阶上限 ≤ %.0f | 全系封顶 T5 ≤ 9500)",
-                    Math.min(spec.baseDamage(), spec.tier().maxD), spec.tier().maxD)).withStyle(ChatFormatting.DARK_AQUA));
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.stat.power",
+                    String.format("%.0f", Math.min(spec.baseDamage(), spec.tier().maxD)),
+                    String.format("%.0f", spec.tier().maxD)).withStyle(ChatFormatting.DARK_AQUA));
         }
         if (spec.cooldownTicks() >= 20) {
-            tooltip.add(Component.literal(String.format("· 战术冷却: %.1f 秒", spec.cooldownTicks() / 20.0)).withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.stat.cooldown",
+                    String.format("%.1f", spec.cooldownTicks() / 20.0)).withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

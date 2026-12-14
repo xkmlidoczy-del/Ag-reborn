@@ -116,7 +116,8 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
             hurtTarget(owner, foe, dmg);
         }
         ArsenalPayloads.broadcastVfx(sl, "BABYLON_PILLAR_BURST", at, at.add(0, 7.5, 0), 3.6f, 24, 0xFFE866, 0xFFAC28);
-        sl.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.7f, 1.35f);
+        cn.academy.port.arsenal.ArsenalSounds.playAt(sl, at, cn.academy.port.arsenal.ArsenalSounds.EXCALIBUR_TORRENT, 0.78f, 1.32f);
+        cn.academy.port.arsenal.ArsenalSounds.playAt(sl, at, cn.academy.port.arsenal.ArsenalSounds.BABYLON_GATE_CHIME, 0.65f, 1.18f);
         discard();
     }
 
@@ -153,7 +154,11 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     setDeltaMovement(storedLaunchVel);
                     hasImpulse = true;
                     tickCount = 0;
-                    sl.playSound(null, blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.45f, 1.45f + (elementTag() * 0.1f));
+                    float elemPitch = 1.04f + (elementTag() * 0.08f) + (sl.random.nextFloat() * 0.06f);
+                    cn.academy.port.arsenal.ArsenalSounds.playAt(sl, position(), cn.academy.port.arsenal.ArsenalSounds.HOLY_BLADE_SLASH, 0.56f, elemPitch);
+                    if ((getId() & 1) == 0) {
+                        cn.academy.port.arsenal.ArsenalSounds.playAt(sl, position(), cn.academy.port.arsenal.ArsenalSounds.BABYLON_GATE_CHIME, 0.38f, 1.24f + (elementTag() * 0.07f));
+                    }
                 } else {
                     entityData.set(LAUNCH_DELAY, delay - 1);
                     Vec3 slide = storedLaunchVel.lengthSqr() > 1e-5 ? storedLaunchVel.normalize().scale(0.045) : Vec3.ZERO;
@@ -192,6 +197,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                         foe.invulnerableTime = 0;
                         hurtTarget(livingOwner, foe, dmg);
                     }
+                    cn.academy.port.arsenal.ArsenalSounds.playAt(sl, position(), cn.academy.port.arsenal.ArsenalSounds.CYBER_KATANA_SLASH, 0.46f, 1.34f);
                     sl.sendParticles(ParticleTypes.SWEEP_ATTACK, getX(), getY() + 0.3, getZ(), 2, 0.5, 0.2, 0.5, 0.0);
                 }
                 if (hoverTicks == 0) returning = true;
@@ -368,6 +374,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     hurtTarget(owner, target, dmg);
                     ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", target.position().add(0, 8, 0), target.position(),
                             2.5f, 18, 0x70E0FF, 0xFFFFFF);
+                    cn.academy.port.arsenal.ArsenalSounds.playAt(sl, target.position(), cn.academy.port.arsenal.ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.85f, 1.12f);
                     if (bouncesLeft > 0) {
                         bouncesLeft--;
                     } else {
@@ -394,6 +401,8 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     float mult = elem == 0 ? 1.15f : 1.0f;
                     float bdmg = ArsenalBalanceCap.clampDamage(tier, baseDamage * mult, owner, target);
                     hurtTarget(owner, target, bdmg);
+                    cn.academy.port.arsenal.ArsenalSounds.playAt(sl, target.position().add(0, 0.7, 0),
+                            cn.academy.port.arsenal.ArsenalSounds.CYBER_KATANA_SLASH, 0.58f, 1.12f + elem * 0.08f);
                     if (elem == 0) {
                         float sh = cn.academy.port.arsenal.compat.BioHumArsenalBridge.getHumShield(target);
                         if (sh > 0) cn.academy.port.arsenal.compat.BioHumArsenalBridge.setHumShield(target, Math.max(0f, sh - bdmg * 0.55f));
@@ -443,6 +452,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
             Vec3 hitAt = result.getLocation();
             setPos(hitAt.x, hitAt.y + 0.12, hitAt.z);
             setDeltaMovement(Vec3.ZERO);
+            cn.academy.port.arsenal.ArsenalSounds.playAt(sl, hitAt, cn.academy.port.arsenal.ArsenalSounds.ZEROONE_ARMOR_SNAP, 0.48f, 1.38f);
             sl.sendParticles(ParticleTypes.CRIT, hitAt.x, hitAt.y + 0.25, hitAt.z, 8, 0.2, 0.2, 0.2, 0.08);
         } else {
             discard();
@@ -494,6 +504,8 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 hurtTarget(owner, foe, dmg);
             }
             ArsenalPayloads.broadcastVfx(sl, "SINGULARITY_COLLAPSE", at, at.add(0, 1.5, 0), 6.5f, 50, 0x5AE0FF, 0x9C66FF);
+            cn.academy.port.arsenal.ArsenalSounds.playAt(sl, at, cn.academy.port.arsenal.ArsenalSounds.SPATIAL_CHRONOS_PULSE, 1.15f, 0.65f);
+            cn.academy.port.arsenal.ArsenalSounds.playAt(sl, at, cn.academy.port.arsenal.ArsenalSounds.ZEROONE_RISING_IMPACT, 0.85f, 0.72f);
         }
     }
 

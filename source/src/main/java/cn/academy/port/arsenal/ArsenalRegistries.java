@@ -123,6 +123,7 @@ public final class ArsenalRegistries {
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
         TABS.register(modBus);
+        ArsenalSounds.SOUNDS.register(modBus);
         ArsenalEntities.register(modBus);
         modBus.addListener(ArsenalPayloads::register);
 

@@ -2,6 +2,8 @@ package cn.academy.port.arsenal.item;
 
 import cn.academy.port.arsenal.ArsenalBalanceCap;
 import cn.academy.port.arsenal.ArsenalPayloads;
+import cn.academy.port.arsenal.ArsenalSoundChoreographer;
+import cn.academy.port.arsenal.ArsenalSounds;
 import cn.academy.port.arsenal.ArsenalSpec;
 import cn.academy.port.arsenal.compat.BioHumArsenalBridge;
 import cn.academy.port.arsenal.entity.ArsenalFieldEntity;
@@ -70,9 +72,14 @@ public final class MagicItemLogic {
                 }
                 ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(),
                         2.6f, 12, 0xE8F4FF, 0xFFD27A);
+                ArsenalSounds.playOn(sl, target, ArsenalSounds.CYBER_KATANA_SLASH, 0.86f, 1.18f);
+                if (attacker instanceof Player p) {
+                    ArsenalSoundChoreographer.schedulePlayerCue(sl, p, 3, "yuisen_echo", ArsenalSounds.CYBER_KATANA_SLASH, 0.52f, 1.54f);
+                }
             }
             case "ascalon_sword" -> {
                 // Acqua's Dragon-Slayer extra armor/shield break vs large/high-tier foes!
+                ArsenalSounds.playOn(sl, target, ArsenalSounds.HOLY_BLADE_SLASH, 0.90f, 0.76f);
                 boolean largeOrBoss = target.getBbHeight() >= 2.2f || target.getMaxHealth() >= 200.0f || BioHumArsenalBridge.getTierRank(target) >= 3;
                 if (largeOrBoss) {
                     float bonus = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * 0.35, attacker, target);
@@ -80,6 +87,10 @@ public final class MagicItemLogic {
                     if (attacker instanceof Player p) target.hurt(sl.damageSources().playerAttack(p), bonus);
                     ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.8f, 14, 0xFFD04A, 0xFFF7D6);
                     ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 3.0f, 14, 0xFFD04A, 0xFF8C2A);
+                    if (attacker instanceof Player p) {
+                        ArsenalSoundChoreographer.scheduleWorldCue(sl, p, 3, "ascalon_crush", target.position(),
+                                ArsenalSounds.EXCALIBUR_TORRENT, 0.65f, 1.32f);
+                    }
                 }
             }
             default -> {}
@@ -183,6 +194,9 @@ public final class MagicItemLogic {
                     foe.hurt(sl.damageSources().playerAttack(player), dmg);
                 }
                 ArsenalPayloads.broadcastVfx(sl, "GALE_CRESCENT", player.getEyePosition(), Vec3.atCenterOf(center), 3.5f, 18, 0x70FFD6, 0xFFE480);
+                ArsenalSounds.playOn(sl, player, ArsenalSounds.CYBER_KATANA_SLASH, 0.82f, 1.24f);
+                ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 3, "gale_sickle", Vec3.atCenterOf(center),
+                        ArsenalSounds.ZEROONE_KICK_VORTEX, 0.72f, 1.32f);
                 return true;
             }
             case "opila_seal" -> {
@@ -202,8 +216,11 @@ public final class MagicItemLogic {
                         foe.hurtMarked = true;
                     }
                     ArsenalPayloads.broadcastVfx(sl, "LOTUS_RING", player.position(), player.position().add(0, 1.5, 0), 5.5f, 24, 0xFFF6C4, 0x8AE0FF);
+                    ArsenalSounds.playOn(sl, player, ArsenalSounds.BABYLON_GATE_CHIME, 0.88f, 1.25f);
+                    ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3, "lotus_ring", ArsenalSounds.EXCALIBUR_TORRENT, 0.72f, 1.38f);
                 } else {
                     ScienceItemLogic.fireProjectile(sl, player, "lotus_wand", "lotus_bolt", spec, 1.95f, 60, 2);
+                    ArsenalSounds.playOn(sl, player, ArsenalSounds.BABYLON_GATE_CHIME, 0.72f, 1.42f);
                 }
                 return true;
             }
@@ -217,7 +234,7 @@ public final class MagicItemLogic {
                 }
                 ArsenalPayloads.broadcastVfx(sl, "NANASEN_WIRES", player.position().add(0, 1.1, 0),
                         player.position().add(player.getLookAngle().scale(4.5)).add(0, 1.1, 0), 5.0f, 16, 0xFFFFFF, 0x9AD8FF);
-                sl.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0f, 1.4f);
+                ArsenalSoundChoreographer.scheduleNanasenSlash(sl, player);
                 return true;
             }
             case "blasting_rod" -> {
@@ -242,7 +259,10 @@ public final class MagicItemLogic {
                     ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", foe.getBoundingBox().getCenter(), foe.getBoundingBox().getCenter().add(0, 1.2, 0), 1.6f + nextStacks * 0.4f, 18, 0xFF4238, 0xFFD858);
                 }
                 ArsenalPayloads.broadcastVfx(sl, "BLASTING_SHOCK", start, end, 2.2f, 20, 0xF5F2E8, 0xFFD858);
-                sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8f, 1.35f);
+                ArsenalSounds.playOn(sl, player, ArsenalSounds.BABYLON_GATE_CHIME, 0.86f, 1.35f);
+                ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 2, "blasting_rod", ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.94f, 1.16f);
+                ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 6, "blasting_rod", start.lerp(end, 0.5),
+                        ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.72f, 1.08f);
                 return true;
             }
             case "ground_shrink_talisman" -> {
@@ -275,9 +295,11 @@ public final class MagicItemLogic {
             }
             case "ascalon_sword" -> {
                 ScienceItemLogic.fireProjectile(sl, player, "ascalon_sword", "ascalon_wave", spec, 1.75f, 32, 4);
-                ArsenalPayloads.broadcastVfx(sl, "HOLY_EARTH_WAVE", player.position(),
-                        player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(12.0)), 2.2f, 24, 0xFFF6D6, 0x8AE0FF);
-                sl.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 0.8f, 1.25f);
+                Vec3 waveEnd = player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(12.0));
+                ArsenalPayloads.broadcastVfx(sl, "HOLY_EARTH_WAVE", player.position(), waveEnd, 2.2f, 24, 0xFFF6D6, 0x8AE0FF);
+                ArsenalSounds.playOn(sl, player, ArsenalSounds.HOLY_BLADE_SLASH, 0.98f, 0.76f);
+                ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 3, "ascalon_wave", player.position().lerp(waveEnd, 0.4),
+                        ArsenalSounds.EXCALIBUR_TORRENT, 0.92f, 1.18f);
                 return true;
             }
             case "original_grimoire" -> {
@@ -310,6 +332,8 @@ public final class MagicItemLogic {
         player.hurtMarked = true;
         player.fallDistance = 0.0f;
         ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", start.add(0, 1.0, 0), dest.add(0, 1.0, 0), 1.8f, 22, 0xFFEC98, 0xFF5A8A);
+        ArsenalSounds.playOn(sl, player, ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.88f, 1.28f);
+        ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3, "saint_burst", ArsenalSounds.HOLY_BLADE_SLASH, 0.92f, 1.12f);
         return true;
     }
 
@@ -332,7 +356,7 @@ public final class MagicItemLogic {
         int c1 = mode == 0 ? 0xFFF09E : (mode == 1 ? 0xFF5832 : 0x8AC8FF);
         int c2 = mode == 0 ? 0x8AE0FF : (mode == 1 ? 0xFFD25A : 0xE6A8FF);
         ArsenalPayloads.broadcastVfx(sl, "GRIMOIRE_PILLAR", target.add(0, 14.0, 0), target, (float) radius, 40, c1, c2);
-        sl.playSound(null, BlockPos.containing(target), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 1.0f, 1.15f);
+        ArsenalSoundChoreographer.scheduleOriginalGrimoireSpell(sl, player, target, mode);
     }
 
     private static void scribeGroundRune(ServerLevel sl, Player player, BlockPos pos, int mode) {

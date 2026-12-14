@@ -3,6 +3,8 @@ package cn.academy.port.arsenal.item;
 import cn.academy.port.arsenal.ArsenalBalanceCap;
 import cn.academy.port.arsenal.ArsenalPayloads;
 import cn.academy.port.arsenal.ArsenalRegistries;
+import cn.academy.port.arsenal.ArsenalSoundChoreographer;
+import cn.academy.port.arsenal.ArsenalSounds;
 import cn.academy.port.arsenal.ArsenalSpec;
 import cn.academy.port.arsenal.PlayerArsenalData;
 import cn.academy.port.arsenal.compat.BioHumArsenalBridge;
@@ -120,10 +122,19 @@ public final class ScienceItemLogic {
                 BioHumArsenalBridge.applyKiharaPullbackPierce(attacker, target, dmg);
                 ArsenalPayloads.broadcastVfx(sl, "KIHARA_VECTOR_RIPPLE", target.getBoundingBox().getCenter(),
                         target.getBoundingBox().getCenter().add(0, 1.0, 0), 2.2f, 16, 0xBA5CFF, 0xE8AFFF);
+                ArsenalSounds.playOn(sl, target, ArsenalSounds.ZEROONE_ARMOR_SNAP, 0.88f, 0.78f);
+                if (attacker instanceof Player p) {
+                    ArsenalSoundChoreographer.scheduleWorldCue(sl, p, 3, "kihara_rupture", target.position().add(0, 0.8, 0),
+                            ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.85f, counterWindow ? 1.42f : 1.22f);
+                }
             }
             case "hf_katana" -> {
                 ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(),
                         target.getBoundingBox().getCenter(), 2.4f, 12, 0xFF4460, 0x96E1FF);
+                ArsenalSounds.playOn(sl, target, ArsenalSounds.CYBER_KATANA_SLASH, 0.88f, 1.28f);
+                if (attacker instanceof Player p) {
+                    ArsenalSoundChoreographer.schedulePlayerCue(sl, p, 4, "hf_echo", ArsenalSounds.CYBER_KATANA_SLASH, 0.46f, 1.72f);
+                }
             }
             case "phase_cleaver" -> performPhaseCleaverSlash(sl, attacker, spec);
             default -> {}
@@ -401,7 +412,11 @@ public final class ScienceItemLogic {
             case "coil_pistol" -> {
                 boolean stun = player.isShiftKeyDown();
                 fireProjectile(sl, player, "coil_pistol", stun ? "coil_stun" : "coil_bolt", spec, 2.2f, 50, 0);
-                if (stun) player.getCooldowns().addCooldown(stack.getItem(), 35);
+                ArsenalSounds.playOn(sl, player, ArsenalSounds.PULSE_HELIX_FIRE, 0.76f, stun ? 0.92f : 1.28f);
+                if (stun) {
+                    ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 2, "coil_stun", ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.52f, 1.55f);
+                    player.getCooldowns().addCooldown(stack.getItem(), 35);
+                }
                 return true;
             }
             case "nitrogen_bomb" -> {
@@ -415,7 +430,8 @@ public final class ScienceItemLogic {
             }
             case "singularity_cannon" -> {
                 fireProjectile(sl, player, "singularity_cannon", "singularity_orb", spec, 1.15f, 100, 0);
-                sl.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.9f, 1.2f);
+                ArsenalSounds.playOn(sl, player, ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.96f, 0.86f);
+                ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3, "singularity_fire", ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.84f, 0.68f);
                 return true;
             }
             case "kihara_gauntlet" -> {
@@ -464,6 +480,8 @@ public final class ScienceItemLogic {
         player.fallDistance = 0.0f;
         ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.position().add(0, 1, 0),
                 player.position().add(dir.scale(3.0)).add(0, 1, 0), 1.4f, 18, 0x4AD8FF, 0xFFE27A);
+        ArsenalSounds.playOn(sl, player, ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.80f, 1.35f);
+        ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3, "vector_dash", ArsenalSounds.ZEROONE_KICK_VORTEX, 0.72f, 1.18f);
         return true;
     }
 
@@ -483,7 +501,9 @@ public final class ScienceItemLogic {
     }
 
     public static boolean fireAaaHeavySalvo(ServerLevel sl, Player player, ArsenalSpec spec) {
+        ArsenalSounds.playOn(sl, player, ArsenalSounds.ZEROONE_ARMOR_SNAP, 0.95f, 0.82f);
         fireFiveOverRailgun(sl, player, spec);
+        int podIdx = 0;
         for (int i = -2; i <= 2; i++) {
             if (i == 0) continue;
             var proj = ArsenalEntities.PROJECTILE.get().create(sl);
@@ -493,6 +513,9 @@ public final class ScienceItemLogic {
             proj.configure(player, "aaa_exosuit", "pulse_missile", spec.tier(), (float) (spec.baseDamage() * 0.35), 70, 0);
             proj.setDeltaMovement(dir.scale(2.1));
             sl.addFreshEntity(proj);
+            ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3 + podIdx * 2, "aaa_salvo",
+                    ArsenalSounds.PULSE_HELIX_FIRE, 0.74f, 0.96f + podIdx * 0.08f);
+            podIdx++;
         }
         return true;
     }
@@ -518,7 +541,7 @@ public final class ScienceItemLogic {
                 foe.hurt(sl.damageSources().playerAttack(player), dmg);
             }
         }
-        sl.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.85f, 1.45f);
+        ArsenalSoundChoreographer.scheduleFiveOverRailgun(sl, player, start, look);
         ArsenalPayloads.broadcastVfx(sl, "RAILGUN_CONES", start.add(look.scale(0.8)), end, 1.8f, 24, 0x48D4FF, 0xFF9638);
     }
 
@@ -539,7 +562,7 @@ public final class ScienceItemLogic {
         if (severed > 0 && attacker instanceof Player p) {
             p.displayClientMessage(Component.literal("§b[相位巨剑] 已斩断 " + severed + " 处高维领域锚点/支流！"), true);
         }
-        sl.playSound(null, attacker.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0f, 0.75f);
+        ArsenalSoundChoreographer.schedulePhaseCleaverSlash(sl, attacker, start.lerp(end, 0.5));
         ArsenalPayloads.broadcastVfx(sl, "PHASE_SLASH_SCAR", start, end, 3.2f, 80, 0x7AE8FF, 0xFFD966);
     }
 

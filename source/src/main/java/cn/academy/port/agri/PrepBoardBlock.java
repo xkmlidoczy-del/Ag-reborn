@@ -4,7 +4,10 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -32,7 +35,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class PrepBoardBlock extends HorizontalDirectionalBlock {
     public static final MapCodec<PrepBoardBlock> CODEC = simpleCodec(PrepBoardBlock::new);
-    private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 2, 15);
+    private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 3.2, 15);
 
     public PrepBoardBlock(Properties properties) {
         super(properties);
@@ -57,6 +60,13 @@ public final class PrepBoardBlock extends HorizontalDirectionalBlock {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        tooltip.add(Component.translatable("tooltip.academy.prep_board").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.academy.prep_board.usage").withStyle(ChatFormatting.YELLOW));
     }
 
     @Override

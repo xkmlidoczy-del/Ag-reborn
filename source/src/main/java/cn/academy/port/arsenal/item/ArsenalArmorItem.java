@@ -196,11 +196,18 @@ public class ArsenalArmorItem extends ArmorItem implements GeoItem {
         tooltip.add(Component.translatable("tooltip.academy.arsenal." + spec.id()).withStyle(ChatFormatting.GRAY));
         double drPct = damageReductionFraction(spec.id()) * 100.0;
         if (drPct > 0 || spec.bonusShield() > 0) {
-            tooltip.add(Component.literal(String.format("· 穿戴增益: 独立减伤 %.0f%% | AIM护盾 +%.0f (EHP上限≤%.0f)",
-                    drPct, spec.bonusShield(), spec.tier().maxEhp)).withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.armor.stats",
+                    String.format("%.0f", drPct),
+                    String.format("%.0f", spec.bonusShield()),
+                    String.format("%.0f", spec.tier().maxEhp)).withStyle(ChatFormatting.AQUA));
         }
         if (hasActiveUltimate(spec.id())) {
-            tooltip.add(Component.literal("· 穿戴后按 [V] 键释放装甲主动大招").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.armor.ultimate").withStyle(ChatFormatting.YELLOW));
+        }
+        if ("kamen_belt".equals(spec.id())) {
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.armor.henshin").withStyle(ChatFormatting.GREEN));
+        } else if ("slippers".equals(spec.id())) {
+            tooltip.add(Component.translatable("tooltip.academy.arsenal.armor.slippers_throw").withStyle(ChatFormatting.YELLOW));
         }
     }
 

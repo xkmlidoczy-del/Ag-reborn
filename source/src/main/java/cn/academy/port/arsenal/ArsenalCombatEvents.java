@@ -51,11 +51,13 @@ public final class ArsenalCombatEvents {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        ArsenalSoundChoreographer.clearPlayer(event.getEntity().getUUID());
         PlayerArsenalData.saveAndEvict(event.getEntity());
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        ArsenalSoundChoreographer.clearAll();
         for (ServerPlayer sp : event.getServer().getPlayerList().getPlayers()) {
             PlayerArsenalData.saveToPlayer(sp);
         }
@@ -66,6 +68,7 @@ public final class ArsenalCombatEvents {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
         if (player.level().isClientSide || !(player.level() instanceof ServerLevel sl)) return;
+        ArsenalSoundChoreographer.tickPlayer(sl, player);
         long now = sl.getGameTime();
         var data = PlayerArsenalData.get(player);
 
@@ -567,7 +570,7 @@ public final class ArsenalCombatEvents {
                         event.setNewDamage(bonus);
                         ArsenalPayloads.broadcastVfx(atkSl, "SHOCKWAVE_RING", victim.position(),
                                 victim.position().add(0, 0.5, 0), 3.0f, 18, 0xD8F624, 0xFF2838);
-                        atkSl.playSound(null, victim.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.65f, 1.55f);
+                        ArsenalSounds.playAt(atkSl, victim.position().add(0, 0.6, 0), ArsenalSounds.ZEROONE_RISING_IMPACT, 0.88f, 1.12f);
                     }
                 }
             }

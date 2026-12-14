@@ -313,7 +313,7 @@ public final class ArsenalRecipeRegistry {
         if (current == FacilityKind.PHASE_REPLICATOR && required == FacilityKind.AIM_ASSEMBLY_MATRIX) return true;
         if (current == FacilityKind.TREE_DIAGRAM_FORGE && (required == FacilityKind.PHASE_REPLICATOR || required == FacilityKind.AIM_ASSEMBLY_MATRIX)) return true;
         if (current == FacilityKind.ASTRAL_RITUAL_ALTAR && (required == FacilityKind.RUNE_SCRIBE_DESK || required == FacilityKind.ALCHEMY_ASTROLABE)) return true;
-        return current == FacilityKind.SEPHIROTH_FORGE && (required == FacilityKind.ASTRAL_RITUAL_ALTAR || required == FacilityKind.RUNE_SCRIBE_DESK);
+        return current == FacilityKind.SEPHIROTH_FORGE && (required == FacilityKind.ASTRAL_RITUAL_ALTAR || required == FacilityKind.ALCHEMY_ASTROLABE || required == FacilityKind.RUNE_SCRIBE_DESK);
     }
 
     public static StationRecipe byOutput(String outputId) {

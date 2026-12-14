@@ -140,6 +140,10 @@ public final class CityGoods {
                 tooltip.add(Component.translatable("academy.city_food.tip.overload", buff.overloadRelief())
                         .withStyle(ChatFormatting.GREEN));
             }
+            var effectHolder = resolveEffect(buff.effectKey());
+            int secs = Math.max(1, buff.durationTicks() / 20);
+            tooltip.add(Component.translatable("academy.city_food.tip.buff",
+                    effectHolder.value().getDisplayName(), secs).withStyle(ChatFormatting.GOLD));
         }
     }
     private static final class CityGuideItem extends Item {

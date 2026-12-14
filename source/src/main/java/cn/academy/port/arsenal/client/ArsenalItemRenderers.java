@@ -1,10 +1,13 @@
 package cn.academy.port.arsenal.client;
 
 import cn.academy.port.arsenal.ArsenalCatalog;
+import cn.academy.port.arsenal.ArsenalRegistries;
 import cn.academy.port.arsenal.ArsenalSpec;
 import cn.academy.port.arsenal.item.ArsenalArmorItem;
 import cn.academy.port.arsenal.item.ArsenalGeoBlockItem;
 import cn.academy.port.arsenal.item.ArsenalGeoItem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -13,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -24,7 +28,10 @@ import software.bernie.geckolib.renderer.GeoItemRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 
 /**
- * 3D GeckoLib Item & Wearable Exosuit/Armor renderers with selective AutoGlowing _emissive layers.
+ * 3D GeckoLib Item & Wearable Exosuit/Armor renderers:
+ * - Preserves LabPBR 1.3 metallic/normal shading on translucent items via dual-pass {@link ArsenalGlassLayer}.
+ * - Suppresses duplicate in-hand Stealth Box rendering while already wearing Stealth Box on CHEST.
+ * - Enables full-body multi-bone visibility for full rigs including Dark-Matter Six-Wing Rig.
  */
 public final class ArsenalItemRenderers {
     private ArsenalItemRenderers() {}
@@ -46,6 +53,9 @@ public final class ArsenalItemRenderers {
             super(ArsenalGeoModels.forSpec(spec));
             this.itemId = spec.id();
             this.translucent = spec.translucentModel();
+            if (this.translucent) {
+                addRenderLayer(new ArsenalGlassLayer<>(this));
+            }
             addRenderLayer(new ArsenalGlowingLayer<>(this));
             if (ArsenalEnergyRenderHelper.isEnergyItem(this.itemId)) {
                 addRenderLayer(new EnergyBladeLayer<>(this));
@@ -53,7 +63,27 @@ public final class ArsenalItemRenderers {
         }
 
         @Override
-        public void renderCubesOfBone(com.mojang.blaze3d.vertex.PoseStack poseStack, GeoBone bone,
+        public void renderByItem(ItemStack stack, ItemDisplayContext transformType, PoseStack poseStack,
+                                 MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+            if ("stealth_box".equals(this.itemId) && isHandPerspective(transformType)) {
+                Player localPlayer = Minecraft.getInstance().player;
+                if (localPlayer != null && localPlayer.getItemBySlot(EquipmentSlot.CHEST)
+                        .is(ArsenalRegistries.item("stealth_box"))) {
+                    return;
+                }
+            }
+            super.renderByItem(stack, transformType, poseStack, bufferSource, packedLight, packedOverlay);
+        }
+
+        private static boolean isHandPerspective(ItemDisplayContext ctx) {
+            return ctx == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                    || ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                    || ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                    || ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        }
+
+        @Override
+        public void renderCubesOfBone(PoseStack poseStack, GeoBone bone,
                                       com.mojang.blaze3d.vertex.VertexConsumer buffer,
                                       int packedLight, int packedOverlay, int colour) {
             if (ArsenalEnergyRenderHelper.shouldSkipOpaqueBone(itemId, bone.getName())) {
@@ -69,7 +99,7 @@ public final class ArsenalItemRenderers {
         @Override
         public RenderType getRenderType(T animatable, ResourceLocation texture,
                                         MultiBufferSource bufferSource, float partialTick) {
-            if (translucent) {
+            if (translucent && !ArsenalPbrMaterials.isPbrActive()) {
                 return RenderType.entityTranslucent(texture);
             }
             return ArsenalPbrMaterials.entityCutout(texture);
@@ -82,7 +112,7 @@ public final class ArsenalItemRenderers {
         }
 
         @Override
-        public void renderForBone(com.mojang.blaze3d.vertex.PoseStack poseStack, T animatable, GeoBone bone,
+        public void renderForBone(PoseStack poseStack, T animatable, GeoBone bone,
                                   RenderType renderType, MultiBufferSource bufferSource,
                                   com.mojang.blaze3d.vertex.VertexConsumer buffer, float partialTick,
                                   int packedLight, int packedOverlay) {
@@ -106,7 +136,11 @@ public final class ArsenalItemRenderers {
             String id = spec.id();
             this.fullBodySuit = "aaa_exosuit".equals(id)
                     || "powered_suit".equals(id)
-                    || "saint_regalia".equals(id);
+                    || "saint_regalia".equals(id)
+                    || "dm_wings_rig".equals(id);
+            if (this.translucent) {
+                addRenderLayer(new ArsenalGlassLayer<>(this));
+            }
             addRenderLayer(new ArsenalGlowingLayer<>(this));
         }
 
@@ -122,7 +156,7 @@ public final class ArsenalItemRenderers {
         @Override
         public RenderType getRenderType(ArsenalArmorItem animatable, ResourceLocation texture,
                                         MultiBufferSource bufferSource, float partialTick) {
-            if (translucent) {
+            if (translucent && !ArsenalPbrMaterials.isPbrActive()) {
                 return RenderType.entityTranslucent(texture);
             }
             return ArsenalPbrMaterials.entityCutout(texture);

@@ -61,6 +61,7 @@ public final class ArsenalClientInit {
         NeoForge.EVENT_BUS.addListener(ArsenalWorldVfxRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(UnderLineHudOverlay::onRenderGui);
         NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onRenderPlayerPre);
+        NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onRenderHand);
         NeoForge.EVENT_BUS.addListener(ArsenalHandPoseHandler::onRenderPlayerPre);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             ArsenalWorldVfxRenderer.clearAll();
@@ -84,6 +85,7 @@ public final class ArsenalClientInit {
     @SubscribeEvent
     public static void registerShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
         ArsenalPbrMaterials.registerShaders(event);
+        ArsenalWorldVfxRenderer.registerShaders(event);
     }
 
     @SubscribeEvent
