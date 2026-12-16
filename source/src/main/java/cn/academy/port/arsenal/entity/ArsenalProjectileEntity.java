@@ -186,7 +186,6 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 return;
             }
 
-            // Rebellion Round-Trip hovering buzzsaw
             if ("rebellion_spin".equals(beh) && hoverTicks > 0) {
                 hoverTicks--;
                 setDeltaMovement(Vec3.ZERO);
@@ -198,13 +197,11 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                         hurtTarget(livingOwner, foe, dmg);
                     }
                     cn.academy.port.arsenal.ArsenalSounds.playAt(sl, position(), cn.academy.port.arsenal.ArsenalSounds.CYBER_KATANA_SLASH, 0.46f, 1.34f);
-                    sl.sendParticles(ParticleTypes.SWEEP_ATTACK, getX(), getY() + 0.3, getZ(), 2, 0.5, 0.2, 0.5, 0.0);
                 }
                 if (hoverTicks == 0) returning = true;
                 return;
             }
 
-            // Singularity Cannon gravitational pull mid-flight
             if ("singularity_orb".equals(beh) && tickCount % 2 == 0) {
                 for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(6.0),
                         e -> e != owner && e.isAlive() && (e instanceof Enemy || !e.isAlliedTo(owner)))) {
@@ -221,7 +218,6 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 }
             }
 
-            // Homing guidance for flame_rune, slippers, dm_feather, pulse_missile
             if (!returning && ("flame_rune".equals(beh) || "slippers".equals(beh) || "dm_feather".equals(beh) || "pulse_missile".equals(beh))) {
                 LivingEntity nearest = findNearestHostile(sl, position(), 14.0, owner);
                 if (nearest != null) {
@@ -232,7 +228,6 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 }
             }
 
-            // Boomerang return flight
             if (returning) {
                 if (!(owner instanceof LivingEntity liveOwner) || !liveOwner.isAlive()) {
                     finishReturnOrDiscard(sl);
@@ -243,7 +238,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     finishReturnOrDiscard(sl);
                     return;
                 }
-                setDeltaMovement(toOwner.normalize().scale(1.45));
+                setDeltaMovement(toOwner.normalize().scale(1.55));
                 hasImpulse = true;
             }
         }
@@ -305,7 +300,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                         target.hurtMarked = true;
                     }
                     ArsenalPayloads.broadcastVfx(sl, "WIRE_NET", target.position(), target.position().add(0, 1.2, 0),
-                            1.8f, 45, 0x3AD8FF, 0xFFE256);
+                            1.8f, 36, 0x3AD8FF, 0xFFE256);
                     discard();
                 }
                 case "coil_stun" -> {
@@ -313,7 +308,8 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     int dur = ArsenalBalanceCap.clampControlTicksAgainstTarget(target, 30);
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, dur, 6));
                     target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, dur, 1));
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1.0, target.getZ(), 14, 0.3, 0.5, 0.3, 0.08);
+                    Vec3 c = target.getBoundingBox().getCenter();
+                    ArsenalPayloads.broadcastVfx(sl, "ELECTRIC_SPARK_BURST", c, c.add(0, 0.5, 0), 1.45f, 10, 0xBA5CFF, 0x7AD8F0);
                     discard();
                 }
                 case "flame_rune" -> {
@@ -325,9 +321,8 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                         float burst = ArsenalBalanceCap.clampDamage(tier, baseDamage * 1.45, owner, target);
                         target.invulnerableTime = 0;
                         hurtTarget(owner, target, burst);
-                        sl.sendParticles(ParticleTypes.FLAME, target.getX(), target.getY() + 1.0, target.getZ(), 28, 0.6, 0.6, 0.6, 0.08);
-                        ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", target.position(), target.position().add(0, 1.5, 0),
-                                2.8f, 24, 0xFF5A36, 0xFFD25A);
+                        ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", target.getBoundingBox().getCenter(),
+                                target.getBoundingBox().getCenter().add(0, 1.2, 0), 2.4f, 18, 0xFF5A36, 0xFFD25A);
                     } else {
                         target.getPersistentData().putInt("ArsenalFlameRuneStacks", stacks);
                     }
@@ -347,18 +342,21 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     target.push(kb.x, 0.45, kb.z);
                     target.hurtMarked = true;
                     ArsenalPayloads.broadcastVfx(sl, "BBALL_SLAM", target.position(), target.position().add(0, 2.5, 0),
-                            2.4f, 25, 0xFF9E32, 0x58E4FF);
+                            2.4f, 18, 0xFF9E32, 0x58E4FF);
                     returning = true;
                 }
                 case "ident_disc", "vibranium_shield", "slippers" -> {
                     hurtTarget(owner, target, dmg);
+                    int col = "ident_disc".equals(beh) ? 0x3CE8FF : ("vibranium_shield".equals(beh) ? 0x9E6BFF : 0xFFD448);
+                    Vec3 c = target.getBoundingBox().getCenter();
+                    ArsenalPayloads.broadcastVfx(sl, "PRISM_REFLECT_FLASH", c, c.add(getDeltaMovement().normalize()), 1.05f, 7, col, 0xFFFFFF);
                     sl.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.8f, 1.35f);
                     if (bouncesLeft > 0) {
                         bouncesLeft--;
                         LivingEntity next = findNextBounceTarget(sl, position(), 10.0, owner);
                         if (next != null) {
                             Vec3 dir = next.getBoundingBox().getCenter().subtract(position()).normalize();
-                            setDeltaMovement(dir.scale(1.35));
+                            setDeltaMovement(dir.scale(1.45));
                             hasImpulse = true;
                             return;
                         }
@@ -373,7 +371,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 case "mjolnir_throw" -> {
                     hurtTarget(owner, target, dmg);
                     ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", target.position().add(0, 8, 0), target.position(),
-                            2.5f, 18, 0x70E0FF, 0xFFFFFF);
+                            2.5f, 14, 0x70E0FF, 0xFFFFFF);
                     cn.academy.port.arsenal.ArsenalSounds.playAt(sl, target.position(), cn.academy.port.arsenal.ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.85f, 1.12f);
                     if (bouncesLeft > 0) {
                         bouncesLeft--;
@@ -403,20 +401,21 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     hurtTarget(owner, target, bdmg);
                     cn.academy.port.arsenal.ArsenalSounds.playAt(sl, target.position().add(0, 0.7, 0),
                             cn.academy.port.arsenal.ArsenalSounds.CYBER_KATANA_SLASH, 0.58f, 1.12f + elem * 0.08f);
+                    Vec3 hitCenter = target.getBoundingBox().getCenter();
                     if (elem == 0) {
                         float sh = cn.academy.port.arsenal.compat.BioHumArsenalBridge.getHumShield(target);
                         if (sh > 0) cn.academy.port.arsenal.compat.BioHumArsenalBridge.setHumShield(target, Math.max(0f, sh - bdmg * 0.55f));
-                        ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.position(), target.position().add(0, 0.6, 0), 2.2f, 14, 0xFFE856, 0xFFFFFF);
+                        ArsenalPayloads.broadcastVfx(sl, "PRISM_REFLECT_FLASH", hitCenter, hitCenter.add(getDeltaMovement().normalize()), 1.4f, 10, 0xFFE856, 0xFFFFFF);
                     } else if (elem == 1) {
                         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                                 ArsenalBalanceCap.clampControlTicksAgainstTarget(target, 70), 3));
                         target.setTicksFrozen(Math.max(target.getTicksFrozen(), 140));
-                        ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", target.position(), target.position().add(0, 1.5, 0), 2.2f, 16, 0x62E8FF, 0xFFFFFF);
+                        ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", target.position(), target.position().add(0, 1.5, 0), 1.8f, 16, 0x62E8FF, 0xFFFFFF);
                     } else if (elem == 2) {
-                        ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", target.position().add(0, 7, 0), target.position(), 1.8f, 14, 0x70E0FF, 0xFFE866);
+                        ArsenalPayloads.broadcastVfx(sl, "LIGHTNING_ARC", target.position().add(0, 7, 0), target.position(), 1.8f, 12, 0x70E0FF, 0xFFE866);
                     } else {
                         target.igniteForSeconds(5);
-                        ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", target.position(), target.position().add(0, 1.2, 0), 2.2f, 14, 0xFF6A28, 0xFFD858);
+                        ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", hitCenter, hitCenter.add(0, 0.8, 0), 1.8f, 12, 0xFF6A28, 0xFFD858);
                     }
                     discard();
                 }
@@ -476,7 +475,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     sl.removeBlock(bp, false);
                 }
             }
-            ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", at, at.add(0, 2, 0), 4.2f, 55, 0x6CECFF, 0xDCFCFF);
+            ArsenalPayloads.broadcastVfx(sl, "CRYO_DOME", at, at.add(0, 2, 0), 3.6f, 40, 0x6CECFF, 0xDCFCFF);
         } else if ("holy_chalice".equals(beh)) {
             AABB area = new AABB(at, at).inflate(5.0);
             for (LivingEntity ally : sl.getEntitiesOfClass(LivingEntity.class, area, LivingEntity::isAlive)) {
@@ -489,13 +488,12 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                     ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1));
                 }
             }
-            ArsenalPayloads.broadcastVfx(sl, "HOLY_CROSS", at, at.add(0, 1.5, 0), 5.0f, 45, 0xFFF6C4, 0x8AE0FF);
+            ArsenalPayloads.broadcastVfx(sl, "HOLY_CROSS", at, at.add(0, 1.5, 0), 4.2f, 32, 0xFFF6C4, 0x8AE0FF);
         } else if ("singularity_orb".equals(beh)) {
             AABB area = new AABB(at, at).inflate(6.5);
             for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, area, l -> l != owner && l.isAlive() && (owner == null || !l.isAlliedTo(owner)))) {
                 float dmg = ArsenalBalanceCap.clampDamage(ArsenalTier.MK_IV, baseDamage, owner, foe);
                 foe.invulnerableTime = 0;
-                // Heavy T5 shield crush via bridge if HumNpc
                 float sh = cn.academy.port.arsenal.compat.BioHumArsenalBridge.getHumShield(foe);
                 if (sh > 0) {
                     float crush = Math.min(sh, dmg * 1.25f);
@@ -503,7 +501,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 }
                 hurtTarget(owner, foe, dmg);
             }
-            ArsenalPayloads.broadcastVfx(sl, "SINGULARITY_COLLAPSE", at, at.add(0, 1.5, 0), 6.5f, 50, 0x5AE0FF, 0x9C66FF);
+            ArsenalPayloads.broadcastVfx(sl, "SINGULARITY_COLLAPSE", at, at.add(0, 1.5, 0), 6.5f, 42, 0x5AE0FF, 0x9C66FF);
             cn.academy.port.arsenal.ArsenalSounds.playAt(sl, at, cn.academy.port.arsenal.ArsenalSounds.SPATIAL_CHRONOS_PULSE, 1.15f, 0.65f);
             cn.academy.port.arsenal.ArsenalSounds.playAt(sl, at, cn.academy.port.arsenal.ArsenalSounds.ZEROONE_RISING_IMPACT, 0.85f, 0.72f);
         }
@@ -513,7 +511,6 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
         Item ballItem = ArsenalRegistries.item("capture_ball");
         ItemStack outBall = new ItemStack(ballItem);
         if (capturedEntityData != null && !capturedEntityData.isEmpty()) {
-            // Release stored creature!
             String typeId = capturedEntityData.getString("CapturedType");
             EntityType<?> et = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(typeId));
             Entity created = et.create(sl);
@@ -523,7 +520,10 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 created.load(data);
                 created.moveTo(at.x, at.y + 0.25, at.z, getYRot(), 0.0f);
                 sl.addFreshEntity(created);
-                sl.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 0.7, at.z, 20, 0.4, 0.4, 0.4, 0.08);
+                Vec3 center = created.getBoundingBox().getCenter();
+                ArsenalPayloads.broadcastVfx(sl, "BIO_CAPTURE_MATRIX", at.add(0, 0.2, 0), center,
+                        1.65f, 14, 0xFF4848, 0xFFFFFF);
+                cn.academy.port.arsenal.ArsenalSounds.playAt(sl, center, cn.academy.port.arsenal.ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.75f, 1.28f);
             }
             giveOrDrop(sl, owner, outBall, at);
             return;
@@ -533,6 +533,7 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
                 && cn.academy.port.arsenal.compat.BioHumArsenalBridge.getTierRank(mob) <= 2
                 && mob.getMaxHealth() <= 300.0f
                 && !cn.academy.port.arsenal.compat.BioHumArsenalBridge.isHumNpc(mob)) {
+            Vec3 mobCenter = mob.getBoundingBox().getCenter();
             CompoundTag wrapper = new CompoundTag();
             wrapper.putString("CapturedType", BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString());
             wrapper.putString("CapturedName", mob.getName().getString());
@@ -542,7 +543,9 @@ public class ArsenalProjectileEntity extends Projectile implements GeoEntity {
             outBall.set(DataComponents.CUSTOM_DATA, CustomData.of(wrapper));
             outBall.set(DataComponents.CUSTOM_NAME, Component.literal("收服球 [" + mob.getName().getString() + "]"));
             mob.discard();
-            sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, at.x, at.y + 0.6, at.z, 16, 0.35, 0.35, 0.35, 0.05);
+            ArsenalPayloads.broadcastVfx(sl, "BIO_CAPTURE_MATRIX", at, mobCenter,
+                    1.65f, 15, 0xFF4848, 0x7AD8F0);
+            cn.academy.port.arsenal.ArsenalSounds.playAt(sl, mobCenter, cn.academy.port.arsenal.ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.78f, 1.46f);
         }
         giveOrDrop(sl, owner, outBall, at);
     }

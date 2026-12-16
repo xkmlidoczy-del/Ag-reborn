@@ -554,16 +554,16 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
                     k.tier == ArsenalTier.MK_IV ? 0.96f : 1.04f);
             if (k.tier == ArsenalTier.MK_IV) {
                 ArsenalSounds.playBlockAt(sl, base.add(0, 2.2, 0), ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.68f, 1.24f);
-                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", base.add(0, 1.5, 0), base.add(0, 1.5, 0),
-                        3.6f, 20, 0x48E4FF, 0xFFFFFF);
+                ArsenalPayloads.broadcastVfx(sl, "DECONSTRUCT_GRID", base.add(0, 1.5, 0), base.add(0, 1.5, 0),
+                        2.8f, 18, 0x7AD8F0, 0xFFFFFF);
             }
         } else {
             ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_MAG_COMPLETE, 0.98f,
                     k.tier == ArsenalTier.MK_IV ? 0.95f : 1.02f);
             if (k.tier == ArsenalTier.MK_IV) {
                 ArsenalSounds.playBlockAt(sl, base.add(0, 2.4, 0), ArsenalSounds.EXCALIBUR_TORRENT, 0.62f, 1.28f);
-                ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", base.add(0, 1.2, 0), base.add(0, 1.2, 0),
-                        3.8f, 24, 0xFFE066, 0x8AE0FF);
+                ArsenalPayloads.broadcastVfx(sl, "HOLY_CROSS", base.add(0, 0.2, 0), base.add(0, 2.6, 0),
+                        3.4f, 22, 0xFFE066, 0x8AE0FF);
             }
         }
     }
@@ -599,15 +599,15 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         if (mbFormationAnimTick >= 0) {
             mbFormationAnimTick++;
             boolean apex = (k == FacilityKind.TREE_DIAGRAM_FORGE || k == FacilityKind.SEPHIROTH_FORGE);
-            float vfxRadius = apex ? 4.6f : 2.8f;
+            float vfxRadius = apex ? 4.2f : 2.6f;
             if (mbFormationAnimTick == 5) {
                 if (k.track == ArsenalTrack.SCIENCE) {
                     ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_BOOT, 0.90f, 1.12f);
-                    ArsenalPayloads.broadcastVfx(sl, "HEX_DOME", base, base.add(0, 2.6, 0), vfxRadius, 24, 0x3CE8FF, 0xA8FAFF);
+                    ArsenalPayloads.broadcastVfx(sl, "DECONSTRUCT_GRID", base.add(0, 1.4, 0), base.add(0, 1.4, 0), vfxRadius, 18, 0x7AD8F0, 0xFFFFFF);
                 } else {
                     ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_MAG_BOOT, 0.92f, 1.08f);
-                    ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE_GROUND", base.add(0, 0.08, 0), base.add(0, 0.5, 0),
-                            vfxRadius, 28, 0xFFD858, 0xFFF2B2);
+                    ArsenalPayloads.broadcastVfx(sl, "ROSE_WINDOW_ARRAY", base.add(0, 0.08, 0), base.add(0, 0.5, 0),
+                            vfxRadius * 1.4f, 22, 0xFFD858, 0xFFF2B2);
                 }
             } else if (mbFormationAnimTick >= 11) {
                 if (apex) {
@@ -635,8 +635,8 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
                 ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_LASER_STEP, 0.76f, 1.52f);
             } else if (blueprintDecodeTick >= 8) {
                 ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_COMPLETE, 0.88f, 1.18f);
-                ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", base.add(0, 1.2, 0), base.add(0, 1.2, 0),
-                        2.4f, 16, 0x3CE8FF, 0xFFFFFF);
+                ArsenalPayloads.broadcastVfx(sl, "SPATIAL_CASE_UNFOLD", base.add(0, 1.2, 0), base.add(0, 1.8, 0),
+                        1.4f, 16, 0x7AD8F0, 0xFFFFFF);
                 blueprintDecodeTick = -1;
             }
         }
@@ -683,7 +683,6 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
         if ("__gacha__".equals(be.activeRecipeId)) {
             be.craftProgress++;
             Vec3 domePos = Vec3.atBottomCenterOf(pos).add(0, 1.2, 0);
-            // Decelerating capsule wheel ticks across t = 5, 9, 13, 18, 24, 31, 39
             float spinPitch = switch (be.craftProgress) {
                 case 5 -> 0.90f;
                 case 9 -> 0.96f;
@@ -697,10 +696,9 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
             if (spinPitch > 0.0f) {
                 ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.GACHA_CAPSULE_SPIN, 0.74f, spinPitch);
             } else if (be.craftProgress == 45) {
-                // Pre-reveal rarity aura suspense tease (0.25s before capsule pops out!)
                 if (be.gachaTierColor >= 3) {
                     ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.BABYLON_GATE_CHIME, 0.92f, 1.44f);
-                    ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", domePos, domePos, 2.2f, 12, 0xFFD24A, 0xFFFFFF);
+                    ArsenalPayloads.broadcastVfx(sl, "CONFETTI_STAR_BURST", domePos, domePos.add(0, 0.5, 0), 1.6f, 10, 0xFFD24A, 0xFFFFFF);
                 } else if (be.gachaTierColor == 2) {
                     ArsenalSounds.playBlockAt(sl, domePos, ArsenalSounds.ZEROONE_ZEA_MATRIX, 0.78f, 1.30f);
                 } else {
@@ -731,7 +729,6 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
                     ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.FACILITY_SCI_BOOT, 0.60f, 1.28f);
                 }
             } else {
-                // Paused waiting for IF grid power — play single-edge stall warning without spamming!
                 if (!be.powerStalled) {
                     be.powerStalled = true;
                     ArsenalSounds.playBlockPos(sl, pos, ArsenalSounds.ZEROONE_DEHENSHIN, 0.56f, 1.32f);
@@ -800,21 +797,16 @@ public class ArsenalFacilityBlockEntity extends BlockEntity implements GeoBlockE
 
         Vec3 chutePos = Vec3.atBottomCenterOf(worldPosition).add(0, 1.35, 0);
         if (maxTier >= 3) {
-            // GOLD / PITY JACKPOT (MK-II Curio)!
             ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.GACHA_REVEAL_JACKPOT, 1.15f, 1.00f);
             ArsenalSounds.playBlockAt(sl, chutePos.add(0, 0.5, 0), ArsenalSounds.BABYLON_GATE_CHIME, 0.85f, 1.12f);
-            ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", chutePos, chutePos.add(0, 0.4, 0), 3.4f, 22, 0xFFD24A, 0xFFF6B8);
-            sl.sendParticles(ParticleTypes.FIREWORK, chutePos.x, chutePos.y + 0.45, chutePos.z, 36, 0.5, 0.6, 0.5, 0.14);
+            ArsenalPayloads.broadcastVfx(sl, "CONFETTI_STAR_BURST", chutePos, chutePos.add(0, 0.5, 0), 2.2f, 18, 0xFFD24A, 0xFFF6B8);
         } else if (maxTier == 2) {
-            // PURPLE (MK-I Curio)!
             ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.GACHA_REVEAL_STANDARD, 1.02f, 1.18f);
             ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.58f, 1.36f);
-            ArsenalPayloads.broadcastVfx(sl, "SONIC_RING", chutePos, chutePos, 2.5f, 18, 0xC65BFF, 0x8CE8FF);
-            sl.sendParticles(ParticleTypes.FIREWORK, chutePos.x, chutePos.y + 0.45, chutePos.z, 22, 0.4, 0.5, 0.4, 0.11);
+            ArsenalPayloads.broadcastVfx(sl, "CONFETTI_STAR_BURST", chutePos, chutePos.add(0, 0.4, 0), 1.7f, 14, 0xC65BFF, 0x8CE8FF);
         } else {
-            // CYAN / BLUE (MK-0 Curio)
             ArsenalSounds.playBlockAt(sl, chutePos, ArsenalSounds.GACHA_REVEAL_STANDARD, 0.92f, 1.00f);
-            sl.sendParticles(ParticleTypes.FIREWORK, chutePos.x, chutePos.y + 0.45, chutePos.z, 14, 0.35, 0.4, 0.35, 0.08);
+            ArsenalPayloads.broadcastVfx(sl, "ELECTRIC_SPARK_BURST", chutePos, chutePos.add(0, 0.3, 0), 1.2f, 10, 0x7AD8F0, 0xFFFFFF);
         }
 
         if (tiers.length > 1) {

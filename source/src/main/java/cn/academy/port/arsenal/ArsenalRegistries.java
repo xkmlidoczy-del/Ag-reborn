@@ -128,6 +128,12 @@ public final class ArsenalRegistries {
         modBus.addListener(ArsenalPayloads::register);
 
         ArsenalPayloads.SERVER_ACTION_HANDLER = (player, action) -> {
+            if ("rider_kick_cancel".equals(action.action())) {
+                if (player.level() instanceof ServerLevel sl) {
+                    ArsenalSoundChoreographer.tryCancelRiderKickRecovery(sl, player);
+                }
+                return;
+            }
             if ("exosuit_skill".equals(action.action())) {
                 if (!(player.level() instanceof ServerLevel sl)) return;
                 for (var slot : new net.minecraft.world.entity.EquipmentSlot[]{
@@ -149,8 +155,9 @@ public final class ArsenalRegistries {
                     Item kb = item("kamen_belt");
                     ArsenalSpec kbSpec = ArsenalCatalog.get("kamen_belt");
                     if (kb != null && kbSpec != null && !player.getCooldowns().isOnCooldown(kb)) {
-                        if (cn.academy.port.arsenal.item.Phase999ItemLogic.triggerRiderKick(sl, player, kbSpec)) {
-                            player.getCooldowns().addCooldown(kb, kbSpec.cooldownTicks());
+                        boolean fastMode = "fast".equals(action.arg()) || player.zza > 0.12f || player.isSprinting();
+                        if (cn.academy.port.arsenal.item.Phase999ItemLogic.triggerRiderKick(sl, player, kbSpec, fastMode)) {
+                            player.getCooldowns().addCooldown(kb, Math.max(kbSpec.cooldownTicks(), fastMode ? 28 : 42));
                         }
                     }
                 }

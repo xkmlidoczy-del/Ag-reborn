@@ -44,49 +44,60 @@ public final class MagicItemLogic {
 
     public static void onBlockMined(ServerLevel sl, Player player, ItemStack stack, BlockState minedState, BlockPos pos, ArsenalSpec spec) {
         if ("midas_pick".equals(spec.id())) {
-            // Alchemical Midas purification & transmutation!
+            boolean transmuted = false;
             if (minedState.is(Blocks.IRON_ORE) || minedState.is(Blocks.DEEPSLATE_IRON_ORE)) {
                 Block.popResource(sl, pos, new ItemStack(Items.IRON_INGOT, 1));
-                if (sl.random.nextFloat() < 0.35f) Block.popResource(sl, pos, new ItemStack(Items.GOLD_INGOT, 1));
+                if (sl.random.nextFloat() < 0.35f) {
+                    Block.popResource(sl, pos, new ItemStack(Items.GOLD_INGOT, 1));
+                    transmuted = true;
+                }
             } else if (minedState.is(Blocks.COPPER_ORE) || minedState.is(Blocks.DEEPSLATE_COPPER_ORE) || minedState.is(Blocks.COAL_ORE)) {
                 if (sl.random.nextFloat() < 0.40f) {
                     ItemStack bonus = sl.random.nextBoolean() ? new ItemStack(Items.GOLD_INGOT) : new ItemStack(Items.LAPIS_LAZULI, 2);
                     Block.popResource(sl, pos, bonus);
+                    transmuted = true;
                 }
             } else if (minedState.is(Blocks.GOLD_ORE) || minedState.is(Blocks.DEEPSLATE_GOLD_ORE)) {
                 Block.popResource(sl, pos, new ItemStack(Items.GOLD_INGOT, 1));
-                if (sl.random.nextFloat() < 0.20f) Block.popResource(sl, pos, new ItemStack(Items.EMERALD, 1));
+                if (sl.random.nextFloat() < 0.20f) {
+                    Block.popResource(sl, pos, new ItemStack(Items.EMERALD, 1));
+                    transmuted = true;
+                }
             }
-            sl.sendParticles(ParticleTypes.WAX_ON, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.02);
+            if (transmuted) {
+                Vec3 center = Vec3.atCenterOf(pos);
+                ArsenalPayloads.broadcastVfx(sl, "CONFETTI_STAR_BURST", center, center.add(0, 0.5, 0),
+                        1.15f, 10, 0xFFD84A, 0xFFF6C4);
+            } else {
+                sl.sendParticles(ParticleTypes.WAX_ON, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.02);
+            }
         }
     }
 
     public static void onMeleeHit(ServerLevel sl, LivingEntity attacker, LivingEntity target, ItemStack stack, ArsenalSpec spec) {
         switch (spec.id()) {
             case "shichiten_blade" -> {
-                // Wide Kanzaki Yuisen sweeping arc
                 for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2.8, 1.2, 2.8),
                         e -> e != attacker && e != target && e.isAlive() && !e.isAlliedTo(attacker))) {
                     float splash = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * 0.55, attacker, foe);
                     if (attacker instanceof Player p) foe.hurt(sl.damageSources().playerAttack(p), splash);
                 }
-                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(),
-                        2.6f, 12, 0xE8F4FF, 0xFFD27A);
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", ArsenalMuzzleHelper.bladeTip(attacker), target.getBoundingBox().getCenter(),
+                        2.6f, 11, 0xE8F4FF, 0xFFD27A);
                 ArsenalSounds.playOn(sl, target, ArsenalSounds.CYBER_KATANA_SLASH, 0.86f, 1.18f);
                 if (attacker instanceof Player p) {
                     ArsenalSoundChoreographer.schedulePlayerCue(sl, p, 3, "yuisen_echo", ArsenalSounds.CYBER_KATANA_SLASH, 0.52f, 1.54f);
                 }
             }
             case "ascalon_sword" -> {
-                // Acqua's Dragon-Slayer extra armor/shield break vs large/high-tier foes!
                 ArsenalSounds.playOn(sl, target, ArsenalSounds.HOLY_BLADE_SLASH, 0.90f, 0.76f);
                 boolean largeOrBoss = target.getBbHeight() >= 2.2f || target.getMaxHealth() >= 200.0f || BioHumArsenalBridge.getTierRank(target) >= 3;
                 if (largeOrBoss) {
                     float bonus = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage() * 0.35, attacker, target);
                     target.invulnerableTime = 0;
                     if (attacker instanceof Player p) target.hurt(sl.damageSources().playerAttack(p), bonus);
-                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", attacker.getEyePosition(), target.getBoundingBox().getCenter(), 2.8f, 14, 0xFFD04A, 0xFFF7D6);
-                    ArsenalPayloads.broadcastVfx(sl, "SHOCKWAVE_RING", target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 3.0f, 14, 0xFFD04A, 0xFF8C2A);
+                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", ArsenalMuzzleHelper.bladeTip(attacker), target.getBoundingBox().getCenter(), 2.8f, 12, 0xFFD04A, 0xFFF7D6);
+                    ArsenalPayloads.broadcastVfx(sl, "HOLY_CROSS", target.position(), target.position().add(0, 1.8, 0), 2.2f, 14, 0xFFD04A, 0xFF8C2A);
                     if (attacker instanceof Player p) {
                         ArsenalSoundChoreographer.scheduleWorldCue(sl, p, 3, "ascalon_crush", target.position(),
                                 ArsenalSounds.EXCALIBUR_TORRENT, 0.65f, 1.32f);
@@ -111,7 +122,7 @@ public final class MagicItemLogic {
                 player.displayClientMessage(Component.literal("§6[符文刻笔] 铭刻术式切换: " + name), true);
                 return true;
             }
-            scribeGroundRune(sl, player, pos.relative(ctx.getClickedFace()), ArsenalGeoItem.getMode(stack, 3));
+            scribeGroundRune(sl, player, ctx.getHand(), pos.relative(ctx.getClickedFace()), ArsenalGeoItem.getMode(stack, 3));
             return true;
         }
         if ("alchemy_architect".equals(spec.id())) {
@@ -120,7 +131,7 @@ public final class MagicItemLogic {
                 player.displayClientMessage(Component.literal("§6[炼金构筑杖] 形态: " + (m == 0 ? "哥特圣银石柱" : "批量石材炼成置换")), true);
                 return true;
             }
-            return performAlchemyArchitect(sl, player, pos, ArsenalGeoItem.getMode(stack, 2));
+            return performAlchemyArchitect(sl, player, ctx.getHand(), pos, ArsenalGeoItem.getMode(stack, 2));
         }
         return false;
     }
@@ -134,7 +145,7 @@ public final class MagicItemLogic {
                     player.displayClientMessage(Component.literal("§6[符文刻笔] 铭刻术式切换: " + name), true);
                     return true;
                 }
-                scribeGroundRune(sl, player, player.blockPosition(), ArsenalGeoItem.getMode(stack, 3));
+                scribeGroundRune(sl, player, hand, player.blockPosition(), ArsenalGeoItem.getMode(stack, 3));
                 return true;
             }
             case "leyline_compass" -> {
@@ -143,9 +154,10 @@ public final class MagicItemLogic {
                         .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
                 if (nearestHigh != null) {
                     Vec3 to = nearestHigh.position();
-                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.position().add(0, 1.1, 0),
-                            player.position().add(to.subtract(player.position()).normalize().scale(5.0)).add(0, 1.1, 0),
-                            0.8f, 40, 0xFFD858, 0x8AE0FF);
+                    Vec3 emit = ArsenalMuzzleHelper.handEmitter(player, hand);
+                    ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", emit,
+                            emit.add(to.subtract(player.position()).normalize().scale(5.0)),
+                            0.8f, 30, 0xFFD858, 0x8AE0FF);
                     player.displayClientMessage(Component.literal(String.format("§e[灵脉罗盘] 侦测灵体: %s (距离 %.0f 格)",
                             nearestHigh.getName().getString(), Math.sqrt(player.distanceToSqr(nearestHigh)))), true);
                 } else {
@@ -155,7 +167,7 @@ public final class MagicItemLogic {
             }
             case "holy_chalice" -> {
                 if (player.isShiftKeyDown()) {
-                    ScienceItemLogic.fireProjectile(sl, player, "holy_chalice", "holy_chalice", spec, 1.15f, 70, 0);
+                    ScienceItemLogic.fireProjectile(sl, player, hand, "holy_chalice", "holy_chalice", spec, 1.15f, 70, 0);
                 } else {
                     player.heal(10.0f);
                     player.clearFire();
@@ -163,13 +175,13 @@ public final class MagicItemLogic {
                     player.removeEffect(MobEffects.WITHER);
                     player.removeEffect(MobEffects.WEAKNESS);
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 140, 1));
-                    ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE", player.position().add(0, 0.9, 0), player.position().add(0, 0.9, 0), 2.2f, 20, 0xFFD858, 0x7AE8FF);
+                    ArsenalPayloads.broadcastVfx(sl, "HOLY_CROSS", player.position(), player.position().add(0, 1.8, 0), 2.0f, 18, 0xFFD858, 0x7AE8FF);
                     sl.playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 0.9f, 1.1f);
                 }
                 return true;
             }
             case "flame_rune_card" -> {
-                ScienceItemLogic.fireProjectile(sl, player, "flame_rune_card", "flame_rune", spec, 1.65f, 70, 0);
+                ScienceItemLogic.fireProjectile(sl, player, hand, "flame_rune_card", "flame_rune", spec, 1.85f, 70, 0);
                 sl.playSound(null, player.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.7f, 1.3f);
                 return true;
             }
@@ -193,15 +205,17 @@ public final class MagicItemLogic {
                     float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
                     foe.hurt(sl.damageSources().playerAttack(player), dmg);
                 }
-                ArsenalPayloads.broadcastVfx(sl, "GALE_CRESCENT", player.getEyePosition(), Vec3.atCenterOf(center), 3.5f, 18, 0x70FFD6, 0xFFE480);
+                ArsenalPayloads.broadcastVfx(sl, "GALE_CRESCENT", ArsenalMuzzleHelper.bladeTip(player, hand), Vec3.atCenterOf(center), 3.5f, 16, 0x70FFD6, 0xFFE480);
                 ArsenalSounds.playOn(sl, player, ArsenalSounds.CYBER_KATANA_SLASH, 0.82f, 1.24f);
                 ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 3, "gale_sickle", Vec3.atCenterOf(center),
                         ArsenalSounds.ZEROONE_KICK_VORTEX, 0.72f, 1.32f);
                 return true;
             }
             case "opila_seal" -> {
-                ScienceItemLogic.deployField(sl, player, "opila_seal", "opila_seal", 14.0f, 900, 0);
-                ArsenalPayloads.broadcastVfx(sl, "OPILA_DOME", player.position(), player.position().add(0, 5.0, 0), 14.0f, 900, 0xFFDA5C, 0xFF8A38);
+                var seal = ScienceItemLogic.deployField(sl, player, "opila_seal", "opila_seal", 14.0f, 900, 0);
+                Vec3 at = seal != null ? seal.position() : player.position();
+                // Crisp 18-tick boundary pillar ignition centered on the deployed seal (no 900-tick offset duplicate dome!)
+                ArsenalPayloads.broadcastVfx(sl, "OPILA_DOME", at, at.add(0, 3.0, 0), 14.0f, 18, 0xFFDA5C, 0xFF8A38);
                 return true;
             }
             case "lotus_wand" -> {
@@ -215,17 +229,18 @@ public final class MagicItemLogic {
                         foe.push(push.x, 0.35, push.z);
                         foe.hurtMarked = true;
                     }
-                    ArsenalPayloads.broadcastVfx(sl, "LOTUS_RING", player.position(), player.position().add(0, 1.5, 0), 5.5f, 24, 0xFFF6C4, 0x8AE0FF);
+                    ArsenalPayloads.broadcastVfx(sl, "LOTUS_RING", player.position(), player.position().add(0, 1.5, 0), 5.5f, 20, 0xFFF6C4, 0x8AE0FF);
                     ArsenalSounds.playOn(sl, player, ArsenalSounds.BABYLON_GATE_CHIME, 0.88f, 1.25f);
                     ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3, "lotus_ring", ArsenalSounds.EXCALIBUR_TORRENT, 0.72f, 1.38f);
                 } else {
-                    ScienceItemLogic.fireProjectile(sl, player, "lotus_wand", "lotus_bolt", spec, 1.95f, 60, 2);
+                    ScienceItemLogic.fireProjectile(sl, player, hand, "lotus_wand", "lotus_bolt", spec, 2.25f, 60, 2);
+                    Vec3 tip = ArsenalMuzzleHelper.wandTip(player, hand);
+                    ArsenalPayloads.broadcastVfx(sl, "BLADE_IGNITE_FLARE", tip, tip.add(player.getLookAngle().scale(0.65)), 0.55f, 6, 0x8AE0FF, 0xFFF6C4);
                     ArsenalSounds.playOn(sl, player, ArsenalSounds.BABYLON_GATE_CHIME, 0.72f, 1.42f);
                 }
                 return true;
             }
             case "shichiten_blade" -> {
-                // Nanasen 6-wire instantaneous area cut!
                 for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(5.2, 2.5, 5.2),
                         e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
                     float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
@@ -238,17 +253,17 @@ public final class MagicItemLogic {
                 return true;
             }
             case "blasting_rod" -> {
-                // Aleister's Blasting Rod: scales proportionally against stronger targets, strictly capped at T5!
-                Vec3 start = player.getEyePosition();
-                Vec3 end = start.add(player.getLookAngle().normalize().scale(22.0));
-                AABB beam = new AABB(start, end).inflate(1.6);
+                Vec3 eye = player.getEyePosition();
+                Vec3 end = eye.add(player.getLookAngle().normalize().scale(22.0));
+                Vec3 wandTip = ArsenalMuzzleHelper.wandTip(player, hand);
+                AABB beam = new AABB(eye, end).inflate(1.6);
                 for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, beam, e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
-                    if (foe.getBoundingBox().inflate(1.3).clip(start, end).isEmpty()) continue;
+                    if (foe.getBoundingBox().inflate(1.3).clip(eye, end).isEmpty()) continue;
                     int foeTier = BioHumArsenalBridge.getTierRank(foe);
                     int stacks = foe.getPersistentData().getInt("ArsenalBlastingStacks");
                     int nextStacks = Math.min(3, stacks + 1);
                     foe.getPersistentData().putInt("ArsenalBlastingStacks", nextStacks);
-                    double scale = 1.0 + Math.min(3.5, foeTier * 0.55) + nextStacks * 0.25; // scales with threat & cognitive stacks, strictly capped by ArsenalBalanceCap!
+                    double scale = 1.0 + Math.min(3.5, foeTier * 0.55) + nextStacks * 0.25;
                     float dmg = ArsenalBalanceCap.clampDamage(cn.academy.port.arsenal.ArsenalTier.MK_III, spec.baseDamage() * scale, player, foe);
                     float sh = BioHumArsenalBridge.getHumShield(foe);
                     if (sh > 0) {
@@ -256,21 +271,31 @@ public final class MagicItemLogic {
                     }
                     foe.invulnerableTime = 0;
                     foe.hurt(sl.damageSources().indirectMagic(player, player), dmg);
-                    ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", foe.getBoundingBox().getCenter(), foe.getBoundingBox().getCenter().add(0, 1.2, 0), 1.6f + nextStacks * 0.4f, 18, 0xFF4238, 0xFFD858);
+                    ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", foe.getBoundingBox().getCenter(), foe.getBoundingBox().getCenter().add(0, 1.2, 0), 1.6f + nextStacks * 0.4f, 14, 0xFF4238, 0xFFD858);
                 }
-                ArsenalPayloads.broadcastVfx(sl, "BLASTING_SHOCK", start, end, 2.2f, 20, 0xF5F2E8, 0xFFD858);
+                ArsenalPayloads.broadcastVfx(sl, "BLASTING_SHOCK", wandTip, end, 2.2f, 16, 0xF5F2E8, 0xFFD858);
                 ArsenalSounds.playOn(sl, player, ArsenalSounds.BABYLON_GATE_CHIME, 0.86f, 1.35f);
                 ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 2, "blasting_rod", ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.94f, 1.16f);
-                ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 6, "blasting_rod", start.lerp(end, 0.5),
+                ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 6, "blasting_rod", wandTip.lerp(end, 0.5),
                         ArsenalSounds.SPATIAL_CHRONOS_PULSE, 0.72f, 1.08f);
                 return true;
             }
             case "ground_shrink_talisman" -> {
                 BlockHitResult hit = ScienceItemLogic.raytraceBlocks(sl, player, 32.0);
-                Vec3 dest = hit.getType() == HitResult.Type.BLOCK
-                        ? Vec3.atBottomCenterOf(hit.getBlockPos().relative(hit.getDirection()))
-                        : player.position().add(player.getLookAngle().scale(24.0));
-                ArsenalPayloads.broadcastVfx(sl, "BAGUA_FLASH", player.position(), dest, 2.6f, 24, 0xFFDA5C, 0xFF5638);
+                Vec3 dest;
+                if (hit.getType() == HitResult.Type.BLOCK) {
+                    BlockPos standBp = hit.getDirection().getAxis().isHorizontal()
+                            ? hit.getBlockPos().relative(hit.getDirection(), 2)
+                            : hit.getBlockPos().relative(hit.getDirection());
+                    if (!sl.getBlockState(standBp).isAir()) {
+                        standBp = hit.getBlockPos().relative(hit.getDirection());
+                    }
+                    dest = Vec3.atBottomCenterOf(standBp);
+                } else {
+                    dest = player.position().add(player.getLookAngle().scale(16.0));
+                }
+                ArsenalPayloads.broadcastVfx(sl, "BAGUA_FLASH", dest, player.position(), 2.4f, 20, 0xFFDA5C, 0xFF5638);
+                ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0), 1.2f, 18, 0xFFDA5C, 0xFF5638);
                 player.teleportTo(dest.x, dest.y, dest.z);
                 player.fallDistance = 0.0f;
                 for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.5),
@@ -284,19 +309,20 @@ public final class MagicItemLogic {
             case "rune_ward_cards" -> {
                 player.getPersistentData().putInt("ArsenalRuneWardsLeft", 3);
                 player.getPersistentData().putLong("ArsenalRuneWardsUntil", sl.getGameTime() + 600L);
-                ArsenalPayloads.broadcastVfx(sl, "RUNE_BURST", player.position(), player.position().add(0, 1.4, 0), 2.2f, 35, 0xFFA83E, 0xFF5C40);
+                ArsenalPayloads.broadcastVfx(sl, "RUNE_WARD_ORBIT", player.position(), player.position().add(0, 1.4, 0), 1.4f, 40, 0xFFA83E, 0xFF5C40);
                 player.displayClientMessage(Component.literal("§6[符文护壁卡] 已唤出 3 枚环身燃烧护壁符卡"), true);
                 return true;
             }
             case "cathedral_choir" -> {
-                ScienceItemLogic.deployField(sl, player, "cathedral_choir", "cathedral_choir", 16.0f, 500, 0);
-                ArsenalPayloads.broadcastVfx(sl, "ROSE_WINDOW_ARRAY", player.position(), player.position().add(0, 0.2, 0), 16.0f, 500, 0xFFF2B8, 0x88D8FF);
+                var choir = ScienceItemLogic.deployField(sl, player, "cathedral_choir", "cathedral_choir", 16.0f, 500, 0);
+                Vec3 at = choir != null ? choir.position() : player.position();
+                ArsenalPayloads.broadcastVfx(sl, "ROSE_WINDOW_ARRAY", at, at.add(0, 0.2, 0), 16.0f, 20, 0xFFF2B8, 0x88D8FF);
                 return true;
             }
             case "ascalon_sword" -> {
-                ScienceItemLogic.fireProjectile(sl, player, "ascalon_sword", "ascalon_wave", spec, 1.75f, 32, 4);
+                ScienceItemLogic.fireProjectile(sl, player, hand, "ascalon_sword", "ascalon_wave", spec, 1.85f, 32, 4);
                 Vec3 waveEnd = player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(12.0));
-                ArsenalPayloads.broadcastVfx(sl, "HOLY_EARTH_WAVE", player.position(), waveEnd, 2.2f, 24, 0xFFF6D6, 0x8AE0FF);
+                ArsenalPayloads.broadcastVfx(sl, "HOLY_EARTH_WAVE", player.position(), waveEnd, 2.2f, 18, 0xFFF6D6, 0x8AE0FF);
                 ArsenalSounds.playOn(sl, player, ArsenalSounds.HOLY_BLADE_SLASH, 0.98f, 0.76f);
                 ArsenalSoundChoreographer.scheduleWorldCue(sl, player, 3, "ascalon_wave", player.position().lerp(waveEnd, 0.4),
                         ArsenalSounds.EXCALIBUR_TORRENT, 0.92f, 1.18f);
@@ -331,7 +357,8 @@ public final class MagicItemLogic {
         player.setDeltaMovement(fwd.x * 1.85, Math.max(0.28, fwd.y * 0.9), fwd.z * 1.85);
         player.hurtMarked = true;
         player.fallDistance = 0.0f;
-        ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", start.add(0, 1.0, 0), dest.add(0, 1.0, 0), 1.8f, 22, 0xFFEC98, 0xFF5A8A);
+        ArsenalPayloads.broadcastVfx(sl, "SPLINE_RIBBON", start.add(0, 1.0, 0), dest.add(0, 1.0, 0), 1.8f, 18, 0xFFEC98, 0xFF5A8A);
+        ArsenalPayloads.broadcastVfx(sl, "SPLINE_SLASH", start.add(0, 1.1, 0), dest.add(0, 1.1, 0), 2.5f, 12, 0xFFFFFF, 0xFFD27A);
         ArsenalSounds.playOn(sl, player, ArsenalSounds.RAILGUN_LORENTZ_FIRE, 0.88f, 1.28f);
         ArsenalSoundChoreographer.schedulePlayerCue(sl, player, 3, "saint_burst", ArsenalSounds.HOLY_BLADE_SLASH, 0.92f, 1.12f);
         return true;
@@ -343,23 +370,10 @@ public final class MagicItemLogic {
         Vec3 target = hit.getType() == HitResult.Type.BLOCK
                 ? hit.getLocation()
                 : player.position().add(player.getLookAngle().scale(14.0));
-        double radius = mode == 2 ? 7.5 : 5.5;
-        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(radius),
-                e -> e != player && e.isAlive() && !e.isAlliedTo(player))) {
-            float dmg = ArsenalBalanceCap.clampDamage(spec.tier(), spec.baseDamage(), player, foe);
-            if (mode == 1) foe.igniteForSeconds(6);
-            float sh = BioHumArsenalBridge.getHumShield(foe);
-            if (sh > 0) BioHumArsenalBridge.setHumShield(foe, Math.max(0, sh - dmg * 0.6f));
-            foe.invulnerableTime = 0;
-            foe.hurt(sl.damageSources().indirectMagic(player, player), dmg);
-        }
-        int c1 = mode == 0 ? 0xFFF09E : (mode == 1 ? 0xFF5832 : 0x8AC8FF);
-        int c2 = mode == 0 ? 0x8AE0FF : (mode == 1 ? 0xFFD25A : 0xE6A8FF);
-        ArsenalPayloads.broadcastVfx(sl, "GRIMOIRE_PILLAR", target.add(0, 14.0, 0), target, (float) radius, 40, c1, c2);
-        ArsenalSoundChoreographer.scheduleOriginalGrimoireSpell(sl, player, target, mode);
+        ArsenalSoundChoreographer.scheduleOriginalGrimoireStrike(sl, player, target, mode, spec);
     }
 
-    private static void scribeGroundRune(ServerLevel sl, Player player, BlockPos pos, int mode) {
+    private static void scribeGroundRune(ServerLevel sl, Player player, InteractionHand hand, BlockPos pos, int mode) {
         List<ArsenalFieldEntity> existing = sl.getEntitiesOfClass(ArsenalFieldEntity.class, player.getBoundingBox().inflate(64.0),
                 f -> "rune_stylus".equals(f.fieldKind()) && player.getUUID().equals(f.ownerUuid()));
         if (existing.size() >= 4) {
@@ -371,15 +385,17 @@ public final class MagicItemLogic {
             rune.moveTo(pos.getX() + 0.5, pos.getY() + 0.05, pos.getZ() + 0.5, player.getYRot(), 0.0f);
             rune.configure(player.getUUID(), "rune_stylus", "rune_stylus", 2.2f, 600, mode);
             sl.addFreshEntity(rune);
-            ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE_GROUND", Vec3.atBottomCenterOf(pos), Vec3.atBottomCenterOf(pos).add(0, 0.5, 0),
-                    2.2f, 600, 0xFFD858, mode == 1 ? 0x70FFD6 : (mode == 2 ? 0x88C8FF : 0xFFF8C8));
+            Vec3 center = Vec3.atBottomCenterOf(pos).add(0, 0.1, 0);
+            int accent = mode == 1 ? 0x70FFD6 : (mode == 2 ? 0x88C8FF : 0xFFF8C8);
+            // Stylus scribe laser trace from wand tip -> inscribed ground rune (persistent glyph renders on FieldRenderer!)
+            ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", ArsenalMuzzleHelper.wandTip(player, hand), center,
+                    0.42f, 8, 0xFFD858, accent);
         }
     }
 
-    private static boolean performAlchemyArchitect(ServerLevel sl, Player player, BlockPos pos, int mode) {
+    private static boolean performAlchemyArchitect(ServerLevel sl, Player player, InteractionHand hand, BlockPos pos, int mode) {
         int changed = 0;
         if (mode == 0) {
-            // Raise 5-block Gothic quartz/stone-brick pillar above clicked spot!
             for (int dy = 1; dy <= 5; dy++) {
                 BlockPos p = pos.above(dy);
                 if (sl.isInWorldBounds(p) && sl.getWorldBorder().isWithinBounds(p) && sl.getBlockState(p).isAir()) {
@@ -388,7 +404,6 @@ public final class MagicItemLogic {
                 }
             }
         } else {
-            // Safely transmute natural dirt/cobble/stone surface into polished stone bricks (never touches BlockEntities!)
             for (BlockPos bp : BlockPos.betweenClosed(pos.offset(-2, 0, -2), pos.offset(2, 0, 2))) {
                 if (!ScienceItemLogic.canSafelyModifyBlock(sl, player, bp)) continue;
                 BlockState st = sl.getBlockState(bp);
@@ -399,8 +414,10 @@ public final class MagicItemLogic {
             }
         }
         if (changed > 0) {
-            ArsenalPayloads.broadcastVfx(sl, "RUNE_CIRCLE_GROUND", Vec3.atCenterOf(pos), Vec3.atCenterOf(pos).add(0, 1, 0),
-                    3.2f, 25, 0xFFD858, 0xFFF2A6);
+            Vec3 targetCenter = Vec3.atCenterOf(pos.above());
+            ArsenalPayloads.broadcastVfx(sl, "LASER_BEAM", ArsenalMuzzleHelper.wandTip(player, hand), targetCenter, 0.65f, 10, 0xFFD858, 0xFFF2A6);
+            ArsenalPayloads.broadcastVfx(sl, mode == 0 ? "HOLY_CROSS" : "BAGUA_FLASH",
+                    Vec3.atBottomCenterOf(pos.above()), targetCenter.add(0, 2.5, 0), 2.4f, 16, 0xFFD858, 0x8AE0FF);
             return true;
         }
         return false;

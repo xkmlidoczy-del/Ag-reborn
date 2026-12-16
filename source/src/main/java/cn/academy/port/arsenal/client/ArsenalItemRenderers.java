@@ -63,14 +63,64 @@ public final class ArsenalItemRenderers {
         }
 
         @Override
+        public void defaultRender(PoseStack poseStack, T animatable, MultiBufferSource bufferSource,
+                                  RenderType renderType, com.mojang.blaze3d.vertex.VertexConsumer buffer,
+                                  float yaw, float partialTick, int packedLight) {
+            // Reset shared BakedGeoModel bones before AnimationProcessor runs so GeoArmorRenderer's
+            // worn-biped bone offsets/rotations/visibility never pollute handheld, GUI, or pedestal rendering!
+            var geoModel = getGeoModel();
+            var baked = geoModel.getBakedModel(geoModel.getModelResource(animatable));
+            if (baked != null) {
+                for (GeoBone top : baked.topLevelBones()) {
+                    resetBoneRecursive(top);
+                }
+            }
+            super.defaultRender(poseStack, animatable, bufferSource, renderType, buffer, yaw, partialTick, packedLight);
+        }
+
+        private static void resetBoneRecursive(GeoBone bone) {
+            bone.setHidden(false);
+            bone.setChildrenHidden(false);
+            bone.updatePosition(0.0f, 0.0f, 0.0f);
+            bone.updateRotation(0.0f, 0.0f, 0.0f);
+            bone.updateScale(1.0f, 1.0f, 1.0f);
+            for (GeoBone child : bone.getChildBones()) {
+                resetBoneRecursive(child);
+            }
+        }
+
+        @Override
         public void renderByItem(ItemStack stack, ItemDisplayContext transformType, PoseStack poseStack,
                                  MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-            if ("stealth_box".equals(this.itemId) && isHandPerspective(transformType)) {
+            boolean handView = isHandPerspective(transformType);
+            if (handView) {
                 Player localPlayer = Minecraft.getInstance().player;
-                if (localPlayer != null && localPlayer.getItemBySlot(EquipmentSlot.CHEST)
-                        .is(ArsenalRegistries.item("stealth_box"))) {
-                    return;
+                if (localPlayer != null) {
+                    if ("stealth_box".equals(this.itemId)
+                            && localPlayer.getItemBySlot(EquipmentSlot.CHEST).is(ArsenalRegistries.item("stealth_box"))) {
+                        return;
+                    }
+                    if ("plastic_chair".equals(this.itemId)
+                            && localPlayer.getVehicle() instanceof cn.academy.port.arsenal.entity.ArsenalFieldEntity fe
+                            && "plastic_chair".equals(fe.fieldKind())) {
+                        return;
+                    }
                 }
+            }
+            float[] recoil = handView ? cn.academy.port.arsenal.item.ArsenalGunSystem.sampleRecoilOffsets(this.itemId) : null;
+            if (recoil != null) {
+                boolean fp = transformType == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                        || transformType == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+                float gain = fp ? 1.0f : 0.62f;
+                poseStack.pushPose();
+                poseStack.translate(0.0f, recoil[1] * gain, recoil[0] * gain);
+                poseStack.translate(0.5f, 0.30f, 0.56f);
+                poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(recoil[2] * gain));
+                poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(recoil[3] * gain));
+                poseStack.translate(-0.5f, -0.30f, -0.56f);
+                super.renderByItem(stack, transformType, poseStack, bufferSource, packedLight, packedOverlay);
+                poseStack.popPose();
+                return;
             }
             super.renderByItem(stack, transformType, poseStack, bufferSource, packedLight, packedOverlay);
         }

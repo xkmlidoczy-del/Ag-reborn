@@ -18,13 +18,14 @@ public final class ArsenalHandPoseHandler {
     private static final Set<String> TWO_HAND_RIFLES = Set.of(
             "portal_gun", "five_over_rail", "singularity_cannon", "gatling_buddha",
             "pulse_rifle", "gravity_gun", "laser_multitool", "terrain_leveler",
-            "hf_saw", "mag_picker", "agr_beam", "rocket_jumper", "plasma_drill"
+            "hf_saw", "mag_picker", "agr_beam", "rocket_jumper", "plasma_drill",
+            "phase_deconstructor"
     );
 
     private static final Set<String> ONE_HAND_PISTOLS = Set.of(
             "coil_pistol", "wire_netgun", "nano_medgun", "holo_builder",
             "engineer_welder", "mag_grapple", "bat_grapple", "small_light",
-            "megaphone"
+            "megaphone", "web_shooter"
     );
 
     private static final Set<String> SHIELD_ITEMS = Set.of(

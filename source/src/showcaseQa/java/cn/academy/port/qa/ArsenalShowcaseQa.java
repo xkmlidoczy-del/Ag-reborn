@@ -158,6 +158,65 @@ public final class ArsenalShowcaseQa {
                 sp.getMainHandItem().getItem().use(sl, sp, InteractionHand.MAIN_HAND);
                 return;
             }
+            if ("v5_hud_audit".equals(arg)) {
+                prepareItemUsageStage(sl, sp, base, "lightsaber");
+                sp.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ArsenalRegistries.item("under_line")));
+                sp.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ArsenalRegistries.item("aaa_exosuit")));
+                sp.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ArsenalRegistries.item("vibranium_shield")));
+                var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                data.maxShield = 1800.0f;
+                data.shield = 1480.0f;
+                var h1 = EntityType.HUSK.create(sl);
+                var h2 = EntityType.WITHER_SKELETON.create(sl);
+                var h3 = EntityType.WARDEN.create(sl);
+                if (h1 != null && h2 != null && h3 != null) {
+                    h1.setNoAi(true); h1.moveTo(-3.2, 64.0, 6.8, 180f, 0f); sl.addFreshEntity(h1);
+                    h2.setNoAi(true); h2.moveTo(3.4, 64.0, 8.6, 180f, 0f); sl.addFreshEntity(h2);
+                    h3.setNoAi(true); h3.moveTo(0.5, 64.0, 11.5, 180f, 0f); sl.addFreshEntity(h3);
+                    var targets = java.util.List.of(
+                            new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                    h3.getId(), "远古守卫者", 6, 0.76f, 0.62f, true, "sonic_boom", 0.5, 65.5, 11.5),
+                            new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                    h2.getId(), "凋灵骷髅精英", 4, 0.88f, 0.35f, false, "", 3.4, 65.2, 8.6),
+                            new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                    h1.getId(), "重装尸壳", 2, 0.54f, 0.0f, false, "", -3.2, 65.1, 6.8),
+                            new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                    99901, "后方潜伏体", 3, 0.92f, 0.20f, false, "", -6.0, 65.0, -8.5)
+                    );
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
+                            new cn.academy.port.arsenal.ArsenalPayloads.RadarSync(targets));
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
+                            new cn.academy.port.arsenal.ArsenalPayloads.ShieldSync(1480.0, 1800.0, 42, "aaa_exosuit", 0));
+                }
+                sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, 4.0f);
+                return;
+            }
+            if ("v5_open_babylon".equals(arg)) {
+                sp.closeContainer();
+                var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                data.babylonVault.set(0, new ItemStack(ArsenalRegistries.item("excalibur")));
+                data.babylonVault.set(1, new ItemStack(ArsenalRegistries.item("ascalon_sword")));
+                data.babylonVault.set(2, new ItemStack(ArsenalRegistries.item("master_sword")));
+                data.babylonVault.set(3, new ItemStack(ArsenalRegistries.item("dark_moon_gs")));
+                data.babylonVault.set(4, new ItemStack(ArsenalRegistries.item("vibranium_shield")));
+                data.babylonVault.set(5, new ItemStack(ArsenalRegistries.item("funny_shield")));
+                sp.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                        (cid, inv, p) -> new cn.academy.port.arsenal.menu.SpatialStorageMenu(cid, inv, false, 1),
+                        net.minecraft.network.chat.Component.literal("王之财宝 · 黄金空间宝库")
+                ), buf -> {
+                    buf.writeBoolean(false);
+                    buf.writeVarInt(1);
+                });
+                return;
+            }
+            if (arg.startsWith("v63_")) {
+                handleV63Showcase(sl, sp, base, arg);
+                return;
+            }
+            if (arg.startsWith("v64_")) {
+                handleV64Showcase(sl, sp, base, arg);
+                return;
+            }
 
             switch (arg) {
                 case "stage_plaza" -> {
@@ -1314,9 +1373,9 @@ public final class ArsenalShowcaseQa {
             "holo_builder", "terrain_leveler", "alchemy_architect"
     );
     private static final java.util.Set<String> REC_MOBILITY_WALL = java.util.Set.of(
-            "portal_gun", "anywhere_door", "mag_grapple", "odm_gear", "bat_grapple",
+            "portal_gun", "mag_grapple", "odm_gear", "bat_grapple", "shinobi_arm",
             "web_shooter", "hiraishin_kunai", "coord_beacon", "grav_board",
-            "rocket_jumper", "ground_shrink_talisman", "phase_anchor"
+            "rocket_jumper", "ground_shrink_talisman"
     );
     private static final java.util.Set<String> REC_SHIELD_IDS = java.util.Set.of(
             "riot_shield", "funny_shield", "vibranium_shield", "sage_mirror"
@@ -1327,7 +1386,7 @@ public final class ArsenalShowcaseQa {
     private static final java.util.Set<String> REC_REPEAT_ACT2 = java.util.Set.of(
             "coil_pistol", "gatling_buddha", "pulse_rifle", "five_over_rail",
             "wire_netgun", "red_brick", "rubber_chicken", "glow_basketball",
-            "gate_of_babylon", "excalibur", "ascalon_sword", "shichiten_blade",
+            "gate_of_babylon", "ascalon_sword", "shichiten_blade",
             "flame_rune_card", "rune_ward_cards", "hiraishin_kunai", "coord_beacon",
             "bio_capsule", "capture_ball"
     );
@@ -1359,14 +1418,14 @@ public final class ArsenalShowcaseQa {
                 Phase999ItemLogic.deactivateZeroOne(sl, sp);
             }
 
-            // Rebuild clean 25x27 quartz/deepslate studio floor & clear air above
+            // Rebuild clean 25x27 quartz/deepslate studio floor & clear air above only where blocks changed
             for (int dx = -12; dx <= 12; dx++) {
                 for (int dz = -8; dz <= 18; dz++) {
                     boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 4 == 0);
-                    sl.setBlock(base.offset(dx, -1, dz),
-                            (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
+                    setBlockIfChanged(sl, base.offset(dx, -1, dz),
+                            (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState());
                     for (int dy = 0; dy <= 18; dy++) {
-                        sl.setBlock(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                        setBlockIfChanged(sl, base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
                     }
                 }
             }
@@ -1438,6 +1497,11 @@ public final class ArsenalShowcaseQa {
 
             if (spec.kind() == cn.academy.port.arsenal.ArsenalSpec.Kind.ARMOR) {
                 if ("kamen_belt".equals(itemId)) {
+                    sp.getInventory().setItem(8, new ItemStack(item));
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    spawnTargetHusk(sl, new Vec3(-2.4, 64.0, 8.2), 180f);
+                    spawnTargetHusk(sl, new Vec3(0.5, 64.0, 7.2), 180f);
+                    spawnTargetHusk(sl, new Vec3(3.4, 64.0, 8.2), 180f);
                     Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
                     return;
                 }
@@ -1560,21 +1624,30 @@ public final class ArsenalShowcaseQa {
                             net.minecraft.world.effect.MobEffects.POISON, 120, 0));
                     spawnTargetHusk(sl, new Vec3(0.5, 64.0, 4.2), 180f);
                 }
+            } else if ("anywhere_door".equals(itemId)) {
+                var data = cn.academy.port.arsenal.PlayerArsenalData.get(sp);
+                data.anywhereTarget = new cn.academy.port.arsenal.PlayerArsenalData.SavedAnchor(
+                        sl.dimension().location().toString(), base.offset(0, 0, 9), "任意门终点");
+                spawnTargetHusk(sl, new Vec3(-2.6, 64.0, 7.2), 180f);
+                spawnTargetHusk(sl, new Vec3(3.2, 64.0, 7.2), 180f);
+            } else if ("plastic_chair".equals(itemId)) {
+                // Keep centerline clear so seated FP camera never clips into a Husk's back!
+                spawnTargetHusk(sl, new Vec3(-2.4, 64.0, 6.8), 165f);
+                spawnTargetHusk(sl, new Vec3(2.8, 64.0, 6.8), 195f);
             } else if (REC_MOBILITY_WALL.contains(itemId)) {
                 for (int wx = -4; wx <= 4; wx++) {
                     for (int wy = 0; wy <= 5; wy++) {
                         boolean frame = (Math.abs(wx) == 4) || (wy == 5);
-                        sl.setBlock(base.offset(wx, wy, 10),
+                        sl.setBlock(base.offset(wx, wy, 13),
                                 (frame ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState(), 3);
                     }
                 }
-                spawnTargetHusk(sl, new Vec3(-2.4, 64.0, 6.2), 180f);
-                spawnTargetHusk(sl, new Vec3(2.8, 64.0, 6.2), 180f);
+                spawnTargetHusk(sl, new Vec3(-2.6, 64.0, 7.2), 180f);
+                spawnTargetHusk(sl, new Vec3(3.0, 64.0, 7.2), 180f);
             } else {
-                spawnTargetHusk(sl, new Vec3(-2.2, 64.0, 6.2), 180f);
-                spawnTargetHusk(sl, new Vec3(0.5, 64.0, 4.2), 180f);
-                spawnTargetHusk(sl, new Vec3(3.2, 64.0, 6.2), 180f);
-                spawnTargetHusk(sl, new Vec3(0.5, 64.0, 2.8), 180f);
+                spawnTargetHusk(sl, new Vec3(-2.2, 64.0, 6.4), 180f);
+                spawnTargetHusk(sl, new Vec3(0.5, 64.0, 5.2), 180f);
+                spawnTargetHusk(sl, new Vec3(3.2, 64.0, 6.4), 180f);
             }
         } catch (Throwable t) {
             LOG.warn("QA rec_prep failed for {}: {}", itemId, t.toString());
@@ -1596,6 +1669,7 @@ public final class ArsenalShowcaseQa {
                         be.startGachaRoll(sl, sp, true, 10);
                     } else if ("holographic_display".equals(itemId) || "arcane_pedestal".equals(itemId)) {
                         be.cycleDisplayMode();
+                        if (be.displayMode() == 1) be.cycleDisplayMode();
                     } else {
                         var recs = cn.academy.port.arsenal.crafting.ArsenalRecipeRegistry
                                 .forStationIncludingCompatible(be.kind());
@@ -1659,8 +1733,8 @@ public final class ArsenalShowcaseQa {
                     sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
                             sp.getX(), sp.getY() + 0.6, sp.getZ(), 28, 0.4, 0.4, 0.4, 0.08);
                 } else if ("tac_goggles".equals(itemId)) {
-                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
-                            sp.getX(), sp.getY() + 1.5, sp.getZ(), 18, 0.5, 0.3, 0.5, 0.04);
+                    cn.academy.port.arsenal.ArsenalPayloads.broadcastVfx(sl, "RADAR_SWEEP_WAVE",
+                            sp.getEyePosition(), sp.getEyePosition(), 4.5f, 24, 0x38F2FF, 0x98FFFF);
                     for (var h : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(14.0), e -> e != sp)) {
                         h.setGlowingTag(true);
                     }
@@ -1711,14 +1785,28 @@ public final class ArsenalShowcaseQa {
                 item.use(sl, sp, InteractionHand.MAIN_HAND);
                 return;
             }
-            if (REC_MINING_TOOLS.contains(itemId) || "hf_saw".equals(itemId) || "agr_beam".equals(itemId)
-                    || REC_BUILD_TOOLS.contains(itemId) || "beat_speaker".equals(itemId)
-                    || "anywhere_door".equals(itemId) || "plastic_chair".equals(itemId)) {
-                BlockPos targetPos = ("anywhere_door".equals(itemId) || "plastic_chair".equals(itemId))
-                        ? base.offset(0, 0, 4) : base.offset(0, 0, 4);
-                BlockPos floorCheck = sl.getBlockState(targetPos).isAir() ? base.offset(0, -1, 4) : targetPos;
+            if ("spatial_case".equals(itemId) || "dimension_pocket".equals(itemId)) {
+                sp.setShiftKeyDown(true);
+                item.use(sl, sp, InteractionHand.MAIN_HAND);
+                sp.setShiftKeyDown(false);
+                return;
+            }
+            if ("anywhere_door".equals(itemId) || "plastic_chair".equals(itemId)) {
+                BlockPos floorPos = "plastic_chair".equals(itemId) ? base.offset(0, -1, 1) : base.offset(0, -1, 3);
                 var hit = new net.minecraft.world.phys.BlockHitResult(
-                        Vec3.atCenterOf(floorCheck), net.minecraft.core.Direction.NORTH, floorCheck, false);
+                        Vec3.atCenterOf(floorPos), net.minecraft.core.Direction.UP, floorPos, false);
+                var ctx = new net.minecraft.world.item.context.UseOnContext(sp, InteractionHand.MAIN_HAND, hit);
+                item.useOn(ctx);
+                return;
+            }
+            if (REC_MINING_TOOLS.contains(itemId) || "hf_saw".equals(itemId) || "agr_beam".equals(itemId)
+                    || REC_BUILD_TOOLS.contains(itemId) || "beat_speaker".equals(itemId)) {
+                BlockPos targetPos = base.offset(0, 0, 4);
+                BlockPos floorCheck = sl.getBlockState(targetPos).isAir() ? base.offset(0, -1, 4) : targetPos;
+                var face = sl.getBlockState(targetPos).isAir()
+                        ? net.minecraft.core.Direction.UP : net.minecraft.core.Direction.NORTH;
+                var hit = new net.minecraft.world.phys.BlockHitResult(
+                        Vec3.atCenterOf(floorCheck), face, floorCheck, false);
                 var ctx = new net.minecraft.world.item.context.UseOnContext(sp, InteractionHand.MAIN_HAND, hit);
                 item.useOn(ctx);
                 if ((REC_MINING_TOOLS.contains(itemId) || "hf_saw".equals(itemId)) && !sl.getBlockState(targetPos).isAir()) {
@@ -1809,8 +1897,6 @@ public final class ArsenalShowcaseQa {
             }
             if ("gate_of_babylon".equals(itemId)) {
                 sp.swing(InteractionHand.MAIN_HAND, true);
-                sp.setShiftKeyDown(true);
-                item.use(sl, sp, InteractionHand.MAIN_HAND);
                 sp.setShiftKeyDown(false);
                 sp.getCooldowns().removeCooldown(item);
                 item.use(sl, sp, InteractionHand.MAIN_HAND);
@@ -1826,6 +1912,250 @@ public final class ArsenalShowcaseQa {
                 item.use(sl, sp, InteractionHand.MAIN_HAND);
             }
         } catch (Throwable ignored) {}
+    }
+
+    private static void handleV63Showcase(ServerLevel sl, ServerPlayer sp, BlockPos base, String arg) {
+        switch (arg) {
+            case "v63_z1_stage_open", "v63_z1_stage_wall", "v63_z1_stage_henshin" -> {
+                sp.closeContainer();
+                sp.stopRiding();
+                sl.setDayTime(2500L);
+                sl.setWeatherParameters(6000, 0, false, false);
+                sl.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                sp.removeAllEffects();
+                sp.setShiftKeyDown(false);
+                sp.setSprinting(false);
+                sp.getAbilities().flying = false;
+                sp.onUpdateAbilities();
+                sp.setDeltaMovement(Vec3.ZERO);
+                sp.getInventory().clearContent();
+                for (EquipmentSlot slot : EquipmentSlot.values()) sp.setItemSlot(slot, ItemStack.EMPTY);
+                Item kb = ArsenalRegistries.item("kamen_belt");
+                if (kb != null) sp.getCooldowns().removeCooldown(kb);
+                cn.academy.port.arsenal.ArsenalSoundChoreographer.clearPlayer(sp.getUUID());
+
+                for (int dx = -16; dx <= 16; dx++) {
+                    for (int dz = -8; dz <= 26; dz++) {
+                        boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 4 == 0);
+                        setBlockIfChanged(sl, base.offset(dx, -1, dz),
+                                (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState());
+                        for (int dy = 0; dy <= 20; dy++) {
+                            setBlockIfChanged(sl, base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+                var arenaBox = new net.minecraft.world.phys.AABB(base).inflate(48.0);
+                for (var ent : sl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, arenaBox, e -> e != sp)) {
+                    ent.discard();
+                }
+
+                if ("v63_z1_stage_wall".equals(arg)) {
+                    for (int wx = -5; wx <= 5; wx++) {
+                        for (int wy = 0; wy <= 6; wy++) {
+                            boolean trim = (Math.abs(wx) == 5) || (wy == 6) || (wy == 0);
+                            var blk = (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.QUARTZ_BRICKS).defaultBlockState();
+                            setBlockIfChanged(sl, base.offset(wx, wy, 9), blk);
+                            setBlockIfChanged(sl, base.offset(wx, wy, 10), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                        }
+                    }
+                    spawnToughTargetHusk(sl, new Vec3(0.5, 64.0, 7.8), 180f, 8000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(-2.4, 64.0, 7.9), 180f, 8000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.4, 64.0, 7.9), 180f, 8000.0f);
+                } else if ("v63_z1_stage_open".equals(arg)) {
+                    spawnToughTargetHusk(sl, new Vec3(0.5, 64.0, 7.6), 180f, 8000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(-2.3, 64.0, 8.8), 180f, 8000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.3, 64.0, 8.8), 180f, 8000.0f);
+                } else {
+                    spawnToughTargetHusk(sl, new Vec3(-2.8, 64.0, 8.6), 165f, 8000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.8, 64.0, 8.6), 195f, 8000.0f);
+                }
+
+                if ("v63_z1_stage_henshin".equals(arg)) {
+                    if (sp.getPersistentData().getBoolean("ArsenalZeroOneActive")) {
+                        Phase999ItemLogic.deactivateZeroOne(sl, sp);
+                    }
+                    if (kb != null) sp.getInventory().setItem(8, new ItemStack(kb));
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, 2.0f);
+                } else {
+                    if (kb != null) sp.getInventory().setItem(8, new ItemStack(kb));
+                    sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, 3.5f);
+                    Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
+                }
+            }
+            case "v63_z1_henshin" -> {
+                Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
+                LOG.info("QA_V63_Z1_HENSHIN tick={}", sl.getGameTime());
+            }
+            case "v63_z1_high_jump" -> {
+                sp.setDeltaMovement(0.0, 1.10, 0.24);
+                sp.hurtMarked = true;
+                sp.setXRot(28.0f);
+                LOG.info("QA_V63_Z1_HIGH_JUMP tick={}", sl.getGameTime());
+            }
+            case "v63_z1_kick" -> {
+                Item kb = ArsenalRegistries.item("kamen_belt");
+                if (kb != null) sp.getCooldowns().removeCooldown(kb);
+                var spec = ArsenalCatalog.get("kamen_belt");
+                boolean ok = spec != null && Phase999ItemLogic.triggerRiderKick(sl, sp, spec);
+                LOG.info("QA_V63_Z1_KICK tick={} ok={} y={}", sl.getGameTime(), ok, sp.getY());
+            }
+            case "v63_highlights_stage" -> {
+                prepareItemUsageStage(sl, sp, base, "psi_blades");
+                sp.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ArsenalRegistries.item("under_line")));
+                ItemStack wingStack = new ItemStack(ArsenalRegistries.item("hi_nu_shield_wing"));
+                cn.academy.port.arsenal.item.ArsenalGeoItem.cycleMode(wingStack, 2);
+                sp.setItemSlot(EquipmentSlot.CHEST, wingStack);
+                sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ArsenalRegistries.item("psi_blades")));
+                sp.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ArsenalRegistries.item("frying_pan")));
+                var targets = java.util.List.of(
+                        new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                99801, "铁甲尸壳·中枢", 4, 0.85f, 0.40f, true, "charge", 0.5, 65.2, 5.2),
+                        new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                99802, "侧翼尸壳·左", 2, 0.72f, 0.0f, false, "", -2.2, 65.1, 6.4),
+                        new cn.academy.port.arsenal.compat.BioHumArsenalBridge.RadarTarget(
+                                99803, "侧翼尸壳·右", 2, 0.90f, 0.0f, false, "", 3.2, 65.1, 6.4)
+                );
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
+                        new cn.academy.port.arsenal.ArsenalPayloads.RadarSync(targets));
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp,
+                        new cn.academy.port.arsenal.ArsenalPayloads.ShieldSync(1560.0, 1800.0, 28, "hi_nu_shield_wing", 0));
+                sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, 3.0f);
+            }
+            case "v63_highlights_fire" -> {
+                Item wing = ArsenalRegistries.item("hi_nu_shield_wing");
+                if (wing instanceof ArsenalArmorItem aa) {
+                    ItemStack worn = sp.getItemBySlot(EquipmentSlot.CHEST);
+                    aa.triggerActiveExosuitSkill(sl, sp, worn);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private static void handleV64Showcase(ServerLevel sl, ServerPlayer sp, BlockPos base, String arg) {
+        switch (arg) {
+            case "v64_stage_standard", "v64_stage_long_z", "v64_stage_fast", "v64_stage_wall" -> {
+                sp.closeContainer();
+                sp.stopRiding();
+                sl.setDayTime(2500L);
+                sl.setWeatherParameters(6000, 0, false, false);
+                sl.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+                sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                sp.removeAllEffects();
+                sp.setShiftKeyDown(false);
+                sp.setSprinting(false);
+                sp.getAbilities().flying = false;
+                sp.onUpdateAbilities();
+                sp.setDeltaMovement(Vec3.ZERO);
+                sp.getInventory().clearContent();
+                for (EquipmentSlot slot : EquipmentSlot.values()) sp.setItemSlot(slot, ItemStack.EMPTY);
+                Item kb = ArsenalRegistries.item("kamen_belt");
+                if (kb != null) sp.getCooldowns().removeCooldown(kb);
+                cn.academy.port.arsenal.ArsenalSoundChoreographer.clearPlayer(sp.getUUID());
+
+                for (int dx = -18; dx <= 18; dx++) {
+                    for (int dz = -8; dz <= 32; dz++) {
+                        boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 4 == 0);
+                        setBlockIfChanged(sl, base.offset(dx, -1, dz),
+                                (accent ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_QUARTZ).defaultBlockState());
+                        for (int dy = 0; dy <= 22; dy++) {
+                            setBlockIfChanged(sl, base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                        }
+                    }
+                }
+                var arenaBox = new net.minecraft.world.phys.AABB(base).inflate(52.0);
+                for (var ent : sl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, arenaBox, e -> e != sp)) {
+                    ent.discard();
+                }
+
+                if ("v64_stage_wall".equals(arg)) {
+                    for (int wx = -5; wx <= 5; wx++) {
+                        for (int wy = 0; wy <= 6; wy++) {
+                            boolean trim = (Math.abs(wx) == 5) || (wy == 6) || (wy == 0);
+                            var blk = (trim ? Blocks.POLISHED_DEEPSLATE : Blocks.QUARTZ_BRICKS).defaultBlockState();
+                            setBlockIfChanged(sl, base.offset(wx, wy, 9), blk);
+                            setBlockIfChanged(sl, base.offset(wx, wy, 10), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                        }
+                    }
+                    spawnToughTargetHusk(sl, new Vec3(0.5, 64.0, 7.8), 180f, 11500.0f);
+                    spawnToughTargetHusk(sl, new Vec3(-2.5, 64.0, 8.0), 180f, 16000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.5, 64.0, 8.0), 180f, 16000.0f);
+                } else if ("v64_stage_long_z".equals(arg)) {
+                    spawnToughTargetHusk(sl, new Vec3(0.5, 64.0, 14.1), 180f, 11500.0f);
+                    spawnToughTargetHusk(sl, new Vec3(-2.8, 64.0, 15.2), 180f, 16000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.8, 64.0, 15.2), 180f, 16000.0f);
+                } else if ("v64_stage_fast".equals(arg)) {
+                    spawnToughTargetHusk(sl, new Vec3(0.5, 64.0, 8.8), 180f, 11500.0f);
+                    spawnToughTargetHusk(sl, new Vec3(-2.4, 64.0, 9.8), 180f, 16000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.4, 64.0, 9.8), 180f, 16000.0f);
+                } else {
+                    spawnToughTargetHusk(sl, new Vec3(0.5, 64.0, 8.2), 180f, 11500.0f);
+                    spawnToughTargetHusk(sl, new Vec3(-2.4, 64.0, 9.4), 180f, 16000.0f);
+                    spawnToughTargetHusk(sl, new Vec3(3.4, 64.0, 9.4), 180f, 16000.0f);
+                }
+
+                if (kb != null) sp.getInventory().setItem(8, new ItemStack(kb));
+                sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                float initPitch = "v64_stage_long_z".equals(arg) ? 2.2f : 3.4f;
+                sp.teleportTo(sl, 0.5, 64.0, 0.5, 0.0f, initPitch);
+                Phase999ItemLogic.triggerZeroOneHenshin(sl, sp);
+            }
+            case "v64_spawn_barrage" -> {
+                double tz = 8.2;
+                var nearest = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(22.0), e -> e != sp)
+                        .stream()
+                        .min(java.util.Comparator.comparingDouble(e -> Math.abs(e.getX() - 0.5)))
+                        .orElse(null);
+                if (nearest != null) tz = nearest.getZ();
+                for (int i = -2; i <= 2; i++) {
+                    var arrow = new net.minecraft.world.entity.projectile.SpectralArrow(
+                            sl, 0.5 + i * 0.85, 66.2 + (Math.abs(i) % 2) * 0.45, tz + 3.2,
+                            new ItemStack(net.minecraft.world.item.Items.SPECTRAL_ARROW), null);
+                    arrow.setNoGravity(true);
+                    arrow.setGlowingTag(true);
+                    arrow.setDeltaMovement(-i * 0.04, -0.02, -0.48);
+                    sl.addFreshEntity(arrow);
+                }
+            }
+            case "v64_kick_std" -> {
+                Item kb = ArsenalRegistries.item("kamen_belt");
+                if (kb != null) sp.getCooldowns().removeCooldown(kb);
+                var spec = ArsenalCatalog.get("kamen_belt");
+                boolean ok = spec != null && Phase999ItemLogic.triggerRiderKick(sl, sp, spec, false);
+                LOG.info("QA_V64_KICK_STD tick={} ok={} y={}", sl.getGameTime(), ok, sp.getY());
+            }
+            case "v64_kick_fast" -> {
+                Item kb = ArsenalRegistries.item("kamen_belt");
+                if (kb != null) sp.getCooldowns().removeCooldown(kb);
+                var spec = ArsenalCatalog.get("kamen_belt");
+                sp.setSprinting(true);
+                boolean ok = spec != null && Phase999ItemLogic.triggerRiderKick(sl, sp, spec, true);
+                LOG.info("QA_V64_KICK_FAST tick={} ok={} y={}", sl.getGameTime(), ok, sp.getY());
+            }
+            default -> {}
+        }
+    }
+
+    private static void setBlockIfChanged(ServerLevel sl, BlockPos pos, net.minecraft.world.level.block.state.BlockState desired) {
+        if (!sl.getBlockState(pos).equals(desired)) {
+            sl.setBlock(pos, desired, 3);
+        }
+    }
+
+    private static void spawnToughTargetHusk(ServerLevel sl, Vec3 pos, float yaw, float hp) {
+        var husk = EntityType.HUSK.create(sl);
+        if (husk == null) return;
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        var attr = husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+        if (attr != null) attr.setBaseValue(hp);
+        husk.setHealth(hp);
+        husk.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+        husk.moveTo(pos.x, pos.y, pos.z, yaw, 0.0f);
+        sl.addFreshEntity(husk);
     }
 
     private static void spawnTargetHusk(ServerLevel sl, Vec3 pos, float yaw) {

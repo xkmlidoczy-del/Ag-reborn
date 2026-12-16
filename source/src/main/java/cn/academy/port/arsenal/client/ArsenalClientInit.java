@@ -53,6 +53,7 @@ public final class ArsenalClientInit {
         ArsenalPayloads.CLIENT_RADAR_HANDLER = UnderLineHudOverlay::updateRadar;
         ArsenalPayloads.CLIENT_SHIELD_HANDLER = UnderLineHudOverlay::updateShield;
         ArsenalPayloads.CLIENT_RIDER_FORM_HANDLER = ZeroOneMorphRenderer::onSync;
+        ArsenalPayloads.CLIENT_RIDER_KICK_HANDLER = ZeroOneMorphRenderer::onKickSync;
     }
 
     @SubscribeEvent
@@ -61,7 +62,11 @@ public final class ArsenalClientInit {
         NeoForge.EVENT_BUS.addListener(ArsenalWorldVfxRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(UnderLineHudOverlay::onRenderGui);
         NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onRenderPlayerPre);
+        NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onRenderPlayerPost);
         NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onComputeCameraAngles);
+        NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onCalculateCameraDistance);
+        NeoForge.EVENT_BUS.addListener(ZeroOneMorphRenderer::onComputeFov);
         NeoForge.EVENT_BUS.addListener(ArsenalHandPoseHandler::onRenderPlayerPre);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             ArsenalWorldVfxRenderer.clearAll();
@@ -69,10 +74,19 @@ public final class ArsenalClientInit {
             ZeroOneMorphRenderer.clearAll();
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            ZeroOneMorphRenderer.tickClient();
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null) return;
+            boolean forwardHeld = (mc.player.input != null && mc.player.input.up)
+                    || mc.options.keyUp.isDown()
+                    || mc.player.isSprinting();
             while (KEY_EXOSUIT_SKILL.consumeClick()) {
-                PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(BlockPos.ZERO, "exosuit_skill", "", 0));
+                PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(
+                        BlockPos.ZERO, "exosuit_skill", forwardHeld ? "fast" : "", 0));
+            }
+            if (ZeroOneMorphRenderer.shouldSendLocalRecoveryCancel(mc)) {
+                PacketDistributor.sendToServer(new ArsenalPayloads.StationAction(
+                        BlockPos.ZERO, "rider_kick_cancel", "", 0));
             }
         });
     }
@@ -86,6 +100,7 @@ public final class ArsenalClientInit {
     public static void registerShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) {
         ArsenalPbrMaterials.registerShaders(event);
         ArsenalWorldVfxRenderer.registerShaders(event);
+        ArsenalUiSdfRenderer.registerShaders(event);
     }
 
     @SubscribeEvent

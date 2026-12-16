@@ -3,7 +3,6 @@ package cn.academy.port.arsenal.item;
 import cn.academy.port.arsenal.ArsenalBalanceCap;
 import cn.academy.port.arsenal.ArsenalRenderBridge;
 import cn.academy.port.arsenal.ArsenalSpec;
-import cn.academy.port.arsenal.ArsenalTrack;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -12,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
@@ -31,7 +31,6 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.animatable.SingletonGeoAnimatable;
 import software.bernie.geckolib.animatable.client.GeoRenderProvider;
@@ -130,6 +129,40 @@ public class ArsenalGeoItem extends Item implements GeoItem {
         return next;
     }
 
+    /** Returns concise localized tactical mode telemetry for HUD Weapon-Mode Strip, 100% aligned with actual item logic. */
+    public static String getActiveModeSummary(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof ArsenalGeoItem gi)) return "";
+        String id = gi.spec.id();
+        Integer count = MULTI_MODE_COUNTS.get(id);
+        if (count == null || count <= 1) return "";
+        int m = getMode(stack, count);
+        String label = switch (id) {
+            case "plasma_drill" -> m == 0 ? "1×1 精密" : "3×3 掘进";
+            case "laser_multitool" -> switch (m) { case 0 -> "1×1 熔掘"; case 1 -> "3×3 熔掘"; default -> "5×5 熔掘"; };
+            case "agr_beam" -> switch (m) { case 0 -> "收割补种"; case 1 -> "5×5 耕地"; default -> "生态催熟"; };
+            case "holo_builder" -> switch (m) { case 0 -> "5×3 墙体"; case 1 -> "5×5 地板"; default -> "5格空心柱"; };
+            case "spatial_case" -> "量子舱 P" + (m + 1) + "/4";
+            case "rune_stylus" -> switch (m) { case 0 -> "照明符印"; case 1 -> "弹跳升空"; default -> "迟缓泥沼"; };
+            case "alchemy_architect" -> m == 0 ? "哥特石柱" : "石砖置换";
+            case "original_grimoire" -> switch (m) { case 0 -> "圣乔治光柱"; case 1 -> "红莲猎魔焰"; default -> "星辰大圣堂"; };
+            case "alchemy_watch" -> switch (m) { case 0 -> "掩体石墙"; case 1 -> "前伸石桥"; default -> "破阵地刺"; };
+            case "dragon_radar" -> switch (m) { case 0 -> "32m 近距"; case 1 -> "64m 中距"; default -> "120m 广域"; };
+            case "shinobi_arm" -> switch (m) { case 0 -> "忍具飞索"; case 1 -> "机关铁伞"; default -> "吹火爆炎"; };
+            case "lightsaber" -> {
+                CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+                boolean lit = cd == null || !cd.copyTag().contains("ArsenalIgnited") || cd.copyTag().getBoolean("ArsenalIgnited");
+                String col = switch (m) { case 0 -> "天行湛蓝"; case 1 -> "绝地翠绿"; case 2 -> "温杜紫晶"; default -> "圣殿耀金"; };
+                yield col + (lit ? " · 展开" : " · 收束");
+            }
+            case "elder_wand" -> switch (m) { case 0 -> "荧光闪烁"; case 1 -> "除你武器"; case 2 -> "幻影移形"; default -> "呼神护卫"; };
+            case "gate_of_babylon" -> m == 0 ? "王律齐射" : "黄金宝库";
+            case "dark_moon_gs" -> m == 0 ? "寒月附魔" : "月光剑波";
+            case "excalibur" -> m == 0 ? "黄金剑气" : "誓约光炮";
+            default -> "模式 " + (m + 1) + "/" + count;
+        };
+        return "[" + (m + 1) + "/" + count + "] " + label;
+    }
+
     @Override
     public float getDestroySpeed(ItemStack stack, BlockState state) {
         String id = spec.id();
@@ -142,7 +175,7 @@ public class ArsenalGeoItem extends Item implements GeoItem {
                 CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
                 int heat = cd == null ? 0 : Math.min(20, cd.copyTag().getInt("DrillHeat"));
                 float base = state.is(BlockTags.MINEABLE_WITH_PICKAXE) || state.is(BlockTags.MINEABLE_WITH_SHOVEL) ? 14.0f : 4.0f;
-                yield base * (1.0f + 0.03f * heat); // up to +60%!
+                yield base * (1.0f + 0.03f * heat);
             }
             case "laser_multitool" -> 24.0f;
             case "phase_deconstructor" -> 42.0f;
@@ -229,13 +262,32 @@ public class ArsenalGeoItem extends Item implements GeoItem {
     }
 
     @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
+    }
+
+    @Override
     public UseAnim getUseAnimation(ItemStack stack) {
         return SHIELD_GUARD_IDS.contains(spec.id()) ? UseAnim.BLOCK : UseAnim.NONE;
     }
 
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity entity) {
-        return SHIELD_GUARD_IDS.contains(spec.id()) ? 72_000 : 0;
+        if (SHIELD_GUARD_IDS.contains(spec.id()) || ArsenalGunSystem.isFirearm(spec.id())) {
+            return 72_000;
+        }
+        return 0;
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity livingEntity, ItemStack stack, int remainingUseDuration) {
+        if (livingEntity instanceof Player player && ArsenalGunSystem.isFirearm(spec.id()) && !player.isShiftKeyDown()) {
+            ArsenalGunSystem.GunProfile prof = ArsenalGunSystem.profile(spec.id());
+            int elapsed = 72_000 - remainingUseDuration;
+            if (prof != null && prof.automatic() && elapsed > 0 && (elapsed % prof.fireIntervalTicks() == 0)) {
+                ArsenalGunSystem.tryFire(level, player, stack, player.getUsedItemHand(), spec, this, false);
+            }
+        }
     }
 
     @Override
@@ -257,6 +309,18 @@ public class ArsenalGeoItem extends Item implements GeoItem {
                 }
             }
             return InteractionResultHolder.consume(stack);
+        }
+
+        if (ArsenalGunSystem.isFirearm(spec.id()) && !player.isShiftKeyDown()) {
+            if (!ArsenalGunSystem.canFireNow(player, spec)) {
+                return InteractionResultHolder.fail(stack);
+            }
+            ArsenalGunSystem.GunProfile prof = ArsenalGunSystem.profile(spec.id());
+            if (prof != null && prof.automatic()) {
+                player.startUsingItem(hand);
+            }
+            boolean fired = ArsenalGunSystem.tryFire(level, player, stack, hand, spec, this, true);
+            return fired ? InteractionResultHolder.consume(stack) : InteractionResultHolder.pass(stack);
         }
 
         if (!level.isClientSide && level instanceof ServerLevel sl) {

@@ -39,8 +39,11 @@ public final class ShowcaseDriver {
     private static final List<String> SCRIPT = new ArrayList<>();
     private static int index, wait, titleTicks, worldTicks;
     private static boolean opening, finished;
-    // Video clips: one frame per client tick while a recording is open, and an optional scripted camera orbit.
+    // Video clips: one frame per client tick (rec) or 60fps partial-tick render frame (rec60), plus optional orbit.
     private static String recName; private static int recFrame;
+    private static boolean recPerRenderFrame; private static int subFramesThisTick;
+    private static int recStartWorldTick;
+    private static long recStartGameTime;
     private static double[] orbit; private static int orbitTick;
     // Fixed cinematic camera (vcam:x,y,z,focusX,focusY,focusZ | vcam:off) so a third-person cast can be filmed from the side.
     private static double[] vcam;
@@ -58,15 +61,25 @@ public final class ShowcaseDriver {
 
     private ShowcaseDriver() {}
 
+    private static boolean usesFilmingCamera(Camera camera) {
+        return ENABLED && !finished && vcam != null && filmingCamera != null && camera.getEntity() == filmingCamera;
+    }
+
     private static boolean usesCoverageCamera(Camera camera) {
         if (!ENABLED || finished || coverageCameraDistance <= 0) return false;
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && camera.getEntity() == mc.player && mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK;
     }
 
-    /** Keep the real camera entity and player aim while using the game's third-person distance for QA. */
+    /** Keep the real camera entity and player aim while using the game's third-person distance for QA, or lock external vcam. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void coverageCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (usesFilmingCamera(event.getCamera())) {
+            event.setYaw(filmingCamera.getYRot());
+            event.setPitch(filmingCamera.getXRot());
+            event.setRoll(0.0f);
+            return;
+        }
         if (!usesCoverageCamera(event.getCamera())) return;
         event.setYaw(Minecraft.getInstance().player.getYRot() + 24);
         event.setPitch(15);
@@ -74,7 +87,21 @@ public final class ShowcaseDriver {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void coverageCameraDistance(CalculateDetachedCameraDistanceEvent event) {
+        if (usesFilmingCamera(event.getCamera())) {
+            event.setDistance(0.0f);
+            return;
+        }
         if (usesCoverageCamera(event.getCamera())) event.setDistance(coverageCameraDistance);
+    }
+
+    private static void setRecordingTickRate(Minecraft mc, float rate) {
+        if (mc.level != null) {
+            mc.level.tickRateManager().setTickRate(rate);
+        }
+        var server = mc.getSingleplayerServer();
+        if (server != null && server.isRunning()) {
+            server.execute(() -> server.tickRateManager().setTickRate(rate));
+        }
     }
 
     private static void updateFilmingCamera(Minecraft mc) {
@@ -82,6 +109,9 @@ public final class ShowcaseDriver {
             if (filmingCamera != null && mc.getCameraEntity() == filmingCamera) mc.setCameraEntity(mc.player);
             filmingCamera = null;
             return;
+        }
+        if (mc.options.getCameraType() != CameraType.FIRST_PERSON) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
         if (filmingCamera == null || filmingCamera.level() != mc.level)
             filmingCamera = new net.minecraft.world.entity.decoration.ArmorStand(mc.level, 0, 0, 0);
@@ -102,6 +132,7 @@ public final class ShowcaseDriver {
     public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || finished) return;
         Minecraft mc = Minecraft.getInstance();
+        mc.getToasts().clear();
         forceWindowActive(mc);
         updateFilmingCamera(mc);
         if(filmingCamera!=null&&mc.player!=null&&mc.getConnection()!=null&&mc.getCameraEntity()==filmingCamera){
@@ -132,7 +163,9 @@ public final class ShowcaseDriver {
         }
         forceWindowActive(mc);
         if (++worldTicks < 120) return; // let chunks, player and renderers settle
-        orbitCamera(mc); captureFrame(mc);
+        subFramesThisTick = 0;
+        orbitCamera(mc);
+        if (!recPerRenderFrame) captureFrame(mc);
         if (wait > 0) { wait--; return; }
         if (index >= SCRIPT.size()) { finish(mc); return; }
         String step = SCRIPT.get(index++);
@@ -212,8 +245,9 @@ public final class ShowcaseDriver {
             case "cmd" -> { LOG.info("QA_CMD {}", arg); mc.player.connection.sendCommand(arg); wait = Math.max(2,Integer.getInteger("academy.qa.commandWaitTicks",6)); }
             case "clientcmd" -> { LOG.info("QA_CLIENT_CMD {} handled={}", arg, net.neoforged.neoforge.client.ClientCommandHandler.runCommand(arg)); wait = 1; }
             case "shot" -> shot(mc, arg);
-            case "rec" -> { recName = arg; recFrame = 0; new java.io.File(mc.gameDirectory, "screenshots/rec/" + arg).mkdirs(); LOG.info("QA_REC_START {}", arg); }
-            case "recend" -> { LOG.info("QA_REC_END {} frames={}", recName, recFrame); recName = null; wait = 20; }
+            case "rec" -> { recPerRenderFrame = false; recStartWorldTick = worldTicks; recName = arg; recFrame = 0; new java.io.File(mc.gameDirectory, "screenshots/rec/" + arg).mkdirs(); LOG.info("QA_REC_START {}", arg); }
+            case "rec60" -> { recPerRenderFrame = true; subFramesThisTick = 0; recStartWorldTick = worldTicks; recStartGameTime = mc.level.getGameTime(); recName = arg; recFrame = 0; var dir = new java.io.File(mc.gameDirectory, "screenshots/rec/" + arg); dir.mkdirs(); new java.io.File(dir, "timestamps.tsv").delete(); setRecordingTickRate(mc, 1.2f); LOG.info("QA_REC60_START {} gameTick={}", arg, recStartGameTime); }
+            case "recend" -> { int elapsed = Math.max(1, worldTicks - recStartWorldTick); LOG.info("QA_REC_END {} frames={} ticks={}", recName, recFrame, elapsed); recName = null; recPerRenderFrame = false; setRecordingTickRate(mc, 20.0f); wait = 20; }
             case "orbit" -> { var f = arg.split(","); orbit = new double[f.length]; for (int i = 0; i < f.length; i++) orbit[i] = Double.parseDouble(f[i]); orbitTick = 0; }
             case "orbitend" -> orbit = null;
             case "vcamrel" -> { var f = arg.split(","); var at = mc.player.position(); vcam = new double[6];   // vcamrel:dx,dy,dz,fx,fy,fz relative to the player
@@ -494,9 +528,32 @@ public final class ShowcaseDriver {
     }
     private static long qaSequence;
 
+    @SubscribeEvent
+    public static void onRenderFramePost(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        if (!ENABLED || finished || !recPerRenderFrame || recName == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || worldTicks < 120) return;
+        if (subFramesThisTick < 2) {
+            subFramesThisTick++;
+            captureFrame(mc);
+        }
+    }
+
     private static void captureFrame(Minecraft mc) {
         if (recName == null) return;
-        Screenshot.grab(mc.gameDirectory, String.format("rec/%s/f%05d.png", recName, recFrame++), mc.getMainRenderTarget(), message -> {});
+        int idx = recFrame++;
+        String fname = String.format("f%05d.png", idx);
+        if (mc.level != null) {
+            double pt = mc.getTimer().getGameTimeDeltaPartialTick(false);
+            double gSec = Math.max(0.0, ((mc.level.getGameTime() - recStartGameTime) + pt) / 20.0);
+            try {
+                java.nio.file.Files.writeString(
+                        mc.gameDirectory.toPath().resolve("screenshots/rec/" + recName + "/timestamps.tsv"),
+                        String.format(java.util.Locale.ROOT, "%s\t%.5f%n", fname, gSec),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            } catch (java.io.IOException ignored) {}
+        }
+        Screenshot.grab(mc.gameDirectory, "rec/" + recName + "/" + fname, mc.getMainRenderTarget(), message -> {});
     }
 
     /** orbit:cx,cy,cz,radius,eyeY,yaw0,yaw1,ticks,targetY - the player (spectator) circles the target, looking at it, authoritatively on the server. */

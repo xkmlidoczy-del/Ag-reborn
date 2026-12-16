@@ -151,6 +151,15 @@ public class ArsenalCompanionEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity entity, net.minecraft.world.entity.EntityDimensions dims, float partialTick) {
+        if ("summon_flute".equals(role())) {
+            // Player VEHICLE attachment subtracts 0.60: 1.70 - 0.60 = 1.10 blocks, seating rider flush on the wolf's y=18/16 saddle!
+            return new Vec3(0.0, 1.70, -0.05);
+        }
+        return super.getPassengerAttachmentPoint(entity, dims, partialTick);
+    }
+
+    @Override
     public LivingEntity getControllingPassenger() {
         if ("summon_flute".equals(role()) && getFirstPassenger() instanceof Player p) {
             return p;

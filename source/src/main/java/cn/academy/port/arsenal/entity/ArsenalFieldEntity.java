@@ -150,7 +150,52 @@ public class ArsenalFieldEntity extends Entity implements GeoEntity {
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity entity, net.minecraft.world.entity.EntityDimensions dims, float partialTick) {
+        if ("plastic_chair".equals(fieldKind())) {
+            // In 1.21.1 Entity.getPassengerRidingPosition subtracts Player.DEFAULT_VEHICLE_ATTACHMENT (0, 0.60, 0),
+            // placing sitting thighs (playerY + 0.627) at chairY + 0.50 - 0.60 + 0.627 = chairY + 0.527 (flush on the 8.3px seat pan).
+            Vec3 aft = Vec3.directionFromRotation(0.0f, getYRot()).scale(-0.05);
+            return new Vec3(aft.x, 0.50, aft.z);
+        }
         return new Vec3(0.0, 0.48, 0.0);
+    }
+
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if ("plastic_chair".equals(fieldKind())) {
+            float chairYaw = getYRot();
+            passenger.setYRot(chairYaw);
+            passenger.yRotO = chairYaw;
+            passenger.setYBodyRot(chairYaw);
+            passenger.setYHeadRot(chairYaw);
+        }
+    }
+
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
+        super.positionRider(passenger, moveFunction);
+        if ("plastic_chair".equals(fieldKind())) {
+            clampChairPassengerRotation(passenger);
+        }
+    }
+
+    @Override
+    public void onPassengerTurned(Entity passenger) {
+        if ("plastic_chair".equals(fieldKind())) {
+            clampChairPassengerRotation(passenger);
+        } else {
+            super.onPassengerTurned(passenger);
+        }
+    }
+
+    private void clampChairPassengerRotation(Entity passenger) {
+        float chairYaw = getYRot();
+        passenger.setYBodyRot(chairYaw);
+        float wrapped = net.minecraft.util.Mth.wrapDegrees(passenger.getYRot() - chairYaw);
+        float clamped = net.minecraft.util.Mth.clamp(wrapped, -105.0f, 105.0f);
+        passenger.yRotO += clamped - wrapped;
+        passenger.setYRot(passenger.getYRot() + clamped - wrapped);
+        passenger.setYHeadRot(passenger.getYRot());
     }
 
     @Override
@@ -173,9 +218,6 @@ public class ArsenalFieldEntity extends Entity implements GeoEntity {
                     passenger.hurtMarked = true;
                     passenger.fallDistance = 0.0f;
                     passenger.getPersistentData().putLong("ArsenalPlasticChairSeatedUntil", now + 5L);
-                    if (tickCount % 8 == 0) {
-                        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 0.8, getZ(), 3, 0.35, 0.4, 0.35, 0.02);
-                    }
                 }
             }
             case "shield_pylon" -> {
