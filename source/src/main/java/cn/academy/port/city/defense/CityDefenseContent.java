@@ -39,5 +39,5 @@ public final class CityDefenseContent {
     }
     private static void attributes(EntityAttributeCreationEvent e){e.put(GUARD.get(),Mob.createMobAttributes()
         .add(Attributes.MOVEMENT_SPEED,.30).add(Attributes.FOLLOW_RANGE,64).add(Attributes.ATTACK_DAMAGE,3).build());
-        e.put(O5.get(),Mob.createMobAttributes().add(Attributes.MOVEMENT_SPEED,.34).add(Attributes.FOLLOW_RANGE,96).add(Attributes.ATTACK_DAMAGE,1).add(Attributes.SCALE,2).add(Attributes.KNOCKBACK_RESISTANCE,1).build());}
+        e.put(O5.get(),Mob.createMobAttributes().add(Attributes.MOVEMENT_SPEED,.34).add(Attributes.FOLLOW_RANGE,96).add(Attributes.ATTACK_DAMAGE,1).add(Attributes.SCALE,1).add(Attributes.KNOCKBACK_RESISTANCE,1).build());}
 }

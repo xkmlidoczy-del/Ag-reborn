@@ -1,7 +1,6 @@
 package cn.academy.port.city.defense;
 
 import cn.academy.port.city.defense.armor.DefenseArmor;
-import java.math.BigInteger;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -22,9 +21,15 @@ public final class O5OperativeEntity extends GuardianEntity {
     private static final EntityDataAccessor<Long> START=SynchedEntityData.defineId(O5OperativeEntity.class,EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> CONTACT=SynchedEntityData.defineId(O5OperativeEntity.class,EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> LAND=SynchedEntityData.defineId(O5OperativeEntity.class,EntityDataSerializers.LONG);
-    private Vec3 landing;private UUID locked;private int sequence;private long hits,nextBlink,nextAttack;private boolean resolved;
+    private Vec3 landing;private UUID locked;private int sequence;private long hits,nextBlink,nextAttack;private boolean resolved,gearIssued;
     public static float factorialDamage(int ordinal){return O5Moves.factorialDamage(ordinal);}
-    public O5OperativeEntity(EntityType<? extends O5OperativeEntity> type,Level level){super(type,level);}
+    public O5OperativeEntity(EntityType<? extends O5OperativeEntity> type,Level level){
+        super(type,level);
+        if(!level.isClientSide){
+            DefenseArmor.equip(this,true);
+            gearIssued=true;
+        }
+    }
     @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(DESCENDING,false);b.define(MOVE,-1);b.define(START,-1L);b.define(CONTACT,-100L);b.define(LAND,-100L);}
     public boolean descending(){return entityData.get(DESCENDING);}public int move(){return entityData.get(MOVE);}public long actionStart(){return entityData.get(START);}
     public long contactTick(){return entityData.get(CONTACT);}public long landTick(){return entityData.get(LAND);}
@@ -32,6 +37,8 @@ public final class O5OperativeEntity extends GuardianEntity {
     public void prepareDrop(UUID incident,int role,long expires,Vec3 landing,double height){
         super.prepare(incident,role,5,expires,"O5特遣");setCustomName(Component.literal("O5特遣 · "+new String[]{"阿尔法","贝塔","伽马","德尔塔","伊普西隆"}[Math.floorMod(role,5)]));
         setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);this.landing=landing;moveTo(landing.x,landing.y+height,landing.z,role*72,0);
+        gearIssued=true;
+        DefenseArmor.syncO5ArmorState(this);
         refreshDimensions();
         entityData.set(DESCENDING,true);setNoGravity(true);setDeltaMovement(0,-.35,0);
     }
@@ -108,11 +115,17 @@ public final class O5OperativeEntity extends GuardianEntity {
     }
     @Override public boolean causeFallDamage(float distance,float multiplier,DamageSource source){return false;}
     @Override public void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);tag.putBoolean("O5Descending",descending());tag.putLong("O5Hits",hits);tag.putInt("O5Sequence",sequence);
+        tag.putBoolean("O5GearIssued",gearIssued);
         if(landing!=null){tag.putDouble("O5LandX",landing.x);tag.putDouble("O5LandY",landing.y);tag.putDouble("O5LandZ",landing.z);}
         tag.putInt("O5Move",move());tag.putLong("O5Start",actionStart());tag.putLong("O5Contact",contactTick());tag.putLong("O5LandTick",landTick());tag.putBoolean("O5Resolved",resolved);if(locked!=null)tag.putUUID("O5Locked",locked);
         tag.putLong("O5NextBlink",nextBlink);tag.putLong("O5NextAttack",nextAttack);
     }
     @Override public void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);entityData.set(DESCENDING,tag.getBoolean("O5Descending"));setNoGravity(descending());hits=Math.max(0,Math.min(50,tag.getLong("O5Hits")));sequence=tag.getInt("O5Sequence");
+        if(tag.contains("O5GearIssued")){gearIssued=tag.getBoolean("O5GearIssued");}
+        else if(!tag.contains("ArmorItems")&&getItemBySlot(EquipmentSlot.HEAD).isEmpty()&&getItemBySlot(EquipmentSlot.CHEST).isEmpty()&&getItemBySlot(EquipmentSlot.LEGS).isEmpty()&&getItemBySlot(EquipmentSlot.FEET).isEmpty()){
+            DefenseArmor.equip(this,true);gearIssued=true;
+        }else{gearIssued=true;}
+        DefenseArmor.syncO5ArmorState(this);
         if(tag.contains("O5LandX"))landing=new Vec3(tag.getDouble("O5LandX"),tag.getDouble("O5LandY"),tag.getDouble("O5LandZ"));
         entityData.set(MOVE,tag.contains("O5Move")?net.minecraft.util.Mth.clamp(tag.getInt("O5Move"),-1,9):-1);entityData.set(START,tag.getLong("O5Start"));entityData.set(CONTACT,tag.getLong("O5Contact"));entityData.set(LAND,tag.getLong("O5LandTick"));resolved=tag.getBoolean("O5Resolved");locked=tag.hasUUID("O5Locked")?tag.getUUID("O5Locked"):null;nextBlink=tag.getLong("O5NextBlink");nextAttack=tag.getLong("O5NextAttack");
     }
