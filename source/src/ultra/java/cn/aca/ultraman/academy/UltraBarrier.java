@@ -32,6 +32,9 @@ public final class UltraBarrier {
         tag.putFloat(CURRENT, amount);
         tag.putFloat(MAXIMUM, amount);
         player.getPersistentData().put(ROOT, tag);
+        var state = player.getData(UltraAttachments.PLAYER_STATE);
+        if (state != null) state.setBarrier(amount, amount);
+        UltraNetwork.syncToTrackingAndSelf(player);
     }
 
     public static float current(ServerPlayer player) {
@@ -46,6 +49,9 @@ public final class UltraBarrier {
 
     public static void clear(ServerPlayer player) {
         player.getPersistentData().remove(ROOT);
+        var state = player.getData(UltraAttachments.PLAYER_STATE);
+        if (state != null) state.clearBarrier();
+        UltraNetwork.syncToTrackingAndSelf(player);
     }
 
     /** ACA NativeShieldEvent 回调：从数值池支付伤害；池空则破盾并结束屏障。返回实际吸收值。 */
@@ -63,6 +69,8 @@ public final class UltraBarrier {
         if (left <= 0.0f) {
             state.setShieldTicks(0);
             clear(player);
+        } else {
+            state.setBarrier(left, maximum(player));
             UltraNetwork.syncToTrackingAndSelf(player);
         }
         return paid;

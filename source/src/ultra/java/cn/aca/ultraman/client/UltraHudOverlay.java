@@ -78,6 +78,19 @@ public class UltraHudOverlay implements LayeredDraw.Layer {
         drawSkillSlot(gg, mc, baseX + 105, baseY, ICON_GIANT, state.giantCd(), UltraPlayerState.GIANT_MAX_CD,
                 state.giantMode() ? "巨" : "V", false, state.giantMode());
 
+        if (state.shieldTicks() > 0 && state.barrierMax() > 0.0f && state.barrierCurrent() > 0.0f) {
+            int barW = 122;
+            int barX = baseX;
+            int barY = baseY - 12;
+            float ratio = Math.min(1.0f, state.barrierCurrent() / state.barrierMax());
+            int fillColor = ratio <= 0.25f ? 0xFFFFB020 : 0xFF38E8FF;
+            gg.fill(barX - 1, barY - 1, barX + barW + 1, barY + 5, 0xCC0D1B2A);
+            gg.fill(barX, barY, barX + Math.round(barW * ratio), barY + 4, fillColor);
+            gg.drawString(mc.font,
+                    String.format("§b屏障 §f%d/%d", Math.round(state.barrierCurrent()), Math.round(state.barrierMax())),
+                    barX, barY - 10, 0xFFFFFFFF, true);
+        }
+
         if (state.formTicksRemaining() > 0 && state.formDurationMax() > 0) {
             int formBarW = 116;
             int formBarX = sw / 2 - formBarW / 2;

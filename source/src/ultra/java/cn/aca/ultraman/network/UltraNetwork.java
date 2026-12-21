@@ -23,7 +23,7 @@ public final class UltraNetwork {
     private UltraNetwork() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("aca_ultraman").versioned("6").optional();
+        PayloadRegistrar registrar = event.registrar("aca_ultraman").versioned("7").optional();
         registrar.playToClient(SyncUltraStatePayload.TYPE, SyncUltraStatePayload.STREAM_CODEC, UltraNetwork::handleSyncClient);
         registrar.playToClient(SyncCosmicClockPayload.TYPE, SyncCosmicClockPayload.STREAM_CODEC, UltraNetwork::handleSyncCosmicClockClient);
         registrar.playToServer(UltraActionPayload.TYPE, UltraActionPayload.STREAM_CODEC, UltraNetwork::handleActionServer);

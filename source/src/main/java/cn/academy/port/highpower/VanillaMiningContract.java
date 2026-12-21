@@ -62,13 +62,20 @@ public final class VanillaMiningContract {
         if (hum) reviewed.remove("acabiohum");
         boolean omnitrix = "0.8.4".equals(reviewed.get("aca_omnitrix"));
         if (omnitrix) reviewed.remove("aca_omnitrix");
-        boolean infinity = "0.5.4".equals(reviewed.get("aca_infinity"));
+        boolean infinity = "0.5.6".equals(reviewed.get("aca_infinity"));
         if (infinity) reviewed.remove("aca_infinity");
+        boolean domain67 = "1.2.2".equals(reviewed.get("aca_domain67"));
+        if (domain67) reviewed.remove("aca_domain67");
+        boolean titanEcology = "0.1.0".equals(reviewed.get("titanecology"));
+        if (titanEcology) reviewed.remove("titanecology");
+        boolean ultraman = "1.7.0".equals(reviewed.get("aca_ultraman"));
+        if (ultraman) reviewed.remove("aca_ultraman");
         boolean physics = PhysicsBundle.exact(MODS, reviewed);
         if (!MODS.equals(reviewed) && !physics) return Optional.of("Unreviewed mining mod/version set");
         if (!packs.contains("vanilla") || !packs.stream().allMatch(pack -> PACKS.contains(pack)
                 || visual && pack.equals("mod/geckolib") || mech && pack.equals("mod/acamech")
                 || fauna && pack.equals("mod/aca_fauna") || hum && pack.equals("mod/acabiohum") || omnitrix && pack.equals("mod/aca_omnitrix") || infinity && pack.equals("mod/aca_infinity")
+                || domain67 && pack.equals("mod/aca_domain67") || titanEcology && pack.equals("mod/titanecology") || ultraman && pack.equals("mod/aca_ultraman")
                 || physics && PhysicsBundle.PACKS.contains(pack))) return Optional.of("Unreviewed mining data pack");
         return Optional.empty();
     }

@@ -137,6 +137,8 @@ public final class UltraAttachments {
                         buf.writeUtf(entry.getKey());
                         buf.writeVarInt(entry.getValue());
                     }
+                    buf.writeFloat(s.barrierCurrent);
+                    buf.writeFloat(s.barrierMax);
                 },
                 buf -> {
                     String hero = buf.readUtf();
@@ -189,6 +191,9 @@ public final class UltraAttachments {
                     for (int i = 0; i < eliteKillSize; i++) {
                         s.heroEliteKills.put(buf.readUtf(), Math.max(0, buf.readVarInt()));
                     }
+                    float bCur = buf.readFloat();
+                    float bMax = buf.readFloat();
+                    s.setBarrier(bCur, bMax);
                     return s;
                 }
         );
@@ -263,6 +268,8 @@ public final class UltraAttachments {
         private boolean lastQteBranch = false;
         private transient int stuckTicks = 0;
         private transient long lastQteServerTick = -100L;
+        private transient float barrierCurrent = 0.0f;
+        private transient float barrierMax = 0.0f;
 
         private static int planetCount() {
             return Math.max(10, SpaceTravelManager.PLANETS.size());
@@ -517,6 +524,16 @@ public final class UltraAttachments {
         public void setWarpChargeTicks(int ticks) { this.warpChargeTicks = Math.max(0, ticks); }
         public void setStuckTicks(int ticks) { this.stuckTicks = Math.max(0, ticks); }
         public void setLastQteServerTick(long tick) { this.lastQteServerTick = tick; }
+        public float barrierCurrent() { return barrierCurrent; }
+        public float barrierMax() { return barrierMax; }
+        public void setBarrier(float current, float max) {
+            this.barrierMax = Float.isFinite(max) ? Math.max(0.0f, max) : 0.0f;
+            this.barrierCurrent = Float.isFinite(current) ? Math.max(0.0f, current) : 0.0f;
+        }
+        public void clearBarrier() {
+            this.barrierCurrent = 0.0f;
+            this.barrierMax = 0.0f;
+        }
 
         public boolean tickCooldowns() {
             if (beamCd > 0) beamCd--;
@@ -564,6 +581,8 @@ public final class UltraAttachments {
             this.lastQtePerfect = false;
             this.lastQteBranch = false;
             this.stuckTicks = 0;
+            this.barrierCurrent = 0.0f;
+            this.barrierMax = 0.0f;
         }
 
         public void copyFrom(UltraPlayerState other) {
@@ -604,6 +623,8 @@ public final class UltraAttachments {
             this.comboWindowTicks = other.comboWindowTicks;
             this.lastQtePerfect = other.lastQtePerfect;
             this.lastQteBranch = other.lastQteBranch;
+            this.barrierCurrent = other.barrierCurrent;
+            this.barrierMax = other.barrierMax;
         }
     }
 }

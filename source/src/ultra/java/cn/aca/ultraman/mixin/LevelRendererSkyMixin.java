@@ -1,5 +1,6 @@
 package cn.aca.ultraman.mixin;
 
+import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.client.render.CosmicSkyRenderer;
 import cn.aca.ultraman.world.CosmicTransitionMath;
 import net.minecraft.client.Camera;
@@ -33,6 +34,9 @@ public class LevelRendererSkyMixin {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || !level.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+        if (mc.player == null || !mc.player.getData(UltraAttachments.PLAYER_STATE).isTransformed()) {
             return;
         }
         if (camera.getPosition().y <= CosmicTransitionMath.ATMO_TAKEOVER_Y) {

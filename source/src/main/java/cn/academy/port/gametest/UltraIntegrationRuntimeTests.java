@@ -194,15 +194,53 @@ public final class UltraIntegrationRuntimeTests {
         // 3b) X-God-style numeric barrier pool absorbs damage through ACA NativeShieldEvent.
         float barrierBefore = ((Number) callStatic("cn.aca.ultraman.academy.UltraBarrier", "current",
                 new Class<?>[] {ServerPlayer.class}, player)).floatValue();
+        float syncedBefore = ((Number) stateValue(player, "barrierCurrent")).floatValue();
+        float syncedMaxBefore = ((Number) stateValue(player, "barrierMax")).floatValue();
         h.assertTrue(barrierBefore > 0.0F, "barrier pool must be raised, got " + barrierBefore);
+        h.assertTrue(Math.abs(syncedBefore - barrierBefore) < 0.01F && Math.abs(syncedMaxBefore - barrierBefore) < 0.01F,
+                "barrier pool must sync into player state for HUD: " + syncedBefore + "/" + syncedMaxBefore + " vs " + barrierBefore);
         player.invulnerableTime = 0;
         float hpBeforeShieldHit = player.getHealth();
         boolean shieldHit = player.hurt(h.getLevel().damageSources().mobAttack((LivingEntity) zombie), 8.0F);
         float barrierAfter = ((Number) callStatic("cn.aca.ultraman.academy.UltraBarrier", "current",
                 new Class<?>[] {ServerPlayer.class}, player)).floatValue();
+        float syncedAfter = ((Number) stateValue(player, "barrierCurrent")).floatValue();
         h.assertTrue(shieldHit && player.getHealth() >= hpBeforeShieldHit - 0.01F && barrierAfter < barrierBefore - 0.5F,
                 "NativeShieldEvent barrier absorbs post-armor damage without losing health: hp " + hpBeforeShieldHit + "->" + player.getHealth()
                         + " barrier " + barrierBefore + "->" + barrierAfter + " accepted=" + shieldHit);
+        h.assertTrue(Math.abs(syncedAfter - barrierAfter) < 0.01F,
+                "barrier state must track pool after absorb: synced=" + syncedAfter + " pool=" + barrierAfter);
+
+        // Verify depleting the barrier clears synced HUD pool.
+        callStatic("cn.aca.ultraman.academy.UltraBarrier", "absorb",
+                new Class<?>[] {ServerPlayer.class, double.class}, player, (double) barrierAfter + 10.0);
+        h.assertTrue(((Number) stateValue(player, "barrierCurrent")).floatValue() == 0.0F
+                && ((Number) stateValue(player, "barrierMax")).floatValue() == 0.0F,
+                "barrier HUD fields must reset to 0 after shield break");
+
+        // Verify strict-mode contracts & CompatMode recognize embedded mods.
+        h.assertTrue(cn.academy.port.highpower.CompatMode.foreignMods().isEmpty(),
+                "CompatMode.foreignMods must be empty, got " + cn.academy.port.highpower.CompatMode.foreignMods());
+        var reviewedMods = java.util.Map.ofEntries(
+                java.util.Map.entry("minecraft", "1.21.1"),
+                java.util.Map.entry("neoforge", "21.1.252"),
+                java.util.Map.entry("academy", "0.1.0-m41-highpower.0.81.5-city-a3.87-rc4"),
+                java.util.Map.entry("geckolib", "4.7"),
+                java.util.Map.entry("acamech", "0.4.5"),
+                java.util.Map.entry("aca_fauna", "0.1.18"),
+                java.util.Map.entry("acabiohum", "0.9.1"),
+                java.util.Map.entry("aca_omnitrix", "0.8.4"),
+                java.util.Map.entry("aca_infinity", "0.5.6"),
+                java.util.Map.entry("aca_domain67", "1.2.2"),
+                java.util.Map.entry("titanecology", "0.1.0"),
+                java.util.Map.entry("aca_ultraman", "1.7.0"));
+        var reviewedPacks = java.util.Set.of("vanilla", "mod_data", "mod/neoforge", "mod/academy", "bundle", "trade_rebalance",
+                "mod/geckolib", "mod/acamech", "mod/aca_fauna", "mod/acabiohum", "mod/aca_omnitrix", "mod/aca_infinity",
+                "mod/aca_domain67", "mod/titanecology", "mod/aca_ultraman");
+        h.assertTrue(cn.academy.port.highpower.VanillaCombatContract.runtimeReason(reviewedMods, reviewedPacks).isEmpty(),
+                "VanillaCombatContract must accept reviewed embedded mod set");
+        h.assertTrue(cn.academy.port.highpower.VanillaMiningContract.runtimeReason(reviewedMods, reviewedPacks).isEmpty(),
+                "VanillaMiningContract must accept reviewed embedded mod set");
 
         // 3c) target policy bridge is live.
         Object selfHarm = callStatic("cn.aca.ultraman.academy.UltraAcademyBridge", "canHarm",
