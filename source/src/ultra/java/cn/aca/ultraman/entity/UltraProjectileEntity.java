@@ -1,5 +1,7 @@
 package cn.aca.ultraman.entity;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
+
 import cn.aca.ultraman.core.UltraHeroSpec.SpecialArchetype;
 import cn.aca.ultraman.entity.kaiju.KaijuEntity;
 import net.minecraft.core.particles.ParticleTypes;
@@ -278,7 +280,7 @@ public class UltraProjectileEntity extends Entity {
         var src = (owner instanceof ServerPlayer sp)
                 ? sp.damageSources().playerAttack(sp)
                 : sl.damageSources().magic();
-        victim.hurt(src, dmg);
+        UltraAcademyBridge.hurtSkill(victim, src, dmg);
     }
 
     private static LivingEntity findNearestTarget(ServerLevel sl, Entity owner, Vec3 pos, double range) {

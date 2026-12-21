@@ -1,5 +1,6 @@
 package cn.aca.ultraman.core;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
 import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.attachment.UltraAttachments.UltraPlayerState;
 import cn.aca.ultraman.core.UltraHeroSpec.CombatStyle;
@@ -132,7 +133,7 @@ public final class UltraCombatHandler {
         boolean full360Slam = (chosenAction == UltraPlayerState.ACTION_QTE_4 && style == CombatStyle.POWERHOUSE);
         List<LivingEntity> targets = collectGiantMeleeTargets(player, state, style, chosenAction, full360Slam);
 
-        float attrAtk = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        float attrAtk = (float) UltraAcademyBridge.skillPower(player, player.getAttributeValue(Attributes.ATTACK_DAMAGE));
         float giantMul = state.giantMode() ? 1.45f : 1.0f;
         float stageMul = computeStageDamageMultiplier(style, chosenAction, isBranch);
         float perfectMul = goldenPerfect ? 1.35f : 1.0f;
@@ -296,14 +297,14 @@ public final class UltraCombatHandler {
             kaiju.markBeamHit(col);
         }
         if (armorPierce40) {
-            // 60% 物理重击 + 40% 穿透护甲的奥特光子内劲冲击
-            victim.hurt(player.damageSources().playerAttack(player), totalDmg * 0.60f);
+            // 60% 物理重击 + 40% 穿透护甲的奥特光子内劲冲击（经 ACA NativeCombatDamage.hurtSkill 入账）
+            UltraAcademyBridge.hurtSkill(victim, player.damageSources().playerAttack(player), totalDmg * 0.60f);
             if (victim.isAlive()) {
                 victim.invulnerableTime = 0;
-                victim.hurt(sl.damageSources().indirectMagic(player, player), totalDmg * 0.40f);
+                UltraAcademyBridge.hurtSkill(victim, sl.damageSources().indirectMagic(player, player), totalDmg * 0.40f);
             }
         } else {
-            victim.hurt(player.damageSources().playerAttack(player), totalDmg);
+            UltraAcademyBridge.hurtSkill(victim, player.damageSources().playerAttack(player), totalDmg);
         }
     }
 

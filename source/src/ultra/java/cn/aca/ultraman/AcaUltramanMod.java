@@ -1,5 +1,6 @@
 package cn.aca.ultraman;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
 import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.attachment.UltraAttachments.UltraPlayerState;
 import cn.aca.ultraman.client.*;
@@ -76,6 +77,18 @@ public class AcaUltramanMod {
         NeoForge.EVENT_BUS.addListener(this::onAttackEntity);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
 
+        // ACA 本体联动（无 academy 时全部自动降级为无操作）：变身玩家视为受保护的能力者，屏障/红球期间获得霸体。
+        UltraAcademyBridge.registerProtector(
+                player -> {
+                    var state = player.getData(UltraAttachments.PLAYER_STATE);
+                    return state != null && state.isTransformed();
+                },
+                player -> Math.max(1.0, player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)));
+        UltraAcademyBridge.registerShieldArmor(player -> {
+            var state = player.getData(UltraAttachments.PLAYER_STATE);
+            return state != null && state.isTransformed() && (state.shieldTicks() > 0 || state.travelSphere());
+        });
+
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ClientHooks.init(modBus);
         }
@@ -138,12 +151,16 @@ public class AcaUltramanMod {
     }
 
     private void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.isCanceled()) return;
         var source = event.getSource();
         if (event.getEntity().level().dimension().equals(cn.aca.ultraman.world.UltraDimensions.DEEP_SPACE)
                 && source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
             event.setCanceled(true);
             return;
         }
+        // 绝对伤害（/kill 的 generic_kill、虚空等）交给 ACA 的 EsperDamageGuard（已把变身玩家注册为受保护能力者）判定；
+        // 不再被奥特屏障/红球的 0.15x 等普通减伤逻辑吞掉或削弱。
+        if (UltraAcademyBridge.absoluteDamage(source)) return;
 
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         var state = sp.getData(UltraAttachments.PLAYER_STATE);

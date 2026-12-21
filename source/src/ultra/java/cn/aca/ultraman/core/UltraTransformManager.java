@@ -1,5 +1,6 @@
 package cn.aca.ultraman.core;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
 import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.attachment.UltraAttachments.UltraPlayerState;
 import cn.aca.ultraman.core.roster.UltraFormGraph;
@@ -69,6 +70,7 @@ public final class UltraTransformManager {
     private static final ResourceLocation KB_MOD = ResourceLocation.fromNamespaceAndPath("aca_ultraman", "ultra_kb_resist");
     private static final ResourceLocation BLOCK_REACH_MOD = ResourceLocation.fromNamespaceAndPath("aca_ultraman", "ultra_block_reach");
     private static final ResourceLocation ENTITY_REACH_MOD = ResourceLocation.fromNamespaceAndPath("aca_ultraman", "ultra_entity_reach");
+    private static final ResourceLocation ABILITY_POWER_MOD = ResourceLocation.fromNamespaceAndPath("aca_ultraman", "ultra_ability_power");
 
     public static final float HUMAN_SCALE = 1.0f;
     public static final float MID_GIANT_SCALE = 2.5f;
@@ -886,6 +888,8 @@ public final class UltraTransformManager {
     }
 
     public static void applyFormAttributes(ServerPlayer player, UltraPlayerState state, UltraHeroSpec.UltraFormSpec form) {
+        float oldHealth = player.getHealth();
+        float oldMaximum = player.getMaxHealth();
         clearAttributes(player);
         addModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MOD, form.maxHealthBonus(), AttributeModifier.Operation.ADD_VALUE);
         addModifier(player.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD, form.attackDamageBonus(), AttributeModifier.Operation.ADD_VALUE);
@@ -897,6 +901,9 @@ public final class UltraTransformManager {
         float targetScale = state.travelSphere() ? (state.giantMode() ? 1.35f : HUMAN_SCALE)
                 : (state.giantMode() ? form.giantScale() : HUMAN_SCALE);
         applyScaleAttribute(player, targetScale);
+        // ACA 特色属性：把当前形态的战斗力写入 academy:ability_power（与已入账能力者的成长基础值以修饰符叠加，不覆盖）。
+        UltraAcademyBridge.setFormPower(player, ABILITY_POWER_MOD, player.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        UltraAcademyBridge.changedVitals(player, oldHealth, oldMaximum);
     }
 
     public static void applyScaleAttribute(ServerPlayer player, float scale) {
@@ -939,6 +946,9 @@ public final class UltraTransformManager {
     }
 
     public static void clearAttributes(ServerPlayer player) {
+        float oldHealth = player.getHealth();
+        float oldMaximum = player.getMaxHealth();
+        UltraAcademyBridge.clearFormPower(player, ABILITY_POWER_MOD);
         removeModifier(player.getAttribute(Attributes.SCALE), SCALE_MOD);
         removeModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MOD);
         removeModifier(player.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD);
@@ -957,6 +967,7 @@ public final class UltraTransformManager {
         if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
         }
+        UltraAcademyBridge.changedVitals(player, oldHealth, oldMaximum);
     }
 
     private static void addModifier(AttributeInstance inst, ResourceLocation id, double amount, AttributeModifier.Operation op) {

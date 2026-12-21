@@ -52,4 +52,25 @@ public final class CombatAttributes {
         return BigDecimal.valueOf(entity.getAttributeValue(ABILITY_POWER));
     }
 
+    /**
+     * Adds (or replaces) a transient ability-power bonus such as an Ultraman form's combat power.
+     * It composes with an enrolled esper's growth base instead of overwriting it through {@link #installSkillPower}.
+     */
+    public static void addTransientSkillPower(net.minecraft.world.entity.LivingEntity entity,
+                                              net.minecraft.resources.ResourceLocation id, double amount) {
+        var instance = entity.getAttribute(ABILITY_POWER);
+        if (instance == null) return;
+        removeTransientSkillPower(entity, id);
+        if (Double.isFinite(amount) && amount != 0.0) {
+            instance.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, amount,
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    public static void removeTransientSkillPower(net.minecraft.world.entity.LivingEntity entity,
+                                                 net.minecraft.resources.ResourceLocation id) {
+        var instance = entity.getAttribute(ABILITY_POWER);
+        if (instance != null && instance.getModifier(id) != null) instance.removeModifier(id);
+    }
+
 }

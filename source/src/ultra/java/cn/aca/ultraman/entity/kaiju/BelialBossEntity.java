@@ -1,5 +1,7 @@
 package cn.aca.ultraman.entity.kaiju;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
+
 import cn.aca.ultraman.registry.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -39,7 +41,7 @@ public class BelialBossEntity extends KaijuEntity {
     @Override
     protected void performSpecialSkill(LivingEntity target) {
         if (distanceTo(target) <= 10.0) {
-            target.hurt(damageSources().mobAttack(this), 16.0f);
+            UltraAcademyBridge.hurt(target, damageSources().mobAttack(this), 16.0f);
             target.push((target.getX() - getX()) * 0.45, 0.7, (target.getZ() - getZ()) * 0.45);
         }
     }

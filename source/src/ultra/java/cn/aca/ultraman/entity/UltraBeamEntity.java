@@ -1,5 +1,7 @@
 package cn.aca.ultraman.entity;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
+
 import cn.aca.ultraman.core.UltraHeroSpec;
 import cn.aca.ultraman.entity.kaiju.KaijuEntity;
 import cn.aca.ultraman.entity.kaiju.ZettonEntity;
@@ -220,7 +222,7 @@ public class UltraBeamEntity extends Entity {
                         kaiju.markBeamHit(outerColor());
                     }
                     target.invulnerableTime = 0;
-                    target.hurt(owner != null ? damageSources().indirectMagic(this, owner) : damageSources().magic(), damagePerTick);
+                    UltraAcademyBridge.hurtSkill(target, owner != null ? damageSources().indirectMagic(this, owner) : damageSources().magic(), damagePerTick);
                     if (target.isAlive()) {
                         target.push(dir.x * 0.22, 0.06, dir.z * 0.22);
                     }

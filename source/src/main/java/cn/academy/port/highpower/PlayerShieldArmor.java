@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 public final class PlayerShieldArmor {
     public static final TagKey<DamageType> ABILITY_ATTACK = TagKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath("academy", "ability_attack"));
-    private static Predicate<ServerPlayer> wristShield = player -> false;
+    private static final java.util.List<Predicate<ServerPlayer>> wristShields = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private record Contact(long tick, StackTraceElement caller) {}
@@ -66,13 +66,14 @@ public final class PlayerShieldArmor {
         return effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && ignoresControl(entity);
     }
 
+    /** Providers are additive so several modules (Omnitrix wrist barrier, Ultraman barrier/red sphere... ) can compose. */
     public static void registerWristShield(Predicate<ServerPlayer> shield) {
-        wristShield = shield;
+        if (shield != null) wristShields.add(shield);
     }
 
     public static boolean holding(Entity entity) {
         if (!(entity instanceof ServerPlayer player) || player.server == null || !player.server.isSameThread() || !player.isAlive()) return false;
-        return wristShield.test(player) || HighPowerCombat.hasArmorShield(player);
+        return wristShields.stream().anyMatch(shield -> shield.test(player)) || HighPowerCombat.hasArmorShield(player);
     }
 
     private static boolean isAttack(DamageSource source) {

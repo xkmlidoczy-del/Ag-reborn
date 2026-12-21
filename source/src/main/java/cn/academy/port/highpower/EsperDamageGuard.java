@@ -1,6 +1,11 @@
 package cn.academy.port.highpower;
 
 import cn.academy.port.highpower.core.EsperDamageRules;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,22 +21,55 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  */
 @EventBusSubscriber(modid = "academy")
 public final class EsperDamageGuard {
+    /** A module-provided protected ability user (e.g. a transformed Ultraman) that is not enrolled in the exact ledger. */
+    public record Protector(Predicate<ServerPlayer> protects, ToDoubleFunction<ServerPlayer> damageUnit) {}
+    private static final List<Protector> PROTECTORS = new CopyOnWriteArrayList<>();
+
     private EsperDamageGuard() {}
+
+    /**
+     * Registers an extra class of protected ability users. It receives the same kill-command / invalid-amount /
+     * environmental-scaling policy as enrolled espers; ordinary damage still flows through the native hit as-is.
+     * @param damageUnit the form's ability-power unit D used for {@link EsperDamageRules#environmentalAmount}; &lt;= 0 skips scaling.
+     */
+    public static void registerProtector(Predicate<ServerPlayer> protects, ToDoubleFunction<ServerPlayer> damageUnit) {
+        if (protects != null) PROTECTORS.add(new Protector(protects, damageUnit == null ? p -> 0.0 : damageUnit));
+    }
+
+    private static Protector protectorFor(ServerPlayer player) {
+        for (Protector protector : PROTECTORS) {
+            try { if (protector.protects().test(player)) return protector; } catch (RuntimeException ignored) { }
+        }
+        return null;
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void guard(LivingIncomingDamageEvent event) {
-        if (EsperLegacyBypass.standAside() || !(event.getEntity() instanceof ServerPlayer player) || !player.server.isSameThread() || event.isCanceled() || !HighPowerCombat.enabled(player)) return;
+        if (EsperLegacyBypass.standAside() || !(event.getEntity() instanceof ServerPlayer player) || !player.server.isSameThread() || event.isCanceled()) return;
+        boolean ledgered = HighPowerCombat.enabled(player);
+        Protector protector = ledgered ? null : protectorFor(player);
+        if (!ledgered && protector == null) return;
         var source = event.getSource();
         String type = source.typeHolder().unwrapKey().map(key -> key.location().toString()).orElse("");
-        var decision = EsperDamageRules.decide(EsperProtectionConfig.policy(), type, event.getAmount(), HighPowerCombat.isExactSkillSource(source));
+        var policy = EsperProtectionConfig.policy();
+        boolean exactSkill = ledgered && HighPowerCombat.isExactSkillSource(source);
+        var decision = EsperDamageRules.decide(policy, type, event.getAmount(), exactSkill);
         if (decision != EsperDamageRules.Decision.ALLOW) { event.setCanceled(true); return; }
         // An infinite hit becomes the largest finite one, so armour arithmetic cannot turn it into NaN (and thus into an ignored hit).
         if (Float.isInfinite(event.getAmount()) && event.getAmount() > 0) event.setAmount(Float.MAX_VALUE);
-        if (EsperDamageRules.environmental(type) && !HighPowerCombat.isExactSkillSource(source)) {
+        if (EsperDamageRules.environmental(type) && !exactSkill) {
+            BigDecimal unit = null;
             try {
-                double scaled = EsperDamageRules.environmentalAmount(EsperProtectionConfig.policy(), type, event.getAmount(), HighPowerGrowth.values(player).damage());
-                if (scaled != event.getAmount() && Float.isFinite((float) scaled)) event.setAmount((float) scaled);
+                if (ledgered) unit = HighPowerGrowth.values(player).damage();
+                else {
+                    double d = protector.damageUnit().applyAsDouble(player);
+                    if (Double.isFinite(d) && d > 0) unit = BigDecimal.valueOf(d);
+                }
             } catch (IllegalStateException | IllegalArgumentException unavailable) { /* no admitted growth: leave the native amount */ }
+            if (unit != null) {
+                double scaled = EsperDamageRules.environmentalAmount(policy, type, event.getAmount(), unit);
+                if (scaled != event.getAmount() && Float.isFinite((float) scaled)) event.setAmount((float) scaled);
+            }
         }
     }
 

@@ -1,5 +1,7 @@
 package cn.aca.ultraman.entity.kaiju;
 
+import cn.aca.ultraman.academy.UltraAcademyBridge;
+
 import cn.aca.ultraman.entity.UltraBeamEntity;
 import cn.aca.ultraman.registry.ModEntities;
 import cn.aca.ultraman.registry.ModItems;
@@ -60,6 +62,9 @@ public class KaijuEntity extends Monster {
         this.beamColor = beamColor;
         this.hasRangedBeam = hasRangedBeam;
         this.xpReward = 45;
+        // ACA 特色属性：把怪兽基础攻击力写入 academy:ability_power（无 academy 时无操作）。
+        var attackAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attackAttr != null) UltraAcademyBridge.installSkillPower(this, attackAttr.getBaseValue());
     }
 
     @Override
@@ -224,7 +229,7 @@ public class KaijuEntity extends Monster {
 
     protected void performSpecialSkill(LivingEntity target) {
         if (distanceTo(target) < 8.0 && onGround()) {
-            target.hurt(damageSources().mobAttack(this), 10.0f);
+            UltraAcademyBridge.hurt(target, damageSources().mobAttack(this), 10.0f);
             target.push(0, 0.55, 0);
             if (level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.5, getZ(), 4, 1.8, 0.3, 1.8, 0.1);
