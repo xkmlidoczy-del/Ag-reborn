@@ -2,12 +2,14 @@ package cn.aca.ultraman.academy;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.fml.ModList;
 
@@ -26,6 +28,12 @@ public final class UltraAcademyBridge {
     private static final Method REGISTER_PROTECTOR = find("cn.academy.port.highpower.EsperDamageGuard", "registerProtector", Predicate.class, ToDoubleFunction.class);
     private static final Method REGISTER_SHIELD = find("cn.academy.port.highpower.PlayerShieldArmor", "registerWristShield", Predicate.class);
     private static final Method CHANGED_VITALS = find("cn.academy.port.highpower.CapacityProfile", "equipmentChanged", ServerPlayer.class, float.class, float.class);
+    private static final Method IS_LEDGERED = find("cn.academy.port.highpower.HighPowerCombat", "enabled", LivingEntity.class);
+    private static final Method REGISTER_EXTERNAL_SHIELD = find("cn.academy.port.api.ExternalShieldHooks", "register", BiFunction.class);
+    private static final Method ALLIED = find("cn.academy.port.api.ControlRelations", "allied", ServerPlayer.class, Entity.class);
+    private static volatile boolean attackPlayersResolved;
+    private static Method attackPlayersGet;
+    private static Object attackPlayersConfig;
 
     private UltraAcademyBridge() {}
 
@@ -115,5 +123,50 @@ public final class UltraAcademyBridge {
     public static void changedVitals(ServerPlayer player, float oldHealth, float oldMax) {
         if (CHANGED_VITALS == null || player == null) return;
         try { CHANGED_VITALS.invoke(null, player, oldHealth, oldMax); } catch (Throwable ignored) { }
+    }
+
+    /** 玩家是否为已入账的能力者（HighPowerCombat.enabled）。 */
+    public static boolean isLedgered(LivingEntity entity) {
+        if (IS_LEDGERED == null || entity == null) return false;
+        try { return Boolean.TRUE.equals(IS_LEDGERED.invoke(null, entity)); } catch (Throwable ignored) { return false; }
+    }
+
+    /** 注册外部数值护盾吸收器（ACA NativeShieldEvent 阶段调用）；无 ACA 时无操作。 */
+    public static void registerExternalShield(BiFunction<ServerPlayer, Double, Double> shield) {
+        if (REGISTER_EXTERNAL_SHIELD == null || shield == null) return;
+        try { REGISTER_EXTERNAL_SHIELD.invoke(null, shield); } catch (Throwable ignored) { }
+    }
+
+    public static boolean externalShieldActive() { return REGISTER_EXTERNAL_SHIELD != null; }
+
+    private static boolean attackPlayersAllowed() {
+        if (!attackPlayersResolved) {
+            synchronized (UltraAcademyBridge.class) {
+                if (!attackPlayersResolved) {
+                    try {
+                        attackPlayersConfig = Class.forName("cn.academy.port.AcademyConfig").getField("ATTACK_PLAYERS").get(null);
+                        attackPlayersGet = attackPlayersConfig.getClass().getMethod("get");
+                    } catch (Throwable ignored) {
+                        attackPlayersGet = null; attackPlayersConfig = null;
+                    }
+                    attackPlayersResolved = true;
+                }
+            }
+        }
+        if (attackPlayersGet == null) return true;
+        try { return Boolean.TRUE.equals(attackPlayersGet.invoke(attackPlayersConfig)); } catch (Throwable ignored) { return true; }
+    }
+
+    /** 目标策略：遵循 ACA ControlRelations.allied 与 AcademyConfig.ATTACK_PLAYERS（PvP 开关）；无 ACA 时全部允许。 */
+    public static boolean canHarm(ServerPlayer source, Entity target) {
+        if (source == null || target == null || target == source) return false;
+        if (ALLIED != null) {
+            try { if (Boolean.TRUE.equals(ALLIED.invoke(null, source, target))) return false; } catch (Throwable ignored) { }
+        }
+        if (target instanceof ServerPlayer other) {
+            if (source.isAlliedTo(other) || other.isAlliedTo(source)) return false;
+            if (!attackPlayersAllowed()) return false;
+        }
+        return true;
     }
 }

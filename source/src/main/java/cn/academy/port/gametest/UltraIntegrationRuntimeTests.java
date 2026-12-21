@@ -191,6 +191,26 @@ public final class UltraIntegrationRuntimeTests {
                 new Class<?>[] {ServerPlayer.class}, player);
         h.assertTrue(PlayerShieldArmor.holding(player), "barrier must register as an ACA shield-armor provider");
 
+        // 3b) X-God-style numeric barrier pool absorbs damage through ACA NativeShieldEvent.
+        float barrierBefore = ((Number) callStatic("cn.aca.ultraman.academy.UltraBarrier", "current",
+                new Class<?>[] {ServerPlayer.class}, player)).floatValue();
+        h.assertTrue(barrierBefore > 0.0F, "barrier pool must be raised, got " + barrierBefore);
+        player.invulnerableTime = 0;
+        float hpBeforeShieldHit = player.getHealth();
+        boolean shieldHit = player.hurt(h.getLevel().damageSources().mobAttack((LivingEntity) zombie), 8.0F);
+        float barrierAfter = ((Number) callStatic("cn.aca.ultraman.academy.UltraBarrier", "current",
+                new Class<?>[] {ServerPlayer.class}, player)).floatValue();
+        h.assertTrue(shieldHit && player.getHealth() >= hpBeforeShieldHit - 0.01F && barrierAfter < barrierBefore - 0.5F,
+                "NativeShieldEvent barrier absorbs post-armor damage without losing health: hp " + hpBeforeShieldHit + "->" + player.getHealth()
+                        + " barrier " + barrierBefore + "->" + barrierAfter + " accepted=" + shieldHit);
+
+        // 3c) target policy bridge is live.
+        Object selfHarm = callStatic("cn.aca.ultraman.academy.UltraAcademyBridge", "canHarm",
+                new Class<?>[] {ServerPlayer.class, Entity.class}, player, player);
+        Object zombieHarm = callStatic("cn.aca.ultraman.academy.UltraAcademyBridge", "canHarm",
+                new Class<?>[] {ServerPlayer.class, Entity.class}, player, zombie);
+        h.assertTrue(Boolean.FALSE.equals(selfHarm) && Boolean.TRUE.equals(zombieHarm), "canHarm policy: self=false enemy=true");
+
         // 4) Ultra skill damage is routed through ACA NativeCombatDamage.hurtSkill.
         float zombieBefore = ((LivingEntity) zombie).getHealth();
         Object hurtResult = callStatic("cn.aca.ultraman.entity.UltraProjectileEntity", "applyUltraSkillDamage",

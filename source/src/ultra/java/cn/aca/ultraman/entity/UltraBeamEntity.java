@@ -211,7 +211,8 @@ public class UltraBeamEntity extends Entity {
             double r = beamRadius() + 0.65;
             AABB sweepBox = new AABB(start, end).inflate(r);
             List<LivingEntity> targets = level().getEntitiesOfClass(LivingEntity.class, sweepBox,
-                    e -> e.isAlive() && (owner == null || e != owner));
+                    e -> e.isAlive() && (owner == null || e != owner)
+                            && (!(owner instanceof net.minecraft.server.level.ServerPlayer osp) || UltraAcademyBridge.canHarm(osp, e)));
             for (LivingEntity target : targets) {
                 if (distanceToSegment(target.getBoundingBox().getCenter(), start, end) <= r + target.getBbWidth() * 0.5) {
                     if (target instanceof ZettonEntity zetton && zetton.tryAbsorbAndReflect(this, owner)) {

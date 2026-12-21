@@ -1,6 +1,7 @@
 package cn.aca.ultraman.core;
 
 import cn.aca.ultraman.academy.UltraAcademyBridge;
+import cn.aca.ultraman.academy.UltraBarrier;
 import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.attachment.UltraAttachments.UltraPlayerState;
 import cn.aca.ultraman.core.roster.UltraFormGraph;
@@ -191,7 +192,7 @@ public final class UltraTransformManager {
 
         applyFormAttributes(player, state, form);
         if (!wasTransformed) {
-            player.setHealth(player.getMaxHealth());
+            if (!UltraAcademyBridge.isLedgered(player)) player.setHealth(player.getMaxHealth());
             if (fromTransformer) {
                 spawnRiseParticles(player);
             }
@@ -200,7 +201,9 @@ public final class UltraTransformManager {
                 player.level().playSound(null, player.blockPosition(), ModSounds.VOICE_ORB_KAI.get(), SoundSource.PLAYERS, 0.9f, 1.0f);
             }
         } else {
-            player.setHealth(Math.min(player.getMaxHealth(), Math.max(player.getHealth(), player.getMaxHealth() * 0.85f)));
+            if (!UltraAcademyBridge.isLedgered(player)) {
+                player.setHealth(Math.min(player.getMaxHealth(), Math.max(player.getHealth(), player.getMaxHealth() * 0.85f)));
+            }
             player.level().playSound(null, player.blockPosition(), ModSounds.transformFor(heroId, form.id()), SoundSource.PLAYERS, 1.0f, 1.0f);
         }
 
@@ -949,6 +952,7 @@ public final class UltraTransformManager {
         float oldHealth = player.getHealth();
         float oldMaximum = player.getMaxHealth();
         UltraAcademyBridge.clearFormPower(player, ABILITY_POWER_MOD);
+        UltraBarrier.clear(player);
         removeModifier(player.getAttribute(Attributes.SCALE), SCALE_MOD);
         removeModifier(player.getAttribute(Attributes.MAX_HEALTH), HEALTH_MOD);
         removeModifier(player.getAttribute(Attributes.ATTACK_DAMAGE), ATTACK_MOD);

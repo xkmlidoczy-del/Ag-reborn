@@ -271,6 +271,7 @@ public class UltraProjectileEntity extends Entity {
     }
 
     public static void applyUltraSkillDamage(ServerLevel sl, Entity owner, LivingEntity victim, float dmg) {
+        if (owner instanceof ServerPlayer sp && !UltraAcademyBridge.canHarm(sp, victim)) return;
         victim.invulnerableTime = 0;
         if (victim instanceof KaijuEntity kaiju && owner instanceof ServerPlayer sp) {
             var state = sp.getData(cn.aca.ultraman.attachment.UltraAttachments.PLAYER_STATE);

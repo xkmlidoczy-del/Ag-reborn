@@ -1,6 +1,7 @@
 package cn.aca.ultraman;
 
 import cn.aca.ultraman.academy.UltraAcademyBridge;
+import cn.aca.ultraman.academy.UltraBarrier;
 import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.attachment.UltraAttachments.UltraPlayerState;
 import cn.aca.ultraman.client.*;
@@ -43,6 +44,7 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -74,6 +76,7 @@ public class AcaUltramanMod {
         NeoForge.EVENT_BUS.addListener(this::onPlayerRespawn);
         NeoForge.EVENT_BUS.addListener(this::onEntityJoinLevel);
         NeoForge.EVENT_BUS.addListener(this::onLivingIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(this::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(this::onAttackEntity);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
 
@@ -88,6 +91,7 @@ public class AcaUltramanMod {
             var state = player.getData(UltraAttachments.PLAYER_STATE);
             return state != null && state.isTransformed() && (state.shieldTicks() > 0 || state.travelSphere());
         });
+        UltraAcademyBridge.registerExternalShield((player, remaining) -> UltraBarrier.absorb(player, remaining));
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ClientHooks.init(modBus);
@@ -175,6 +179,8 @@ public class AcaUltramanMod {
         }
 
         if (state.shieldTicks() > 0) {
+            // X 天神式数值屏障：存在数值池时由 ACA NativeShieldEvent 吸收，不再套用 0.15x/至高超限取消。
+            if (UltraAcademyBridge.externalShieldActive() && UltraBarrier.current(sp) > 0.0f) return;
             boolean supreme = ("tiga".equals(state.heroId()) && "glitter".equals(state.formId()))
                     || ("zero".equals(state.heroId()) && "ultimate".equals(state.formId()));
             if (supreme) {
@@ -198,6 +204,32 @@ public class AcaUltramanMod {
                 && UltraPlayerState.isQteComboAction(state.actionState())) {
             event.setAmount(event.getAmount() * 0.50f);
         }
+    }
+
+    /** 究极形态（闪耀迪迦/究极赛罗/诺亚/雷杰多/麦克斯银河）的光之奇迹保命：非绝对致死伤害 120 秒冷却驳回一次。 */
+    private void onLivingDeath(LivingDeathEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer sp)) return;
+        var state = sp.getData(UltraAttachments.PLAYER_STATE);
+        if (state == null || !state.isTransformed()) return;
+        if (UltraAcademyBridge.absoluteDamage(event.getSource())) return;
+        if (!UltraBarrier.isApexForm(state.heroId(), state.formId())) return;
+        long now = sp.level().getGameTime();
+        var data = sp.getPersistentData();
+        if (now < data.getLong("aca_ultraman_apex_failsafe_until")) return;
+        data.putLong("aca_ultraman_apex_failsafe_until", now + 2400L);
+        event.setCanceled(true);
+        sp.deathTime = 0;
+        sp.hurtTime = 0;
+        sp.clearFire();
+        sp.resetFallDistance();
+        sp.removeAllEffects();
+        sp.setHealth(sp.getMaxHealth());
+        var form = state.activeForm();
+        state.setShieldTicks(60);
+        UltraBarrier.raise(sp, UltraBarrier.poolFor(state.heroId(), state.formId(), form != null ? form.maxHealthBonus() : 200.0f));
+        UltraNetwork.syncToTrackingAndSelf(sp);
+        sp.level().playSound(null, sp.blockPosition(), ModSounds.ULTRA_BARRIER.get(), SoundSource.PLAYERS, 1.25f, 1.0f);
+        sp.displayClientMessage(Component.literal("§6★ 光之奇迹·形态核心重启：濒死伤害已被光之力改写！"), true);
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

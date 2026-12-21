@@ -1,6 +1,7 @@
 package cn.aca.ultraman.core;
 
 import cn.aca.ultraman.academy.UltraAcademyBridge;
+import cn.aca.ultraman.academy.UltraBarrier;
 import cn.aca.ultraman.attachment.UltraAttachments;
 import cn.aca.ultraman.attachment.UltraAttachments.UltraPlayerState;
 import cn.aca.ultraman.core.UltraHeroSpec.CombatStyle;
@@ -246,7 +247,7 @@ public final class UltraCombatHandler {
         if (full360Slam) {
             double slamR = state.giantMode() ? 12.2 : 5.8;
             AABB slamBox = player.getBoundingBox().inflate(slamR, 4.2, slamR);
-            return player.level().getEntitiesOfClass(LivingEntity.class, slamBox, e -> e != player && e.isAlive());
+            return player.level().getEntitiesOfClass(LivingEntity.class, slamBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e));
         }
 
         Vec3 look = player.getLookAngle().normalize();
@@ -261,7 +262,7 @@ public final class UltraCombatHandler {
                 .expandTowards(horizLook.scale(reach * 0.88));
 
         List<LivingEntity> candidates = player.level().getEntitiesOfClass(
-                LivingEntity.class, searchBox, e -> e != player && e.isAlive());
+                LivingEntity.class, searchBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e));
 
         Vec3 eye = player.getEyePosition();
         Vec3 waist = player.position().add(0.0, player.getBbHeight() * 0.45, 0.0);
@@ -630,7 +631,7 @@ public final class UltraCombatHandler {
                 if (player.level() instanceof ServerLevel sl) {
                     double closeReach = state.giantMode() ? 10.5 : 4.6;
                     AABB cleave = player.getBoundingBox().expandTowards(look.scale(closeReach)).inflate(2.2);
-                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, cleave, e -> e != player && e.isAlive())) {
+                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, cleave, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e))) {
                         UltraProjectileEntity.applyUltraSkillDamage(sl, player, tgt, dmg * 0.55f);
                     }
                     sl.sendParticles(ParticleTypes.SWEEP_ATTACK, origin.x, origin.y, origin.z, 3, 0.3, 0.2, 0.3, 0.0);
@@ -668,7 +669,7 @@ public final class UltraCombatHandler {
                 if (player.level() instanceof ServerLevel sl) {
                     double dashReach = state.giantMode() ? 15.5 : 8.5;
                     AABB dashBox = player.getBoundingBox().expandTowards(look.scale(dashReach)).inflate(state.giantMode() ? 3.5 : 2.0);
-                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, dashBox, e -> e != player && e.isAlive())) {
+                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, dashBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e))) {
                         UltraProjectileEntity.applyUltraSkillDamage(sl, player, tgt, dmg);
                         tgt.push(look.x * 1.55, 0.55, look.z * 1.55);
                     }
@@ -686,7 +687,7 @@ public final class UltraCombatHandler {
                     for (Projectile proj : sl.getEntitiesOfClass(Projectile.class, novaBox, p -> p.getOwner() != player)) {
                         proj.discard();
                     }
-                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, novaBox, e -> e != player && e.isAlive())) {
+                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, novaBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e))) {
                         UltraProjectileEntity.applyUltraSkillDamage(sl, player, tgt, dmg);
                         Vec3 away = tgt.position().subtract(player.position()).normalize();
                         tgt.push(away.x * 1.85, 0.68, away.z * 1.85);
@@ -716,7 +717,7 @@ public final class UltraCombatHandler {
                         proj.setOwner(player);
                         proj.hurtMarked = true;
                     }
-                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, domainBox, e -> e != player && e.isAlive())) {
+                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, domainBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e))) {
                         UltraProjectileEntity.applyUltraSkillDamage(sl, player, tgt, dmg * 0.42f);
                         tgt.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, noaAegis ? 130 : 105, noaAegis ? 2 : 1));
                         tgt.addEffect(new MobEffectInstance(MobEffects.GLOWING, 140, 0));
@@ -751,7 +752,7 @@ public final class UltraCombatHandler {
                     }
                     double thrustReach = state.giantMode() ? 13.5 : 6.8;
                     AABB thrustBox = player.getBoundingBox().expandTowards(look.scale(thrustReach)).inflate(2.0);
-                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, thrustBox, e -> e != player && e.isAlive())) {
+                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, thrustBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e))) {
                         UltraProjectileEntity.applyUltraSkillDamage(sl, player, tgt, dmg * 0.42f);
                         tgt.push(look.x * 1.30, 0.42, look.z * 1.30);
                         tgt.addEffect(new MobEffectInstance(MobEffects.GLOWING, 90, 0));
@@ -778,7 +779,7 @@ public final class UltraCombatHandler {
                 if (player.level() instanceof ServerLevel sl) {
                     double cleaveReach = state.giantMode() ? 12.0 : 6.0;
                     AABB cleave = player.getBoundingBox().expandTowards(look.scale(cleaveReach)).inflate(2.1);
-                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, cleave, e -> e != player && e.isAlive())) {
+                    for (LivingEntity tgt : sl.getEntitiesOfClass(LivingEntity.class, cleave, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e))) {
                         for (int slash = 0; slash < 2; slash++) {
                             UltraProjectileEntity.applyUltraSkillDamage(sl, player, tgt, dmg * 0.30f);
                         }
@@ -896,6 +897,7 @@ public final class UltraCombatHandler {
         else if (isHikariKnight) shieldTicks = 70;
         else if (isHunterKnight) shieldTicks = 60;
         state.setShieldTicks(shieldTicks);
+        UltraBarrier.raise(player, UltraBarrier.poolFor(heroId, formId, form.maxHealthBonus()));
         state.setShieldCd(UltraPlayerState.SHIELD_MAX_CD);
         state.setAction(UltraPlayerState.ACTION_SHIELD, 20);
         if (!player.isCreative()) {
@@ -945,7 +947,7 @@ public final class UltraCombatHandler {
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 100, 0));
         }
 
-        List<LivingEntity> nearby = player.level().getEntitiesOfClass(LivingEntity.class, domainBox, e -> e != player && e.isAlive());
+        List<LivingEntity> nearby = player.level().getEntitiesOfClass(LivingEntity.class, domainBox, e -> e != player && e.isAlive() && UltraAcademyBridge.canHarm(player, e));
         if (player.level() instanceof ServerLevel sl) {
             for (LivingEntity e : nearby) {
                 Vec3 away = e.position().subtract(player.position()).normalize();
