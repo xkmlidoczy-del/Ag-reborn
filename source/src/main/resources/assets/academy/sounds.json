@@ -10,8 +10,9 @@
   "em.arc_weak": {
     "sounds": [
       {
-        "name": "academy:em/arc_weak",
-        "stream": false
+        "name": "academy:em/arc_weak_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -34,8 +35,9 @@
   "em.railgun": {
     "sounds": [
       {
-        "name": "academy:em/railgun",
-        "stream": false
+        "name": "academy:em/railgun_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -58,8 +60,9 @@
   "em.intensify_activate": {
     "sounds": [
       {
-        "name": "academy:em/intensify_activate",
-        "stream": false
+        "name": "academy:em/intensify_activate_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -82,8 +85,9 @@
   "em.mag_manip": {
     "sounds": [
       {
-        "name": "academy:em/mag_manip",
-        "stream": false
+        "name": "academy:em/mag_manip_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -226,8 +230,9 @@
   "tp.tp_pre": {
     "sounds": [
       {
-        "name": "academy:tp/tp_pre",
-        "stream": false
+        "name": "academy:tp/tp_pre_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -266,16 +271,18 @@
   "vecmanip.directed_shock": {
     "sounds": [
       {
-        "name": "academy:vecmanip/directed_shock",
-        "stream": false
+        "name": "academy:vecmanip/directed_shock_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
   "vecmanip.groundshock": {
     "sounds": [
       {
-        "name": "academy:vecmanip/groundshock",
-        "stream": false
+        "name": "academy:vecmanip/groundshock_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -290,8 +297,9 @@
   "vecmanip.vec_accel": {
     "sounds": [
       {
-        "name": "academy:vecmanip/vec_accel",
-        "stream": false
+        "name": "academy:vecmanip/vec_accel_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -314,8 +322,9 @@
   "vecmanip.vec_deviation": {
     "sounds": [
       {
-        "name": "academy:vecmanip/vec_deviation",
-        "stream": false
+        "name": "academy:vecmanip/vec_deviation_dry_1",
+        "stream": false,
+        "attenuation_distance": 24
       }
     ]
   },
@@ -642,11 +651,6 @@
   "c03_fire": {
     "sounds": [
       {
-        "name": "academy:g03/fire",
-        "stream": false,
-        "attenuation_distance": 28
-      },
-      {
         "name": "academy:fleet/c03_fire_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -655,11 +659,6 @@
   },
   "c03_mag_out": {
     "sounds": [
-      {
-        "name": "academy:g03/mag_out",
-        "stream": false,
-        "attenuation_distance": 28
-      },
       {
         "name": "academy:fleet/c03_mag_out_dry_1",
         "stream": false,
@@ -670,11 +669,6 @@
   "c03_mag_in": {
     "sounds": [
       {
-        "name": "academy:g03/mag_in",
-        "stream": false,
-        "attenuation_distance": 28
-      },
-      {
         "name": "academy:fleet/c03_mag_in_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -683,11 +677,6 @@
   },
   "c03_activate": {
     "sounds": [
-      {
-        "name": "academy:g03/activate",
-        "stream": false,
-        "attenuation_distance": 28
-      },
       {
         "name": "academy:fleet/c03_activate_dry_1",
         "stream": false,
@@ -5701,11 +5690,6 @@
     "subtitle": "subtitles.academy.arsenal.railgun_coin_flick",
     "sounds": [
       {
-        "name": "academy:arsenal/railgun_coin_flick",
-        "weight": 1,
-        "attenuation_distance": 24
-      },
-      {
         "name": "academy:arsenal/railgun_coin_flick_dry_1",
         "stream": false,
         "attenuation_distance": 48
@@ -5715,11 +5699,6 @@
   "arsenal.railgun_lorentz_fire": {
     "subtitle": "subtitles.academy.arsenal.railgun_lorentz_fire",
     "sounds": [
-      {
-        "name": "academy:arsenal/railgun_lorentz_fire",
-        "weight": 1,
-        "attenuation_distance": 48
-      },
       {
         "name": "academy:arsenal/railgun_lorentz_fire_dry_1",
         "stream": false,
@@ -5731,11 +5710,6 @@
     "subtitle": "subtitles.academy.arsenal.holy_blade_slash",
     "sounds": [
       {
-        "name": "academy:arsenal/holy_blade_slash",
-        "weight": 1,
-        "attenuation_distance": 28
-      },
-      {
         "name": "academy:arsenal/holy_blade_slash_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -5746,25 +5720,15 @@
     "subtitle": "subtitles.academy.arsenal.excalibur_torrent",
     "sounds": [
       {
-        "name": "academy:arsenal/excalibur_torrent",
-        "weight": 1,
-        "attenuation_distance": 56
-      },
-      {
         "name": "academy:arsenal/excalibur_torrent_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 56
       }
     ]
   },
   "arsenal.cyber_katana_slash": {
     "subtitle": "subtitles.academy.arsenal.cyber_katana_slash",
     "sounds": [
-      {
-        "name": "academy:arsenal/cyber_katana_slash",
-        "weight": 1,
-        "attenuation_distance": 28
-      },
       {
         "name": "academy:arsenal/cyber_katana_slash_dry_1",
         "stream": false,
@@ -5776,11 +5740,6 @@
     "subtitle": "subtitles.academy.arsenal.lightsaber_swing",
     "sounds": [
       {
-        "name": "academy:arsenal/lightsaber_swing",
-        "weight": 1,
-        "attenuation_distance": 24
-      },
-      {
         "name": "academy:arsenal/lightsaber_swing_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -5791,14 +5750,9 @@
     "subtitle": "subtitles.academy.arsenal.babylon_gate_chime",
     "sounds": [
       {
-        "name": "academy:arsenal/babylon_gate_chime",
-        "weight": 1,
-        "attenuation_distance": 36
-      },
-      {
         "name": "academy:arsenal/babylon_gate_chime_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 36
       }
     ]
   },
@@ -5806,14 +5760,9 @@
     "subtitle": "subtitles.academy.arsenal.spatial_chronos_pulse",
     "sounds": [
       {
-        "name": "academy:arsenal/spatial_chronos_pulse",
-        "weight": 1,
-        "attenuation_distance": 40
-      },
-      {
         "name": "academy:arsenal/spatial_chronos_pulse_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 40
       }
     ]
   },
@@ -5821,25 +5770,15 @@
     "subtitle": "subtitles.academy.arsenal.pulse_helix_fire",
     "sounds": [
       {
-        "name": "academy:arsenal/pulse_helix_fire",
-        "weight": 1,
-        "attenuation_distance": 32
-      },
-      {
         "name": "academy:arsenal/pulse_helix_fire_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 32
       }
     ]
   },
   "arsenal.facility_sci_boot": {
     "subtitle": "subtitles.academy.arsenal.facility_sci_boot",
     "sounds": [
-      {
-        "name": "academy:arsenal/facility_sci_boot",
-        "weight": 1,
-        "attenuation_distance": 24
-      },
       {
         "name": "academy:arsenal/facility_sci_boot_dry_1",
         "stream": false,
@@ -5851,11 +5790,6 @@
     "subtitle": "subtitles.academy.arsenal.facility_sci_laser_step",
     "sounds": [
       {
-        "name": "academy:arsenal/facility_sci_laser_step",
-        "weight": 1,
-        "attenuation_distance": 20
-      },
-      {
         "name": "academy:arsenal/facility_sci_laser_step_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -5865,11 +5799,6 @@
   "arsenal.facility_sci_complete": {
     "subtitle": "subtitles.academy.arsenal.facility_sci_complete",
     "sounds": [
-      {
-        "name": "academy:arsenal/facility_sci_complete",
-        "weight": 1,
-        "attenuation_distance": 28
-      },
       {
         "name": "academy:arsenal/facility_sci_complete_dry_1",
         "stream": false,
@@ -5881,11 +5810,6 @@
     "subtitle": "subtitles.academy.arsenal.facility_mag_boot",
     "sounds": [
       {
-        "name": "academy:arsenal/facility_mag_boot",
-        "weight": 1,
-        "attenuation_distance": 24
-      },
-      {
         "name": "academy:arsenal/facility_mag_boot_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -5895,11 +5819,6 @@
   "arsenal.facility_mag_chant_pulse": {
     "subtitle": "subtitles.academy.arsenal.facility_mag_chant_pulse",
     "sounds": [
-      {
-        "name": "academy:arsenal/facility_mag_chant_pulse",
-        "weight": 1,
-        "attenuation_distance": 22
-      },
       {
         "name": "academy:arsenal/facility_mag_chant_pulse_dry_1",
         "stream": false,
@@ -5911,14 +5830,9 @@
     "subtitle": "subtitles.academy.arsenal.facility_mag_complete",
     "sounds": [
       {
-        "name": "academy:arsenal/facility_mag_complete",
-        "weight": 1,
-        "attenuation_distance": 30
-      },
-      {
         "name": "academy:arsenal/facility_mag_complete_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 30
       }
     ]
   },
@@ -5926,25 +5840,15 @@
     "subtitle": "subtitles.academy.arsenal.facility_multiblock_lock",
     "sounds": [
       {
-        "name": "academy:arsenal/facility_multiblock_lock",
-        "weight": 1,
-        "attenuation_distance": 36
-      },
-      {
         "name": "academy:arsenal/facility_multiblock_lock_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 36
       }
     ]
   },
   "arsenal.gacha_coin_lever": {
     "subtitle": "subtitles.academy.arsenal.gacha_coin_lever",
     "sounds": [
-      {
-        "name": "academy:arsenal/gacha_coin_lever",
-        "weight": 1,
-        "attenuation_distance": 24
-      },
       {
         "name": "academy:arsenal/gacha_coin_lever_dry_1",
         "stream": false,
@@ -5956,11 +5860,6 @@
     "subtitle": "subtitles.academy.arsenal.gacha_capsule_spin",
     "sounds": [
       {
-        "name": "academy:arsenal/gacha_capsule_spin",
-        "weight": 1,
-        "attenuation_distance": 20
-      },
-      {
         "name": "academy:arsenal/gacha_capsule_spin_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -5970,11 +5869,6 @@
   "arsenal.gacha_reveal_standard": {
     "subtitle": "subtitles.academy.arsenal.gacha_reveal_standard",
     "sounds": [
-      {
-        "name": "academy:arsenal/gacha_reveal_standard",
-        "weight": 1,
-        "attenuation_distance": 28
-      },
       {
         "name": "academy:arsenal/gacha_reveal_standard_dry_1",
         "stream": false,
@@ -5986,14 +5880,9 @@
     "subtitle": "subtitles.academy.arsenal.gacha_reveal_jackpot",
     "sounds": [
       {
-        "name": "academy:arsenal/gacha_reveal_jackpot",
-        "weight": 1,
-        "attenuation_distance": 40
-      },
-      {
         "name": "academy:arsenal/gacha_reveal_jackpot_dry_1",
         "stream": false,
-        "attenuation_distance": 28
+        "attenuation_distance": 40
       }
     ]
   }

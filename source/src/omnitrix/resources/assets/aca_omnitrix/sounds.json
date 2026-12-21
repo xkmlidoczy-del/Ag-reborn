@@ -3,10 +3,6 @@
     "subtitle": "subtitles.aca_omnitrix.latch",
     "sounds": [
       {
-        "name": "aca_omnitrix:latch",
-        "attenuation_distance": 16
-      },
-      {
         "name": "aca_omnitrix:latch_dry_1",
         "stream": false,
         "attenuation_distance": 16
@@ -16,10 +12,6 @@
   "select": {
     "subtitle": "subtitles.aca_omnitrix.select",
     "sounds": [
-      {
-        "name": "aca_omnitrix:select",
-        "attenuation_distance": 16
-      },
       {
         "name": "aca_omnitrix:select_dry_1",
         "stream": false,
@@ -31,10 +23,6 @@
     "subtitle": "subtitles.aca_omnitrix.classic_shift",
     "sounds": [
       {
-        "name": "aca_omnitrix:classic_shift",
-        "attenuation_distance": 28
-      },
-      {
         "name": "aca_omnitrix:classic_shift_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -44,10 +32,6 @@
   "x_shift": {
     "subtitle": "subtitles.aca_omnitrix.x_shift",
     "sounds": [
-      {
-        "name": "aca_omnitrix:x_shift",
-        "attenuation_distance": 28
-      },
       {
         "name": "aca_omnitrix:x_shift_dry_1",
         "stream": false,
@@ -59,10 +43,6 @@
     "subtitle": "subtitles.aca_omnitrix.carni_shift",
     "sounds": [
       {
-        "name": "aca_omnitrix:carni_shift",
-        "attenuation_distance": 28
-      },
-      {
         "name": "aca_omnitrix:carni_shift_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -73,10 +53,6 @@
     "subtitle": "subtitles.aca_omnitrix.restore",
     "sounds": [
       {
-        "name": "aca_omnitrix:restore",
-        "attenuation_distance": 28
-      },
-      {
         "name": "aca_omnitrix:restore_dry_1",
         "stream": false,
         "attenuation_distance": 28
@@ -86,10 +62,6 @@
   "power": {
     "subtitle": "subtitles.aca_omnitrix.power",
     "sounds": [
-      {
-        "name": "aca_omnitrix:power",
-        "attenuation_distance": 28
-      },
       {
         "name": "aca_omnitrix:power_dry_1",
         "stream": false,
@@ -118,10 +90,6 @@
   "failsafe": {
     "subtitle": "subtitles.aca_omnitrix.failsafe",
     "sounds": [
-      {
-        "name": "aca_omnitrix:failsafe",
-        "attenuation_distance": 28
-      },
       {
         "name": "aca_omnitrix:failsafe_dry_1",
         "stream": false,

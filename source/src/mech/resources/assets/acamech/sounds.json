@@ -3,11 +3,6 @@
     "subtitle": "subtitles.acamech.deploy",
     "sounds": [
       {
-        "name": "acamech:deploy",
-        "volume": 1.0,
-        "attenuation_distance": 32
-      },
-      {
         "name": "acamech:deploy_dry_1",
         "stream": false,
         "attenuation_distance": 32
@@ -17,21 +12,6 @@
   "step": {
     "subtitle": "subtitles.acamech.step",
     "sounds": [
-      {
-        "name": "acamech:step_1",
-        "volume": 1.0,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "acamech:step_2",
-        "volume": 1.0,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "acamech:step_3",
-        "volume": 1.0,
-        "attenuation_distance": 32
-      },
       {
         "name": "acamech:step_dry_1",
         "stream": false,
@@ -43,27 +23,22 @@
     "subtitle": "subtitles.acamech.land",
     "sounds": [
       {
-        "name": "acamech:land",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 40
-      },
-      {
-        "name": "acamech:land",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 40
-      },
-      {
-        "name": "acamech:land",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 40
+        "name": "acamech:land_dry_1",
+        "stream": false,
+        "attenuation_distance": 40,
+        "pitch": 0.96
       },
       {
         "name": "acamech:land_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 40,
+        "pitch": 1.0
+      },
+      {
+        "name": "acamech:land_dry_1",
+        "stream": false,
+        "attenuation_distance": 40,
+        "pitch": 1.04
       }
     ]
   },
@@ -96,27 +71,22 @@
     "subtitle": "subtitles.acamech.charge",
     "sounds": [
       {
-        "name": "acamech:charge",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "acamech:charge",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "acamech:charge",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 24
+        "name": "acamech:charge_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 0.96
       },
       {
         "name": "acamech:charge_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 32,
+        "pitch": 1.0
+      },
+      {
+        "name": "acamech:charge_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 1.04
       }
     ]
   },
@@ -147,27 +117,22 @@
     "subtitle": "subtitles.acamech.servo_extend",
     "sounds": [
       {
-        "name": "acamech:servo_extend",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "acamech:servo_extend",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "acamech:servo_extend",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 24
+        "name": "acamech:servo_extend_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 0.96
       },
       {
         "name": "acamech:servo_extend_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 32,
+        "pitch": 1.0
+      },
+      {
+        "name": "acamech:servo_extend_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 1.04
       }
     ]
   },
@@ -175,27 +140,22 @@
     "subtitle": "subtitles.acamech.servo_retract",
     "sounds": [
       {
-        "name": "acamech:servo_retract",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "acamech:servo_retract",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "acamech:servo_retract",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 24
+        "name": "acamech:servo_retract_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 0.96
       },
       {
         "name": "acamech:servo_retract_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 32,
+        "pitch": 1.0
+      },
+      {
+        "name": "acamech:servo_retract_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 1.04
       }
     ]
   },
@@ -249,27 +209,22 @@
     "subtitle": "subtitles.acamech.hydraulic_punch",
     "sounds": [
       {
-        "name": "acamech:hydraulic_punch",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "acamech:hydraulic_punch",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "acamech:hydraulic_punch",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 32
+        "name": "acamech:hydraulic_punch_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 0.96
       },
       {
         "name": "acamech:hydraulic_punch_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 32,
+        "pitch": 1.0
+      },
+      {
+        "name": "acamech:hydraulic_punch_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 1.04
       }
     ]
   },
@@ -392,19 +347,9 @@
     "subtitle": "subtitles.acamech.pulse_fire",
     "sounds": [
       {
-        "name": "acamech:pulse_fire_1",
-        "volume": 1.0,
-        "attenuation_distance": 44
-      },
-      {
-        "name": "acamech:pulse_fire_2",
-        "volume": 1.0,
-        "attenuation_distance": 44
-      },
-      {
         "name": "acamech:pulse_fire_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 44
       }
     ]
   },

@@ -3,11 +3,6 @@
     "subtitle": "subtitles.aca_infinity.gauntlet_equip",
     "sounds": [
       {
-        "name": "aca_infinity:gauntlet_equip",
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
         "name": "aca_infinity:gauntlet_equip_dry_1",
         "stream": false,
         "attenuation_distance": 32
@@ -28,27 +23,22 @@
     "subtitle": "subtitles.aca_infinity.stone_socket",
     "sounds": [
       {
-        "name": "aca_infinity:stone_socket",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "aca_infinity:stone_socket",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 24
-      },
-      {
-        "name": "aca_infinity:stone_socket",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 24
+        "name": "aca_infinity:stone_socket_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 0.96
       },
       {
         "name": "aca_infinity:stone_socket_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 32,
+        "pitch": 1.0
+      },
+      {
+        "name": "aca_infinity:stone_socket_dry_1",
+        "stream": false,
+        "attenuation_distance": 32,
+        "pitch": 1.04
       }
     ]
   },
@@ -122,27 +112,22 @@
     "subtitle": "subtitles.aca_infinity.space_warp",
     "sounds": [
       {
-        "name": "aca_infinity:space_warp",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 40
-      },
-      {
-        "name": "aca_infinity:space_warp",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 40
-      },
-      {
-        "name": "aca_infinity:space_warp",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 40
+        "name": "aca_infinity:space_warp_dry_1",
+        "stream": false,
+        "attenuation_distance": 40,
+        "pitch": 0.96
       },
       {
         "name": "aca_infinity:space_warp_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 40,
+        "pitch": 1.0
+      },
+      {
+        "name": "aca_infinity:space_warp_dry_1",
+        "stream": false,
+        "attenuation_distance": 40,
+        "pitch": 1.04
       }
     ]
   },
@@ -196,27 +181,22 @@
     "subtitle": "subtitles.aca_infinity.power_smash",
     "sounds": [
       {
-        "name": "aca_infinity:power_smash",
-        "pitch": 0.96,
-        "volume": 1.0,
-        "attenuation_distance": 44
-      },
-      {
-        "name": "aca_infinity:power_smash",
-        "pitch": 1.0,
-        "volume": 1.0,
-        "attenuation_distance": 44
-      },
-      {
-        "name": "aca_infinity:power_smash",
-        "pitch": 1.04,
-        "volume": 1.0,
-        "attenuation_distance": 44
+        "name": "aca_infinity:power_smash_dry_1",
+        "stream": false,
+        "attenuation_distance": 44,
+        "pitch": 0.96
       },
       {
         "name": "aca_infinity:power_smash_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 44,
+        "pitch": 1.0
+      },
+      {
+        "name": "aca_infinity:power_smash_dry_1",
+        "stream": false,
+        "attenuation_distance": 44,
+        "pitch": 1.04
       }
     ]
   },
@@ -280,14 +260,9 @@
     "subtitle": "subtitles.aca_infinity.time_dome",
     "sounds": [
       {
-        "name": "aca_infinity:time_dome",
-        "volume": 1.0,
-        "attenuation_distance": 48
-      },
-      {
         "name": "aca_infinity:time_dome_dry_1",
         "stream": false,
-        "attenuation_distance": 32
+        "attenuation_distance": 48
       }
     ]
   },
@@ -374,14 +349,9 @@
     "subtitle": "subtitles.aca_infinity.snap",
     "sounds": [
       {
-        "name": "aca_infinity:snap",
-        "volume": 1.0,
-        "attenuation_distance": 80
-      },
-      {
         "name": "aca_infinity:snap_dry_1",
         "stream": false,
-        "attenuation_distance": 48
+        "attenuation_distance": 80
       }
     ]
   },

@@ -18309,5 +18309,301 @@
         "attenuation_distance": 32
       }
     ]
+  },
+  "foley.scan.illusion": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/illusion/illusion",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/illusion/illusion",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/illusion/illusion",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "foley.spell.illusion": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/illusion/illusion",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/illusion/illusion",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/illusion/illusion",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "foley.fist.whiff": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/fist/release",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/fist/release",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/fist/release",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "foley.vector.release": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/vector/windup",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/vector/windup",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/vector/windup",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.release"
+  },
+  "foley.vector.impact": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/vector/reflect",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/vector/reflect",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/vector/reflect",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.impact"
+  },
+  "foley.curse.release": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/curse/whiff",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/curse/whiff",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/curse/whiff",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.release"
+  },
+  "foley.curse.impact": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/curse/reflect",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/curse/reflect",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/curse/reflect",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.impact"
+  },
+  "foley.wind.release": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/wind/whiff",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/wind/whiff",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/wind/whiff",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.release"
+  },
+  "foley.wind.impact": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/wind/reflect",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/wind/reflect",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/wind/reflect",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.impact"
+  },
+  "foley.sheathe.release": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/sheathe/whiff",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/sheathe/whiff",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/sheathe/whiff",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.release"
+  },
+  "foley.sheathe.impact": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/sheathe/parry",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/sheathe/parry",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/sheathe/parry",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.impact"
+  },
+  "foley.spear.release": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/spear/whiff",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/spear/whiff",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/spear/whiff",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.release"
+  },
+  "foley.spear.impact": {
+    "sounds": [
+      {
+        "name": "acabiohum:foley/spear/parry",
+        "pitch": 0.96,
+        "volume": 0.96,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/spear/parry",
+        "pitch": 1.0,
+        "volume": 1.0,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "acabiohum:foley/spear/parry",
+        "pitch": 1.05,
+        "volume": 0.94,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.acabiohum.impact"
   }
 }
