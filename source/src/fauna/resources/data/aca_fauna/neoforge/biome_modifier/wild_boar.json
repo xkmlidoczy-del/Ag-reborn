@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:wild_boar",
   "spawners": {
     "type": "aca_fauna:wild_boar",
-    "weight": 6,
+    "weight": 8,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

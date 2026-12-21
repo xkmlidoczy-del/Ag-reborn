@@ -1,5 +1,34 @@
 # 状态 / Status
 
+## 2026-12-20 全模块音效纯净重建与 aca_fauna 体型/刷新重构
+
+- **音效纯净重建（2,071 条重建 + 77 条新增 `*_dry_*` 精选干声变体，共 2,148 个 OGG 变更）**：按模块分布 academy 307、acabiohum 803、aca_fauna 848、aca_omnitrix 66（另新增 12）、aca_infinity 23（另新增 6）、acamech 15（另新增 8）、aca_domain67 9；同步更新 7 个模块的 `sounds.json`。清除源素材中的解说人声/站点水印污染，修复 `arsenal/cyber_katana_slash_dry_1`，并纠正 `acabiohum` 中 `gungnir` 误配枪声的问题；新增 `source/scripts/apply_curated_sfx.py`（显式时间码裁剪、44.1 kHz 单声道 Vorbis）。
+- **aca_fauna 体型与刷新**：`Species.java` 新增 `visualScale()`/`effectiveWidth()`/`effectiveHeight()`/`effectiveClearance()`，53 物种体型放大并同步碰撞箱、生成净空、阴影半径与渲染矩阵；`FaunaCore`/`FaunaConfig` 提升追踪距离与刷新上限；`CityFaunaSpawns` 主世界按群系标签动态刷新 53 物种，新增水生水柱采样与城市公园/岸边扩充；53 份 `biome_modifier/*.json` 权重重平衡。
+- **验证记录（详见 `/Volumes/Lenovo/docs/近期更新日志_20261220.md`）**：`arsenalRegressionTest` 147/147、6 项 `advancedMineRay*Test` 通过；`academy_fauna_integration` 2 项通过，`embedded_registries_and_reviewed_contracts` 因开发 classpath 严格模式白名单未含 `aca_infinity=0.5.6` / `aca_domain67=1.2.2` / `titanecology=0.1.0` 未过；无头实机录制 `unknown_sounds=0`。
+- **边界**：本轮仅提交源码与音频资产，未重新打发布 JAR。
+
+## 2026-12-19 55 条显式时间码精剪音效听审通过并接入（待终端实机重录）
+
+- **显式清单与脚本**：新建 `scratch/sfx_curated_20261218/curated_cuts.json`（55 条全部含来源哈希、原链接、显式起止时间码与语义说明）及 `repo/source/scripts/apply_curated_sfx.py`（`atrim` 精确裁剪、单声道、固定增益峰值归一至约 `−2.0 dBFS`、无 `dynaudnorm`、保留 48 kHz WAV 母版与 44.1 kHz Vorbis q5 OGG）。
+- **逐条听审与精修**：全部 55/55 条预览 OGG 已逐条听审通过，清除原先盲剪混入的 BGM、旁白、站点水印与通用 UI 叮咚声；并对 `babylon_gate_chime`、`gacha_capsule_spin`、`omnitrix:classic_shift/restore`、`infinity:stone_socket/power_smash/snap`、`acamech:step` 共 8 条执行二次起止精修与复听（`aca_infinity:snap` 精修至 `282.38–283.68s` 彻底去除残余人声）。
+- **接入与离线校验**：已写入 `academy`（33）、`aca_omnitrix`（8）、`aca_infinity`（6）、`acamech`（8）的 `sounds/` 与 `sounds.json`（4 模块共 953 条引用、缺失 0 条）；`qa/check-canon-sound-artifacts.py` 16/16 通过；离线 Gradle `classes omnitrixClasses infinityClasses mechClasses showcaseQaClasses` 编译通过。
+- **待完成实机重录**：因代理命令行沙箱屏蔽 `com.apple.hiservices-xpcservice` / WindowServer 导致原生 GLFW 窗口初始化挂起，已生成一键串行重录脚本 `run_curated_av_rerecord.sh`（依次运行 `--only sounds` → `--only specials` → `--only 147 --resume` → `--only groups` → `qa_updated_av_suite.py` → `make_av_contact_sheets.py`），在正常 macOS 终端运行即可输出至全新的 `/Volumes/Lenovo/animation/output/Ag重生_全更新有声实机_20261218/`（不覆盖 `_作废_` 包）。
+
+## 2026-12-18 全更新实机录制（盲剪音轨版已作废）
+
+- 接手文档：[HANDOFF_音效重剪与重录_20261218.md](../HANDOFF_音效重剪与重录_20261218.md)。
+- **作废原因**：新增的 55 个 `*_dry_1.ogg` 未按原片语义定位段落。`apply_prepared_sfx.py` 只从 B 站合辑找非静音区间，再用哈希随机取偏移，导致 `holy_blade_slash` 等切到配乐、多个科技/机械事件切到 UI 提示音或被配乐/旁白污染，属于不可用的盲剪低质素材。已撤回全部 55 个变体注册，OGG 从源码树移入 `scratch/sfx_blindcut_quarantine_20261218/`；四个模块 `sounds.json` 已恢复到未追加密变体的状态。
+- 录制包已改名为 `/Volumes/Lenovo/animation/output/_作废_Ag重生_全更新有声实机_盲剪音轨版_20261218/`，根目录含 `作废警告.md`，其中 `03_55个新增音效_盲剪作废/` 仅用于复盘错误，不得作为成品。画面与流程仍有参考价值：256 个 MP4 均为原生 NeoForge 1.21.1 隐藏窗口真实帧、H.264 1280×720@30fps + AAC 48kHz 双声道，147 项与 43 专题采集丢帧为 0、16 份日志均有 `QA_DONE` 且未知声音事件为 0。
+- 保留可复用的画面/流程修复：O5 第 3/8/50 次阶乘裸拳、五人空降至 `y=64.0 height=3.6 armored=true` 状态均由实机断言；重力枪完成浮空牵引与释放；Gate of Babylon 按源码真实双模式录制（王律齐射三视角 + 黄金宝库界面），纠正了旧脚本的“四模式”重复循环标注；专题镜头间的宝库界面泄漏已通过前后强制关闭容器解决。
+- 下一步：55 个音效必须改为显式来源与时间码（优先原片/游戏干声，逐条按事件语义和声学特征筛选），通过试听与声学检查后再回填 `sounds.json`，随后重录受影响的音轨与视频。录制工具 `record_updated_av_suite.py`、`qa_updated_av_suite.py`、`make_av_contact_sheets.py` 保留在工作目录。
+
+## 2026-12-18 首批预制音效变体接入（已撤回）
+
+- 原新增 `source/scripts/apply_prepared_sfx.py` 从 `/Volumes/Lenovo/配音/audio-fetch/sources/` 的 `batch03`/`batch04` 源素材按静音区间与音量随机筛选短片段；该做法不能保证截到目标事件，整批 55 个变体已撤回并隔离，脚本保留 `--revert` 用于清理。
+- 共接入 55 个新变体：`academy` 33 个（电磁/矢量/传送技能、`c03` 物品、`arsenal` 武装与设施/扭蛋效果）、`aca_omnitrix` 8 个、`aca_infinity` 6 个、`acamech` 8 个。新增音频合计约 517 KB，单文件最大 15.6 KB，峰值最高 −3.2 dBFS，平均音量最低 −31.8 dB，无声/爆音异常。
+- 校验：四个模块 `sounds.json` 共 953 条引用、缺失 0；`qa/check-canon-sound-artifacts.py` 16/16 锁定原音通过；离线 `classes testClasses omnitrixClasses infinityClasses mechClasses` 及 `groundShockVisualTest`、`mineDetectDataTest`、`bodyIntensifyVisualTest`、`meltdownerLateCombatVisualTest`、`vectorCombatVisualTest`、`teleporterFinalVisualTest` 全部通过。
+- 边界：全量 `test` 任务会在既有 `agriCatalogTest` 处失败：`hydroponic_planter_top.png` 在 `72892102` 中已升级为 32×32，但测试仍要求 16×16，与本轮音效改动无关；当前仅完成源素材变体接入，尚未逐条人工试听确认语义匹配度。
+
 ## 2026-12-12 全套食物与作物 Jappa / 农夫乐事级质感精修（`feat/jappa-texture-overhaul`）
 
 - **色彩与像素工艺重构（`tools/jappa_pixel_engine.py` + `tools/regenerate_all_jappa_art.py`）**：

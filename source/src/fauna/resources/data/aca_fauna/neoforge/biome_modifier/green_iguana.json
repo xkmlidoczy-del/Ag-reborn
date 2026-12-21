@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:green_iguana",
   "spawners": {
     "type": "aca_fauna:green_iguana",
-    "weight": 6,
+    "weight": 5,
     "minCount": 1,
-    "maxCount": 1
+    "maxCount": 2
   }
 }

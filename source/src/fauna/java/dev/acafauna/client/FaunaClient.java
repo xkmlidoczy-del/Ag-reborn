@@ -64,7 +64,7 @@ public final class FaunaClient {
     public static final class Renderer extends GeoEntityRenderer<FaunaAnimal> {
         public Renderer(EntityRendererProvider.Context context){super(context,new Model());shadowRadius=.45F;}
         @Override public void preRender(PoseStack pose,FaunaAnimal a,BakedGeoModel model,MultiBufferSource buffers,VertexConsumer vertices,boolean rerender,float partialTick,int light,int overlay,int colour){
-            if(!rerender){float age=a.getAgeScale();pose.scale(age,age,age);shadowRadius=a.getBbWidth()*.45F;}
+            if(!rerender){float s=a.profile().visualScale()*(a.isBaby()?0.62F:1.0F);pose.scale(s,s,s);shadowRadius=Math.max(0.28F,a.getBbWidth()*.48F);}
             super.preRender(pose,a,model,buffers,vertices,rerender,partialTick,light,overlay,colour);
         }
         @Override protected void applyRotations(FaunaAnimal a,PoseStack pose,float age,float yaw,float partialTick,float scale){

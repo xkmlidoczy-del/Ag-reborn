@@ -18276,26 +18276,38 @@
   },
   "space.capsule": {
     "sounds": [
-      "acabiohum:space/capsule"
+      {
+        "name": "acabiohum:space/capsule",
+        "attenuation_distance": 32
+      }
     ],
     "subtitle": "subtitles.acabiohum.capsule"
   },
   "space.charge_wind": {
     "subtitle": "subtitles.acabiohum.windup",
     "sounds": [
-      "acabiohum:space/charge_wind"
+      {
+        "name": "acabiohum:space/charge_wind",
+        "attenuation_distance": 32
+      }
     ]
   },
   "space.charge_seal": {
     "subtitle": "subtitles.acabiohum.windup",
     "sounds": [
-      "acabiohum:space/charge_seal"
+      {
+        "name": "acabiohum:space/charge_seal",
+        "attenuation_distance": 32
+      }
     ]
   },
   "space.charge_sky": {
     "subtitle": "subtitles.acabiohum.windup",
     "sounds": [
-      "acabiohum:space/charge_sky"
+      {
+        "name": "acabiohum:space/charge_sky",
+        "attenuation_distance": 32
+      }
     ]
   }
 }

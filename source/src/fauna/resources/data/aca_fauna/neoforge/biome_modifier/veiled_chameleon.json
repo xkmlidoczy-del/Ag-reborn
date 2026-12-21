@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:veiled_chameleon",
   "spawners": {
     "type": "aca_fauna:veiled_chameleon",
-    "weight": 6,
+    "weight": 5,
     "minCount": 1,
-    "maxCount": 1
+    "maxCount": 2
   }
 }

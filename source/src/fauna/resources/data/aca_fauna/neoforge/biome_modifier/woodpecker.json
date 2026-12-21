@@ -3,7 +3,7 @@
   "biomes": "#aca_fauna:woodpecker",
   "spawners": {
     "type": "aca_fauna:woodpecker",
-    "weight": 8,
+    "weight": 6,
     "minCount": 2,
     "maxCount": 3
   }

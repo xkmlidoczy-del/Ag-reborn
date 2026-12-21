@@ -8,7 +8,7 @@ public final class FaunaConfig {
         var b=new ModConfigSpec.Builder();
         NATURAL=b.comment("Automatic fauna in tagged biomes and supported Academy habitats. No chunk loading.").define("naturalSpawns",true);
         PLAYER_PREDATION=b.comment("Only lion, jaguar, Nile crocodile and Komodo dragon can hunt players.").define("fourSpeciesPlayerPredation",true);
-        LOCAL_CAP=b.defineInRange("maximumFaunaWithin32Blocks",24,1,128);
+        LOCAL_CAP=b.defineInRange("maximumFaunaWithin32Blocks",36,1,128);
         SPEC=b.build();
     }
     private FaunaConfig(){}

@@ -240,6 +240,14 @@ public final class ShowcaseDriver {
             case "citycombat" -> { if (!CityNpcCombatQa.step(mc,arg)) {index--;wait=0;} else wait=6; }
             case "citylife" -> { if(!CityLifeQa.step(mc,arg)){index--;wait=0;}else wait=6; }
             case "arsenalqa" -> { ArsenalShowcaseQa.step(mc, arg); wait = 8; }
+            case "playsfx_exact" -> { ArsenalShowcaseQa.playExactSound(mc, arg); wait = 1; }
+            case "avmark" -> {
+                var marker = new com.google.gson.JsonObject();
+                marker.addProperty("label", arg);
+                cn.academy.port.fleet.client.QaAvCapture.note("marker", marker);
+                LOG.info("QA_AV_MARK {}", arg);
+                wait = 1;
+            }
             case "wait" -> wait = Integer.parseInt(arg);
             case "lang" -> { mc.options.languageCode=arg; mc.getLanguageManager().setSelected(arg); mc.reloadResourcePacks(); wait=100; }
             case "cmd" -> { LOG.info("QA_CMD {}", arg); mc.player.connection.sendCommand(arg); wait = Math.max(2,Integer.getInteger("academy.qa.commandWaitTicks",6)); }

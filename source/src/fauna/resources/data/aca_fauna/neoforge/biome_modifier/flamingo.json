@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:flamingo",
   "spawners": {
     "type": "aca_fauna:flamingo",
-    "weight": 6,
+    "weight": 9,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

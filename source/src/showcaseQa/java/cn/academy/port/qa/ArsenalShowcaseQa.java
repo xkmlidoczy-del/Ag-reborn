@@ -36,9 +36,69 @@ public final class ArsenalShowcaseQa {
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     private ArsenalShowcaseQa() {}
 
+    /** QA-only deterministic playback of one exact sound file, bypassing normal weighted selection. */
+    public static void playExactSound(Minecraft mc, String spec) {
+        int split = spec.lastIndexOf('@');
+        if (split <= 0 || split == spec.length() - 1) {
+            throw new IllegalArgumentException("Expected <event_id>@<sound_resource_id>: " + spec);
+        }
+        var eventId = net.minecraft.resources.ResourceLocation.tryParse(spec.substring(0, split));
+        var soundId = net.minecraft.resources.ResourceLocation.tryParse(spec.substring(split + 1));
+        if (eventId == null || soundId == null) throw new IllegalArgumentException("Invalid sound ids: " + spec);
+        var manager = mc.getSoundManager();
+        var weighed = manager.getSoundEvent(eventId);
+        if (weighed == null) throw new IllegalStateException("Unknown sound event: " + eventId);
+        net.minecraft.client.resources.sounds.Sound selected = null;
+        try {
+            Field listField = net.minecraft.client.sounds.WeighedSoundEvents.class.getDeclaredField("list");
+            listField.setAccessible(true);
+            for (Object entry : (java.util.List<?>) listField.get(weighed)) {
+                if (entry instanceof net.minecraft.client.resources.sounds.Sound sound
+                        && sound.getLocation().equals(soundId)) {
+                    selected = sound;
+                    break;
+                }
+            }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot inspect sound event " + eventId, error);
+        }
+        if (selected == null) {
+            throw new IllegalStateException("Sound resource " + soundId + " is not registered under " + eventId);
+        }
+        var instance = new ExactSoundInstance(eventId, selected);
+        manager.play(instance);
+        LOG.info("QA_EXACT_SOUND event={} resource={} resolved={}", eventId, soundId, instance.getSound() == selected);
+    }
+
+    private static final class ExactSoundInstance extends net.minecraft.client.resources.sounds.AbstractSoundInstance {
+        private final net.minecraft.client.resources.sounds.Sound selected;
+
+        private ExactSoundInstance(net.minecraft.resources.ResourceLocation eventId,
+                                   net.minecraft.client.resources.sounds.Sound selected) {
+            super(eventId, net.minecraft.sounds.SoundSource.MASTER,
+                    net.minecraft.client.resources.sounds.SoundInstance.createUnseededRandom());
+            this.selected = selected;
+            this.volume = 1.0f;
+            this.pitch = 1.0f;
+            this.attenuation = net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE;
+            this.relative = true;
+        }
+
+        @Override
+        public net.minecraft.client.sounds.WeighedSoundEvents resolve(
+                net.minecraft.client.sounds.SoundManager manager) {
+            this.sound = selected;
+            return manager.getSoundEvent(getLocation());
+        }
+    }
+
     public static void step(Minecraft mc, String arg) {
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
+        if (arg.startsWith("playsfx_exact:")) {
+            playExactSound(mc, arg.substring("playsfx_exact:".length()));
+            return;
+        }
         var uid = mc.player.getUUID();
 
         server.submit(() -> {
@@ -47,6 +107,10 @@ public final class ArsenalShowcaseQa {
             ServerLevel sl = sp.serverLevel();
             BlockPos base = new BlockPos(0, 64, 0);
 
+            if (arg.startsWith("o5_")) {
+                handleO5Showcase(sl, sp, base, arg);
+                return;
+            }
             if (arg.startsWith("rec_prep:")) {
                 prepareItemUsageStage(sl, sp, base, arg.substring("rec_prep:".length()));
                 return;
@@ -135,6 +199,18 @@ public final class ArsenalShowcaseQa {
                 int mode = Integer.parseInt(arg.substring("gate_cast:".length()));
                 ItemStack stack = sp.getMainHandItem();
                 if (!stack.isEmpty()) {
+                    if (mode == 1) {
+                        var vault = cn.academy.port.arsenal.PlayerArsenalData.get(sp).babylonVault;
+                        String[] relics = {
+                                "excalibur", "ascalon_sword", "master_sword", "dark_moon_gs",
+                                "vibranium_shield", "funny_shield", "gate_of_babylon", "lightsaber",
+                                "phase_cleaver", "five_over_rail", "kamen_belt", "cube_999"
+                        };
+                        for (int i = 0; i < relics.length; i++) {
+                            Item relic = ArsenalRegistries.item(relics[i]);
+                            if (relic != null) vault.set(i, new ItemStack(relic));
+                        }
+                    }
                     var tag = new net.minecraft.nbt.CompoundTag();
                     tag.putInt("ArsenalMode", mode);
                     stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
@@ -2137,6 +2213,116 @@ public final class ArsenalShowcaseQa {
             }
             default -> {}
         }
+    }
+
+    private static void handleO5Showcase(ServerLevel sl, ServerPlayer sp, BlockPos base, String arg) {
+        if ("o5_stage".equals(arg) || "o5_hit_prepare".equals(arg)) {
+            sp.closeContainer();
+            sp.stopRiding();
+            sl.setDayTime(2500L);
+            sl.setWeatherParameters(6000, 0, false, false);
+            sl.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            sp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            sp.removeAllEffects();
+            sp.setShiftKeyDown(false);
+            sp.setSprinting(false);
+            sp.getAbilities().flying = false;
+            sp.onUpdateAbilities();
+            sp.setDeltaMovement(Vec3.ZERO);
+            sp.getInventory().clearContent();
+            for (EquipmentSlot slot : EquipmentSlot.values()) sp.setItemSlot(slot, ItemStack.EMPTY);
+            for (int dx = -18; dx <= 18; dx++) {
+                for (int dz = -12; dz <= 20; dz++) {
+                    boolean accent = (Math.abs(dx) % 4 == 0) || (Math.abs(dz) % 4 == 0);
+                    var floor = accent ? Blocks.POLISHED_BLACKSTONE : Blocks.SMOOTH_QUARTZ;
+                    setBlockIfChanged(sl, base.offset(dx, -1, dz), floor.defaultBlockState());
+                    for (int dy = 0; dy <= 18; dy++) {
+                        setBlockIfChanged(sl, base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            for (var entity : sl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
+                    new net.minecraft.world.phys.AABB(base).inflate(50.0), e -> e != sp)) {
+                entity.discard();
+            }
+            cn.academy.port.city.defense.armor.DefenseArmor.equip(sp, true);
+            cn.academy.port.city.defense.armor.DefenseArmor.syncPlayerO5ArmorState(sp);
+            sp.getPersistentData().remove(cn.academy.port.city.defense.armor.DefenseArmor.NBT_PLAYER_O5_HITS);
+            sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            sp.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            sp.teleportTo(sl, 0.5, 64.0, -1.5, 0.0f, 5.0f);
+            LOG.info("QA_O5_STAGE scale={} full={}", sp.getScale(),
+                    cn.academy.port.city.defense.armor.DefenseArmor.full(sp, true));
+            return;
+        }
+        if (arg.startsWith("o5_hit:")) {
+            int ordinal = Math.max(1, Math.min(50, Integer.parseInt(arg.substring("o5_hit:".length()))));
+            if (!cn.academy.port.city.defense.armor.DefenseArmor.full(sp, true)) {
+                cn.academy.port.city.defense.armor.DefenseArmor.equip(sp, true);
+                cn.academy.port.city.defense.armor.DefenseArmor.syncPlayerO5ArmorState(sp);
+            }
+            sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            var oldTargets = sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(24.0),
+                    e -> e.getTags().contains("o5_target") || e.getTags().contains("o5_drop"));
+            for (var old : oldTargets) old.discard();
+            var target = EntityType.HUSK.create(sl);
+            if (target == null) throw new IllegalStateException("Cannot create Husk target");
+            target.setNoAi(true);
+            target.setPersistenceRequired();
+            target.addTag("o5_target");
+            var maxHealth = target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if (maxHealth != null) maxHealth.setBaseValue(10_000_000.0);
+            target.setHealth(10_000_000.0f);
+            target.moveTo(0.5, 64.0, 4.6, 180.0f, 0.0f);
+            sl.addFreshEntity(target);
+            sp.getPersistentData().putLong(
+                    cn.academy.port.city.defense.armor.DefenseArmor.NBT_PLAYER_O5_HITS, ordinal - 1L);
+            sp.resetAttackStrengthTicker();
+            target.invulnerableTime = 0;
+            sp.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target.getBoundingBox().getCenter());
+            float before = target.getHealth();
+            sp.attack(target);
+            sp.swing(InteractionHand.MAIN_HAND, true);
+            LOG.info("QA_O5_HIT ordinal={} before={} after={} removed={} hits={}",
+                    ordinal, before, target.getHealth(), target.isRemoved(),
+                    cn.academy.port.city.defense.armor.DefenseArmor.playerConfirmedHits(sp));
+            return;
+        }
+        if ("o5_drop".equals(arg)) {
+            for (var old : sl.getEntitiesOfClass(LivingEntity.class, sp.getBoundingBox().inflate(40.0),
+                    e -> e.getTags().contains("o5_target") || e.getTags().contains("o5_drop"))) {
+                old.discard();
+            }
+            long expires = sl.getGameTime() + 6000L;
+            double[] xs = {-7.0, 0.5, 8.0, -3.5, 4.5};
+            double[] zs = {4.5, 5.8, 4.5, 1.2, 1.2};
+            for (int i = 0; i < 5; i++) {
+                var guard = cn.academy.port.city.defense.CityDefenseContent.O5.get().create(sl);
+                if (guard == null) throw new IllegalStateException("Cannot create O5 operative");
+                guard.addTag("o5_drop");
+                guard.prepareDrop(null, i, expires, new Vec3(xs[i], 64.0, zs[i]), 12.0 + i * 1.8);
+                sl.addFreshEntity(guard);
+            }
+            LOG.info("QA_O5_DROP count=5");
+            return;
+        }
+        if ("o5_drop_check".equals(arg)) {
+            var guards = sl.getEntitiesOfClass(
+                    cn.academy.port.city.defense.O5OperativeEntity.class,
+                    sp.getBoundingBox().inflate(40.0), e -> e.getTags().contains("o5_drop"));
+            int landed = 0;
+            for (var guard : guards) {
+                if (!guard.descending()) landed++;
+                LOG.info("QA_O5_DROP_STATE y={} descending={} height={} armored={}",
+                        guard.getY(), guard.descending(), guard.getBbHeight(), guard.armored());
+            }
+            if (guards.size() != 5 || landed != 5) {
+                throw new IllegalStateException("Expected five landed O5 operatives, got "
+                        + landed + "/" + guards.size());
+            }
+            return;
+        }
+        throw new IllegalArgumentException("Unknown O5 showcase command: " + arg);
     }
 
     private static void setBlockIfChanged(ServerLevel sl, BlockPos pos, net.minecraft.world.level.block.state.BlockState desired) {

@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:mallard_duck",
   "spawners": {
     "type": "aca_fauna:mallard_duck",
-    "weight": 10,
+    "weight": 7,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

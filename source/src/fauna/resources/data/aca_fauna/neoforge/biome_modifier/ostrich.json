@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:ostrich",
   "spawners": {
     "type": "aca_fauna:ostrich",
-    "weight": 2,
+    "weight": 8,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:bald_eagle",
   "spawners": {
     "type": "aca_fauna:bald_eagle",
-    "weight": 6,
-    "minCount": 2,
-    "maxCount": 3
+    "weight": 8,
+    "minCount": 1,
+    "maxCount": 2
   }
 }

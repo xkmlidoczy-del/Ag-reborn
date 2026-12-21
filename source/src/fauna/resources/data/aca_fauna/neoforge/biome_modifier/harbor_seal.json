@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:harbor_seal",
   "spawners": {
     "type": "aca_fauna:harbor_seal",
-    "weight": 6,
+    "weight": 7,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

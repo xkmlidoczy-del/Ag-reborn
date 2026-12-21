@@ -40,6 +40,32 @@ public record Species(String id,String zh,String en,String temper,String mobilit
     public boolean climbs(){return mobility.equals("CLIMB");}
     public boolean predator(){return Set.of("CARNIVORE","PISCIVORE","INSECTIVORE").contains(diet);}
     public boolean herd(){return !group.equals("solitary");}
+    /** Readability scale applied symmetrically to hitbox, clearance, shadow, and GeckoLib pose in MC's 1m block world. */
+    public float visualScale(){
+        return switch(id){
+            case "hedgehog" -> 2.80F;
+            case "bluespotted_ray" -> 2.60F;
+            case "meerkat" -> 2.40F;
+            case "red_squirrel" -> 2.30F;
+            case "veiled_chameleon" -> 2.20F;
+            case "woodpecker" -> 2.10F;
+            case "european_badger","marmot","fennec_fox" -> 2.00F;
+            case "toucan" -> 1.95F;
+            case "mallard_duck","raccoon" -> 1.90F;
+            case "sea_otter","two_toed_sloth","pukeko" -> 1.85F;
+            case "beaver" -> 1.80F;
+            case "green_iguana" -> 1.65F;
+            case "harbor_seal" -> 1.55F;
+            case "capybara","eagle_owl","bald_eagle" -> 1.45F;
+            case "nile_crocodile","komodo_dragon","giant_anteater" -> 1.40F;
+            case "ring_tailed_lemur" -> 1.35F;
+            case "snow_leopard","eurasian_lynx","cheetah","spotted_hyena","jaguar","peacock" -> 1.25F;
+            default -> 1.15F;
+        };
+    }
+    public float effectiveWidth(){return Math.max(0.38F, width * visualScale());}
+    public float effectiveHeight(){return Math.max(0.42F, height * visualScale());}
+    public float effectiveClearance(){return Math.max(effectiveWidth(), clearance * visualScale());}
     public ResourceLocation resource(String path){return ResourceLocation.fromNamespaceAndPath("aca_fauna",path);}
     public TagKey<Item> food(){return TagKey.create(Registries.ITEM,resource("food/"+diet.toLowerCase(Locale.ROOT)));}
     public TagKey<EntityType<?>> prey(){return TagKey.create(Registries.ENTITY_TYPE,resource("prey/"+id));}

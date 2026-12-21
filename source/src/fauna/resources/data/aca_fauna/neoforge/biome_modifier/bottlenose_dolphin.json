@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:bottlenose_dolphin",
   "spawners": {
     "type": "aca_fauna:bottlenose_dolphin",
-    "weight": 6,
+    "weight": 9,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

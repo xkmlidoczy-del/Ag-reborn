@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:musk_ox",
   "spawners": {
     "type": "aca_fauna:musk_ox",
-    "weight": 6,
+    "weight": 8,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

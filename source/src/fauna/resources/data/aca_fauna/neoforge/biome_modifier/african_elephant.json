@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:african_elephant",
   "spawners": {
     "type": "aca_fauna:african_elephant",
-    "weight": 2,
+    "weight": 8,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

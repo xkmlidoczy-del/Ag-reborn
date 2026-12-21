@@ -34,7 +34,9 @@ public final class FaunaCore {
         for(var p:Species.all()) {
             var type=ENTITIES.register(p.id(),()->EntityType.Builder.<FaunaAnimal>of(
                 (t,l)->FaunaAnimal.create(t,l,p),p.aquatic()?MobCategory.WATER_CREATURE:MobCategory.CREATURE)
-                .sized(p.width(),p.height()).clientTrackingRange(p.width()>1.5?12:8).updateInterval(3)
+                .sized(p.effectiveWidth(),p.effectiveHeight())
+                .clientTrackingRange((p.effectiveWidth()>=1.6F||p.effectiveHeight()>=2.2F)?14:((p.effectiveWidth()>=0.75F||p.effectiveHeight()>=1.0F)?12:10))
+                .updateInterval(3)
                 .build(ID+":"+p.id()));
             TYPES.put(p.id(),type);
             ITEMS.register(p.id()+"_spawn_egg",()->new DeferredSpawnEggItem(type,p.color(),p.color()^0x536247,new Item.Properties()));
@@ -73,12 +75,13 @@ public final class FaunaCore {
     }
     /** Shared physical placement for vanilla groups and Academy's bounded replenishment. */
     public static boolean fitsSpawnSite(Species species, ServerLevelAccessor world, BlockPos feet) {
-        float clearance = Math.max(species.width(), species.clearance());
+        float clearance = species.effectiveClearance();
+        float eHeight = species.effectiveHeight();
         double half = clearance * .5;
         AABB box = new AABB(feet.getX() + .5 - half, feet.getY(), feet.getZ() + .5 - half,
-                feet.getX() + .5 + half, feet.getY() + species.height(), feet.getZ() + .5 + half);
-        int depth = species.aquatic() ? Math.max(Mth.ceil(species.height()), species.id().equals("orca") ? 4 : 2) : 0;
-        if (box.minY <= world.getMinBuildHeight() || feet.getY() + Math.max(species.height(), depth) >= world.getMaxBuildHeight())
+                feet.getX() + .5 + half, feet.getY() + eHeight, feet.getZ() + .5 + half);
+        int depth = species.aquatic() ? Math.min(4, Math.max(2, species.id().equals("orca") ? 4 : Mth.ceil(eHeight))) : 0;
+        if (box.minY <= world.getMinBuildHeight() || feet.getY() + Math.max(eHeight, depth) >= world.getMaxBuildHeight())
             return false;
         int minX = Mth.floor(box.minX), maxX = Mth.ceil(box.maxX) - 1;
         int minZ = Mth.floor(box.minZ), maxZ = Mth.ceil(box.maxZ) - 1;
@@ -87,7 +90,7 @@ public final class FaunaCore {
                 if (!world.hasChunk(x, z)) return false;
         if (!world.getWorldBorder().isWithinBounds(box) || !world.noCollision(box)) return false;
         if (!species.aquatic()) {
-            return world.getRawBrightness(feet, 0) > 7 && world.getBlockState(feet.below()).isSolid()
+            return world.getRawBrightness(feet, 0) >= 5 && world.getBlockState(feet.below()).isSolid()
                     && world.getFluidState(feet).isEmpty();
         }
         if (!world.getFluidState(feet.below()).is(FluidTags.WATER)) return false;

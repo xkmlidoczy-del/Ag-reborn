@@ -3,8 +3,8 @@
   "biomes": "#aca_fauna:sika_deer",
   "spawners": {
     "type": "aca_fauna:sika_deer",
-    "weight": 6,
+    "weight": 9,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

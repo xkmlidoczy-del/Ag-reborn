@@ -70,8 +70,12 @@ public class FaunaAnimal extends Animal implements GeoEntity {
     public Species profile(){return Species.of(getType());}
     public boolean canUseWings(){return profile().flies()&&!isBaby();}
     @Override protected EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose){
-        if(isBaby()&&profile().juvenile_model()&&profile().juvenile_height()>0)
-            return getType().getDimensions().scale(.5F,profile().juvenile_height()/profile().height());
+        if(isBaby()){
+            float babyH = (profile().juvenile_model() && profile().juvenile_height() > 0)
+                ? Math.max(0.62F, profile().juvenile_height() / profile().height())
+                : 0.62F;
+            return getType().getDimensions().scale(0.62F, babyH);
+        }
         return super.getDefaultDimensions(pose);
     }
     public int action(){return entityData.get(ACTION);}

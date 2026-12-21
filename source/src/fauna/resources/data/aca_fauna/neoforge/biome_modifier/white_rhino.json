@@ -3,7 +3,7 @@
   "biomes": "#aca_fauna:white_rhino",
   "spawners": {
     "type": "aca_fauna:white_rhino",
-    "weight": 6,
+    "weight": 8,
     "minCount": 2,
     "maxCount": 3
   }

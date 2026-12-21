@@ -6,6 +6,11 @@
         "name": "aca_infinity:gauntlet_equip",
         "volume": 1.0,
         "attenuation_distance": 24
+      },
+      {
+        "name": "aca_infinity:gauntlet_equip_dry_1",
+        "stream": false,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -39,6 +44,11 @@
         "pitch": 1.04,
         "volume": 1.0,
         "attenuation_distance": 24
+      },
+      {
+        "name": "aca_infinity:stone_socket_dry_1",
+        "stream": false,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -128,6 +138,11 @@
         "pitch": 1.04,
         "volume": 1.0,
         "attenuation_distance": 40
+      },
+      {
+        "name": "aca_infinity:space_warp_dry_1",
+        "stream": false,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -197,6 +212,11 @@
         "pitch": 1.04,
         "volume": 1.0,
         "attenuation_distance": 44
+      },
+      {
+        "name": "aca_infinity:power_smash_dry_1",
+        "stream": false,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -263,6 +283,11 @@
         "name": "aca_infinity:time_dome",
         "volume": 1.0,
         "attenuation_distance": 48
+      },
+      {
+        "name": "aca_infinity:time_dome_dry_1",
+        "stream": false,
+        "attenuation_distance": 32
       }
     ]
   },
@@ -352,6 +377,11 @@
         "name": "aca_infinity:snap",
         "volume": 1.0,
         "attenuation_distance": 80
+      },
+      {
+        "name": "aca_infinity:snap_dry_1",
+        "stream": false,
+        "attenuation_distance": 48
       }
     ]
   },

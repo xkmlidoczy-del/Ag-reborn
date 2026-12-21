@@ -5,6 +5,6 @@
     "type": "aca_fauna:ring_tailed_lemur",
     "weight": 6,
     "minCount": 2,
-    "maxCount": 3
+    "maxCount": 4
   }
 }

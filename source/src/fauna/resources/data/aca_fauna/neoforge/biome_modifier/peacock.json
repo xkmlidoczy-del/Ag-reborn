@@ -3,7 +3,7 @@
   "biomes": "#aca_fauna:peacock",
   "spawners": {
     "type": "aca_fauna:peacock",
-    "weight": 6,
+    "weight": 8,
     "minCount": 2,
     "maxCount": 3
   }

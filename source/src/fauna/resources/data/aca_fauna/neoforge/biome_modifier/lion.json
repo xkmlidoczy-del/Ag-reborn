@@ -3,7 +3,7 @@
   "biomes": "#aca_fauna:lion",
   "spawners": {
     "type": "aca_fauna:lion",
-    "weight": 2,
+    "weight": 7,
     "minCount": 2,
     "maxCount": 3
   }

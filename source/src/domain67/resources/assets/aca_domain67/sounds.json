@@ -5,7 +5,7 @@
       {
         "name": "aca_domain67:circus_fanfare",
         "volume": 1.0,
-        "attenuation_distance": 48
+        "attenuation_distance": 28
       }
     ]
   },
@@ -15,7 +15,7 @@
       {
         "name": "aca_domain67:domain_expand",
         "volume": 1.0,
-        "attenuation_distance": 64
+        "attenuation_distance": 48
       }
     ]
   },
@@ -25,7 +25,7 @@
       {
         "name": "aca_domain67:omni_log_cast",
         "volume": 1.0,
-        "attenuation_distance": 56
+        "attenuation_distance": 48
       }
     ]
   },
@@ -35,7 +35,7 @@
       {
         "name": "aca_domain67:bento_heal",
         "volume": 1.0,
-        "attenuation_distance": 40
+        "attenuation_distance": 28
       }
     ]
   },
@@ -45,12 +45,12 @@
       {
         "name": "aca_domain67:log_slam_1",
         "volume": 1.0,
-        "attenuation_distance": 36
+        "attenuation_distance": 28
       },
       {
         "name": "aca_domain67:log_slam_2",
         "volume": 1.0,
-        "attenuation_distance": 36
+        "attenuation_distance": 28
       }
     ]
   },
@@ -60,12 +60,12 @@
       {
         "name": "aca_domain67:log_hit_1",
         "volume": 1.0,
-        "attenuation_distance": 32
+        "attenuation_distance": 28
       },
       {
         "name": "aca_domain67:log_hit_2",
         "volume": 1.0,
-        "attenuation_distance": 32
+        "attenuation_distance": 28
       }
     ]
   },
@@ -75,7 +75,7 @@
       {
         "name": "aca_domain67:black_flash",
         "volume": 1.0,
-        "attenuation_distance": 64
+        "attenuation_distance": 48
       }
     ]
   }
