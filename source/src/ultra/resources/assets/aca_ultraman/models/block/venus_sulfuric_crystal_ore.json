@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "aca_ultraman:block/venus_sulfuric_crystal_ore"
+  }
+}

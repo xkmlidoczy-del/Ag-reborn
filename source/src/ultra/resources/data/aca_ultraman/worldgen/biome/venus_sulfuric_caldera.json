@@ -1,0 +1,30 @@
+{
+  "has_precipitation": true,
+  "temperature": 2.0,
+  "downfall": 0.5,
+  "effects": {
+    "fog_color": 14197304,
+    "sky_color": 15251531,
+    "water_color": 13146923,
+    "water_fog_color": 6177294
+  },
+  "spawners": {
+    "monster": [
+      {
+        "type": "aca_ultraman:ex_red_king",
+        "weight": 8,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "aca_ultraman:zetton",
+        "weight": 6,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

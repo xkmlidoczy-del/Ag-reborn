@@ -1,0 +1,15 @@
+{
+  "type": "aca_ultraman:planet_u40",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "aca_ultraman:u40_sanctuary",
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:sandstone", "height": 50 },
+        { "block": "minecraft:quartz_block", "height": 12 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

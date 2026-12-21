@@ -1,0 +1,16 @@
+{
+  "type": "aca_ultraman:planet_o50",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "aca_ultraman:o50_glacier",
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:stone", "height": 48 },
+        { "block": "minecraft:packed_ice", "height": 10 },
+        { "block": "minecraft:snow_block", "height": 4 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

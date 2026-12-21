@@ -1,0 +1,11 @@
+{
+  "type": "aca_ultraman:deep_space",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "aca_ultraman:deep_space_void",
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

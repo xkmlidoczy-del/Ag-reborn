@@ -1,0 +1,15 @@
+{
+  "type": "aca_ultraman:monster_graveyard",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "aca_ultraman:graveyard_wastes",
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:basalt", "height": 52 },
+        { "block": "minecraft:blackstone", "height": 10 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

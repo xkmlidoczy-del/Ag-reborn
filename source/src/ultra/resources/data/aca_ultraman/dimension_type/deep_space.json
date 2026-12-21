@@ -1,0 +1,20 @@
+{
+  "ultrawarm": false,
+  "natural": false,
+  "coordinate_scale": 1.0,
+  "has_skylight": true,
+  "has_ceiling": false,
+  "ambient_light": 0.45,
+  "fixed_time": 18000,
+  "piglin_safe": true,
+  "bed_works": false,
+  "respawn_anchor_works": false,
+  "has_raids": false,
+  "logical_height": 1024,
+  "min_y": -512,
+  "height": 1024,
+  "infiniburn": "#minecraft:infiniburn_overworld",
+  "effects": "aca_ultraman:deep_space",
+  "monster_spawn_light_level": 15,
+  "monster_spawn_block_light_limit": 15
+}

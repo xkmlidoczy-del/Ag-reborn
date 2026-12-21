@@ -50,6 +50,7 @@ public final class CompatMode {
             if ("aca_fauna".equals(info.getModId()) && "0.1.18".equals(info.getVersion().toString())) continue;
             if ("aca_omnitrix".equals(info.getModId()) && "0.8.2".equals(info.getVersion().toString())) continue;
             if ("aca_infinity".equals(info.getModId()) && "0.5.3".equals(info.getVersion().toString())) continue;
+            if ("aca_ultraman".equals(info.getModId()) && "1.7.0".equals(info.getVersion().toString())) continue;
             if (!KNOWN.contains(info.getModId())) out.add(info.getModId());
         }
         return out;

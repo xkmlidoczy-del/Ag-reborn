@@ -1,0 +1,105 @@
+{
+    "vertex": "aca_ultraman:cosmic_sky",
+    "fragment": "aca_ultraman:cosmic_sky",
+    "samplers": [],
+    "uniforms": [
+        {
+            "name": "ModelViewMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ]
+        },
+        {
+            "name": "ProjMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ]
+        },
+        {
+            "name": "ColorModulator",
+            "type": "float",
+            "count": 4,
+            "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        {
+            "name": "SkyAtmoParams",
+            "type": "float",
+            "count": 4,
+            "values": [
+                1.0,
+                0.0,
+                0.0,
+                0.5
+            ]
+        },
+        {
+            "name": "BaseSkyColor",
+            "type": "float",
+            "count": 3,
+            "values": [
+                0.42,
+                0.65,
+                1.0
+            ]
+        },
+        {
+            "name": "HorizonColor",
+            "type": "float",
+            "count": 3,
+            "values": [
+                0.68,
+                0.83,
+                1.0
+            ]
+        },
+        {
+            "name": "SunDir",
+            "type": "float",
+            "count": 3,
+            "values": [
+                0.62,
+                0.46,
+                -0.635
+            ]
+        }
+    ]
+}

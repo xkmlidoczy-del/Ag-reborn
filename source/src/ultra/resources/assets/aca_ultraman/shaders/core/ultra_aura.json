@@ -1,0 +1,57 @@
+{
+    "vertex": "aca_ultraman:ultra_aura",
+    "fragment": "aca_ultraman:ultra_aura",
+    "samplers": [
+        {
+            "name": "Sampler0"
+        }
+    ],
+    "uniforms": [
+        {
+            "name": "ModelViewMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0, 0.0, 0.0, 0.0,
+                0.0, 1.0, 0.0, 0.0,
+                0.0, 0.0, 1.0, 0.0,
+                0.0, 0.0, 0.0, 1.0
+            ]
+        },
+        {
+            "name": "ProjMat",
+            "type": "matrix4x4",
+            "count": 16,
+            "values": [
+                1.0, 0.0, 0.0, 0.0,
+                0.0, 1.0, 0.0, 0.0,
+                0.0, 0.0, 1.0, 0.0,
+                0.0, 0.0, 0.0, 1.0
+            ]
+        },
+        {
+            "name": "ColorModulator",
+            "type": "float",
+            "count": 4,
+            "values": [1.0, 1.0, 1.0, 1.0]
+        },
+        {
+            "name": "AuraParams",
+            "type": "float",
+            "count": 4,
+            "values": [0.025, 0.0, 0.45, 0.0]
+        },
+        {
+            "name": "AuraPrimaryColor",
+            "type": "float",
+            "count": 4,
+            "values": [0.55, 0.88, 1.0, 1.0]
+        },
+        {
+            "name": "AuraSecondaryColor",
+            "type": "float",
+            "count": 4,
+            "values": [1.0, 0.92, 0.65, 1.0]
+        }
+    ]
+}

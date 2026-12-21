@@ -1,0 +1,30 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.3,
+  "downfall": 0.0,
+  "effects": {
+    "fog_color": 13132860,
+    "sky_color": 14251598,
+    "water_color": 4881036,
+    "water_fog_color": 1717312
+  },
+  "spawners": {
+    "monster": [
+      {
+        "type": "aca_ultraman:golza",
+        "weight": 9,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "aca_ultraman:gomora",
+        "weight": 8,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

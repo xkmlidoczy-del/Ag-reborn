@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mixins]]
+config="aca_ultraman.mixins.json"
+
+[[mods]]
+modId="aca_ultraman"
+version="${modVersion}"
+displayName="ACA Ultraman | 奥特曼宇宙纪元"
+description='''ACA 独立附属奥特曼模组：变身历代奥特曼、释放 4 层复合必杀光线与对波、化作旅行光球穿越深空宇宙前往 M78 光之国 / U40 / O-50 / 怪兽墓场并挑战海量怪兽。可独立游玩，与 Ag 重生同装时自动解锁联动配方。'''
+
+[[dependencies.aca_ultraman]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.252,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.aca_ultraman]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.aca_ultraman]]
+modId="academy"
+type="optional"
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"

@@ -1,5 +1,13 @@
 # 状态 / Status
 
+
+## 2026-12-21 嵌入 ACA Ultraman 1.7.0（V20.0 M3 + 纯净音效 + 无损资源瘦身）
+
+- **来源**：`ACA-Ultraman` 分支 `chore/slim-assets-20261221`（`7132d9d`，含 main `b4ed945` 的 19 英雄 / 46 形态 / 95 音效事件与 12-21 资源无损瘦身），复制到 `source/src/ultra/{java,resources}`；新增 sourceSet `ultra`、`addModdingDependenciesTo`、`neoForge.mods.aca_ultraman`、`processUltraResources`（`modVersion=1.7.0` 展开）、`ultraJar`（`Automatic-Module-Name: cn.aca.ultraman`）与 `jarJar files(ultraJar)`。
+- **嵌入差异**：① 检测到 `academy` 已加载时不注册 `aca_ultraman:ultra_tab` 创造栏（物品仍全部注册）；② 删除 `data/aca_ultraman/recipe/` 全部 6 份配方（含 2 份 `academy` 联动配方）；③ 移除 QA 专用 `UltraAudioLoopbackMixin` 及 mixin 配置项（与本体 `cn.academy.port.fleet.mixin.AudioLoopbackMixin` 的 `Library#init → alcCreateContext` 重定向冲突）；④ `CombatAttributes` 将 `academy:ability_power` 挂到 `aca_ultraman` 命名空间全部可附属性实体（与 `acabiohum` 同分支）；⑤ `CompatMode.foreignMods()` 跳过 `aca_ultraman 1.7.0`。说明见 `source/integration/aca-ultraman/`。
+- **验证（2026-12-21）**：`./gradlew --offline --no-daemon :compileUltraJava :processUltraResources :ultraJar` 与 `:jarJar :jar` 均 BUILD SUCCESSFUL；嵌入 jar `aca-ultraman-neoforge-1.21.1-1.7.0-embedded.jar` **8,476,154 B**（763 entries，102 OGG，`mods.toml` version=1.7.0，无 recipe、无 UltraAudioLoopbackMixin）；整合主 JAR `academy-generation-reborn-...jar` **398,048,137 B**，`META-INF/jarjar/metadata.json` 含 `cn.aca.ultraman`；`runHighPowerGameTest -PopenCompatTest=true -PhighPowerTestNamespaces=academy_fauna_integration` 启动日志列出 `aca_ultraman 1.7.0`，**3/3 通过（292.9 ms）**。
+- **边界**：仅完成服务端 GameTest 的加载/注册/资源打包验证；未做客户端实机（创造栏隐藏、客户端 mixin 共存、键位 `V/C/R` 与本体重叠、`LevelRendererSkyMixin` 对主世界高空天空的替换）验证；严格模式契约白名单仍缺 `aca_domain67` / `titanecology` / `aca_ultraman` 且 `aca_infinity` 版本陈旧；未推送 GitHub。
+
 ## 2026-12-20 全模块音效纯净重建与 aca_fauna 体型/刷新重构
 
 - **音效纯净重建（2,071 条重建 + 77 条新增 `*_dry_*` 精选干声变体，共 2,148 个 OGG 变更）**：按模块分布 academy 307、acabiohum 803、aca_fauna 848、aca_omnitrix 66（另新增 12）、aca_infinity 23（另新增 6）、acamech 15（另新增 8）、aca_domain67 9；同步更新 7 个模块的 `sounds.json`。清除源素材中的解说人声/站点水印污染，修复 `arsenal/cyber_katana_slash_dry_1`，并纠正 `acabiohum` 中 `gungnir` 误配枪声的问题；新增 `source/scripts/apply_curated_sfx.py`（显式时间码裁剪、44.1 kHz 单声道 Vorbis）。

@@ -1,0 +1,12 @@
+{
+  "type": "aca_ultraman:solar_moon",
+  "generator": {
+    "type": "aca_ultraman:solar_planet",
+    "planet_kind": "moon",
+    "sea_level": 62,
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "aca_ultraman:lunar_mare"
+    }
+  }
+}

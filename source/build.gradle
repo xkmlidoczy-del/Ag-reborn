@@ -16,6 +16,7 @@ sourceSets {
     mech
     fauna
     hum
+    ultra
     omnitrix { compileClasspath += main.output }
     infinity { compileClasspath += main.output }
     domain67 { compileClasspath += main.output }
@@ -35,6 +36,7 @@ neoForge {
     addModdingDependenciesTo sourceSets.infinity
     addModdingDependenciesTo sourceSets.domain67
     addModdingDependenciesTo sourceSets.domain67Qa
+    addModdingDependenciesTo sourceSets.ultra
     runs {
         client { client(); if(providers.gradleProperty('canonExperimental').getOrElse('false').toBoolean())systemProperty 'academy.canon.experimental','true'; gameDirectory = layout.projectDirectory.dir(providers.gradleProperty('clientDirectory').getOrElse('run-client')); if(providers.gradleProperty('visualQA').getOrElse('false').toBoolean())systemProperty 'academy.visual.qa','true'; if(providers.gradleProperty('wirelessQA').getOrElse('false').toBoolean())systemProperty 'academy.wireless.qa','true' }
         server { server(); gameDirectory = layout.projectDirectory.dir(providers.gradleProperty('serverDirectory').getOrElse('run-server')); if (providers.gradleProperty('urbanWorldgenProbe').isPresent()) systemProperty 'academy.urban.worldgenProbe', providers.gradleProperty('urbanWorldgenProbe').get(); if (providers.gradleProperty('canonExperimental').getOrElse('false').toBoolean()) systemProperty 'academy.canon.experimental','true'; programArgument '--nogui' }
@@ -90,6 +92,7 @@ neoForge {
         aca_omnitrix { sourceSet(sourceSets.omnitrix) }
         aca_infinity { sourceSet(sourceSets.infinity) }
         aca_domain67 { sourceSet(sourceSets.domain67) }
+        aca_ultraman { sourceSet(sourceSets.ultra) }
     }
 }
 
@@ -169,6 +172,19 @@ def domain67Jar = tasks.register('domain67Jar', Jar) {
     from sourceSets.domain67.output
     into('META-INF') { from('integration/aca-domain67/NOTICE.md') }
 }
+def ultraVersion = '1.7.0'
+tasks.named('processUltraResources') {
+    inputs.property 'modVersion', ultraVersion
+    filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: ultraVersion) }
+}
+def ultraJar = tasks.register('ultraJar', Jar) {
+    archiveBaseName = 'aca-ultraman-neoforge-1.21.1'
+    archiveVersion = ultraVersion
+    archiveClassifier = 'embedded'
+    manifest { attributes('Automatic-Module-Name': 'cn.aca.ultraman') }
+    from sourceSets.ultra.output
+    into('META-INF') { from('integration/aca-ultraman/NOTICE.md') }
+}
 tasks.register('domain67QaJar', Jar) {
     archiveBaseName = 'aca-domain67-neoforge-1.21.1'
     archiveVersion = domain67Version
@@ -228,6 +244,7 @@ dependencies {
     jarJar files(omnitrixJar)
     jarJar files(infinityJar)
     jarJar files(domain67Jar)
+    jarJar files(ultraJar)
     implementation ecologyModule
     jarJar(ecologyModule) { version { strictly '[0.1.0]'; prefer '0.1.0' } }
     implementation 'software.bernie.geckolib:geckolib-neoforge-1.21.1:4.7'

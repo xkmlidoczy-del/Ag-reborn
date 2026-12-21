@@ -35,7 +35,7 @@ public final class CombatAttributes {
         }
         for (EntityType<?> rawType : event.getTypes()) {
             var id = BuiltInRegistries.ENTITY_TYPE.getKey(rawType);
-            if ("acabiohum".equals(id.getNamespace())) {
+            if ("acabiohum".equals(id.getNamespace()) || "aca_ultraman".equals(id.getNamespace())) {
                 event.add((EntityType<? extends LivingEntity>) rawType, ABILITY_POWER);
             }
         }

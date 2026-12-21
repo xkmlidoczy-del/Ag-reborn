@@ -1,0 +1,21 @@
+{
+  "has_precipitation": false,
+  "temperature": 2.0,
+  "downfall": 0.0,
+  "effects": {
+    "fog_color": 2820366,
+    "sky_color": 7014669,
+    "water_color": 4159204,
+    "water_fog_color": 329011
+  },
+  "spawners": {
+    "monster": [
+      { "type": "aca_ultraman:ex_red_king", "weight": 14, "minCount": 1, "maxCount": 2 },
+      { "type": "aca_ultraman:belial_boss", "weight": 4, "minCount": 1, "maxCount": 1 },
+      { "type": "aca_ultraman:zetton", "weight": 8, "minCount": 1, "maxCount": 1 }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

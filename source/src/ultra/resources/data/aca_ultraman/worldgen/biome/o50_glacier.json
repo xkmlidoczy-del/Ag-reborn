@@ -1,0 +1,20 @@
+{
+  "has_precipitation": true,
+  "temperature": -0.5,
+  "downfall": 0.8,
+  "effects": {
+    "fog_color": 1452354,
+    "sky_color": 8044799,
+    "water_color": 4159204,
+    "water_fog_color": 329011
+  },
+  "spawners": {
+    "monster": [
+      { "type": "aca_ultraman:maga_orochi", "weight": 8, "minCount": 1, "maxCount": 1 },
+      { "type": "aca_ultraman:zeppandon", "weight": 10, "minCount": 1, "maxCount": 1 }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}
