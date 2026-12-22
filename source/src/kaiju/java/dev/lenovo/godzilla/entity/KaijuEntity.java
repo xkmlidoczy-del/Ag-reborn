@@ -62,6 +62,7 @@ public final class KaijuEntity extends Monster implements GeoEntity {
     private double stuckCheckX;
     private double stuckCheckZ;
     private int stuckTicks = 0;
+    private boolean committingDamage = false;
 
     public KaijuEntity(EntityType<? extends Monster> type, Level level, KaijuDefinition definition) {
         super(type, level);
@@ -73,10 +74,7 @@ public final class KaijuEntity extends Monster implements GeoEntity {
         } else {
             this.moveControl = new KaijuHeavyLocomotion.HeavyGroundMoveControl(this, definition.id());
         }
-        var attackAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
-        if (attackAttr != null) {
-            KaijuAcademyBridge.installSkillPower(this, attackAttr.getBaseValue());
-        }
+        KaijuAcademyBridge.installSkillPower(this, definition.effectiveDamageUnit());
     }
 
     private KaijuDefinition resolveDefinition() {
@@ -157,9 +155,9 @@ public final class KaijuEntity extends Monster implements GeoEntity {
 
     public static AttributeSupplier.Builder createAttributes(KaijuDefinition definition) {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, definition.health())
-                .add(Attributes.ATTACK_DAMAGE, definition.attackDamage())
-                .add(Attributes.ARMOR, definition.armor())
+                .add(Attributes.MAX_HEALTH, definition.effectiveHealth())
+                .add(Attributes.ATTACK_DAMAGE, definition.effectiveAttack())
+                .add(Attributes.ARMOR, definition.effectiveArmor())
                 .add(Attributes.ARMOR_TOUGHNESS, definition.armorToughness())
                 .add(Attributes.MOVEMENT_SPEED, definition.movementSpeed())
                 .add(Attributes.FLYING_SPEED, definition.movementSpeed() * 1.85D)
@@ -346,7 +344,13 @@ public final class KaijuEntity extends Monster implements GeoEntity {
         if (adjusted <= 0.0F && amount > 0.0F) {
             return false;
         }
-        boolean hurt = super.hurt(source, adjusted);
+        boolean hurt;
+        this.committingDamage = true;
+        try {
+            hurt = super.hurt(source, adjusted);
+        } finally {
+            this.committingDamage = false;
+        }
         if (hurt && !this.level().isClientSide && adjusted >= 8.0F
                 && this.tickCount >= this.nextActionTick && this.activeVfxAction().isEmpty()) {
             this.playAction("react");
@@ -356,11 +360,31 @@ public final class KaijuEntity extends Monster implements GeoEntity {
     }
 
     @Override
+    public void setHealth(float health) {
+        if (!this.level().isClientSide && this.tickCount > 0 && !this.committingDamage
+                && health < this.getHealth() && KaijuAcademyBridge.blocksForcedDeath()) {
+            return;
+        }
+        super.setHealth(health);
+    }
+
+    @Override
     public void die(DamageSource source) {
+        if (!this.level().isClientSide && this.getHealth() > 0.0F && KaijuAcademyBridge.blocksForcedDeath()) {
+            return;
+        }
         super.die(source);
         if (!this.level().isClientSide) {
             KaijuCombatSystem.onKaijuDeath(this, definition.id(), source);
         }
+    }
+
+    @Override
+    public void kill() {
+        if (KaijuAcademyBridge.blocksKillCommand()) {
+            return; // Policy owned by ACA EsperDamageGuard; use /godzilla kaiju clear for cleanup.
+        }
+        super.kill();
     }
 
     @Override

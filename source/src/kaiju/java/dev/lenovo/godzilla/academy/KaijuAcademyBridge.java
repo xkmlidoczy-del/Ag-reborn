@@ -2,6 +2,9 @@ package dev.lenovo.godzilla.academy;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -14,8 +17,12 @@ import net.neoforged.fml.ModList;
 
 /**
  * 与 Ag 重生（academy）可选联动的反射桥（对标 UltraAcademyBridge）。
- * 独立运行（未加载 academy）时自动降级为无操作并回退至原版 hurt；
- * 在 1.21.1 / NeoForge 21.1.252 的 ACA 本体环境中启用账本伤害、ability_power、PvP/同盟策略。
+ * 100% 复用 ACA 本体的：
+ *   - ContinuousHighPowerGrowth.protectedCapacity(q) 对数等级曲线（与 TitanProfiles 完全同源）
+ *   - EsperDamageGuard / EsperDamageRules / EsperProtectionConfig 统一防抹杀守卫
+ *   - NativeCombatDamage.hurt / hurtSkill（CapBreak 破限伤）+ invulnerableTime=0 破无敌帧
+ *   - CombatAttributes.ABILITY_POWER、ControlRelations.allied 与 AcademyConfig.ATTACK_PLAYERS
+ * 独立运行（未加载 academy）时自动降级，保持原版基础属性。
  */
 public final class KaijuAcademyBridge {
     private static final boolean PRESENT = detect();
@@ -27,6 +34,12 @@ public final class KaijuAcademyBridge {
             LivingEntity.class);
     private static final Method INSTALL_POWER = find("cn.academy.port.highpower.CombatAttributes", "installSkillPower",
             LivingEntity.class, BigDecimal.class);
+    private static final Method PROTECTED_CAPACITY = find("cn.academy.port.highpower.core.ContinuousHighPowerGrowth",
+            "protectedCapacity", BigDecimal.class);
+    private static final Method REGISTER_LIVING_PROTECTOR = find("cn.academy.port.highpower.EsperDamageGuard",
+            "registerLivingProtector", Predicate.class, ToDoubleFunction.class);
+    private static final Method BLOCK_KILL_COMMAND = find("cn.academy.port.highpower.EsperDamageGuard", "blockKillCommand");
+    private static final Method BLOCK_FORCED_DEATH = find("cn.academy.port.highpower.EsperDamageGuard", "blockForcedDeath");
     private static final Method ALLIED = find("cn.academy.port.api.ControlRelations", "allied",
             ServerPlayer.class, Entity.class);
     private static volatile boolean attackPlayersResolved;
@@ -63,13 +76,86 @@ public final class KaijuAcademyBridge {
         return PRESENT && HURT != null;
     }
 
-    /** bypasses_invulnerability（/kill、虚空等绝对来源）不参与泰坦单次上限与普通减伤。 */
+    /**
+     * 调用 ACA 本体 ContinuousHighPowerGrowth.protectedCapacity(q) 获取与 TitanProfiles 同源的 damageUnit：
+     * q=3.0 -> 3,162 | q=3.65 -> ~20,535 | q=3.85 -> ~36,517 | q=4.0 -> 56,234 | q=5.0 -> 1,000,000
+     * 独立运行（无 academy）时返回 20.0（保持原版基础倍率 1.0x）。
+     */
+    public static double damageUnitForLevel(double levelPosition) {
+        if (PROTECTED_CAPACITY != null) {
+            try {
+                Object snap = PROTECTED_CAPACITY.invoke(null, BigDecimal.valueOf(levelPosition));
+                Method maxHealth = snap.getClass().getMethod("maxHealth");
+                BigDecimal mh = (BigDecimal) maxHealth.invoke(snap);
+                return mh.divide(BigDecimal.valueOf(20), 2, RoundingMode.HALF_UP).doubleValue();
+            } catch (Throwable ignored) {
+            }
+        }
+        return 20.0D;
+    }
+
+    /** 与 TitanProfiles.encounterHealth() 完全同公式：baseHealth * (damageUnit / 20)。 */
+    public static double encounterHealth(double baseHealth, double levelPosition) {
+        if (!present()) {
+            return baseHealth;
+        }
+        double unit = damageUnitForLevel(levelPosition);
+        return Math.round(baseHealth * (unit / 20.0D));
+    }
+
+    /** 与 TitanProfiles.meleeAttack() 完全同公式：baseAttack * (damageUnit / 6)。 */
+    public static double meleeAttack(double baseAttack, double levelPosition) {
+        if (!present()) {
+            return baseAttack;
+        }
+        double unit = damageUnitForLevel(levelPosition);
+        return Math.round(baseAttack * (unit / 6.0D));
+    }
+
+    /** 注册非玩家泰坦进入 ACA 唯一权威的 EsperDamageGuard（复用 EsperDamageRules 与配置开关）。 */
+    public static void registerLivingProtector(Predicate<LivingEntity> protects, ToDoubleFunction<LivingEntity> damageUnit) {
+        if (REGISTER_LIVING_PROTECTOR == null) {
+            return;
+        }
+        try {
+            REGISTER_LIVING_PROTECTOR.invoke(null, protects, damageUnit);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 查询 ACA EsperProtectionConfig.policy().blockKillCommand()。 */
+    public static boolean blocksKillCommand() {
+        if (BLOCK_KILL_COMMAND != null) {
+            try {
+                return Boolean.TRUE.equals(BLOCK_KILL_COMMAND.invoke(null));
+            } catch (Throwable ignored) {
+            }
+        }
+        return true;
+    }
+
+    /** 查询 ACA EsperProtectionConfig.policy().blockForcedDeath()。 */
+    public static boolean blocksForcedDeath() {
+        if (BLOCK_FORCED_DEATH != null) {
+            try {
+                return Boolean.TRUE.equals(BLOCK_FORCED_DEATH.invoke(null));
+            } catch (Throwable ignored) {
+            }
+        }
+        return true;
+    }
+
+    /** bypasses_invulnerability（/kill、虚空等绝对来源）。 */
     public static boolean absoluteDamage(DamageSource source) {
         return source != null && source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
-    /** 泰坦技能/射线伤害优先走 ACA 原生账本入口（CapBreak.hurtSkill），不可用时回退 hurt。 */
+    /** 泰坦技能/射线伤害：强制破除无敌帧并通过 ACA 原生账本入口（CapBreak.hurtSkill）破除目标限伤。 */
     public static boolean hurtSkill(LivingEntity target, DamageSource source, float amount) {
+        if (target == null || !Float.isFinite(amount) || amount <= 0.0F) {
+            return false;
+        }
+        target.invulnerableTime = 0;
         if (HURT_SKILL != null && target.level() instanceof ServerLevel level && level.getServer().isSameThread()) {
             try {
                 return Boolean.TRUE.equals(HURT_SKILL.invoke(null, target, source, amount));
@@ -79,8 +165,12 @@ public final class KaijuAcademyBridge {
         return hurt(target, source, amount);
     }
 
-    /** 非技能原生伤害入口（近战、践踏、反伤等），走 ACA NativeCombatDamage.hurt。 */
+    /** 非技能原生伤害入口（近战、践踏、反伤等）：强制破除无敌帧并走 ACA NativeCombatDamage.hurt（CapBreak）。 */
     public static boolean hurt(LivingEntity target, DamageSource source, float amount) {
+        if (target == null || !Float.isFinite(amount) || amount <= 0.0F) {
+            return false;
+        }
+        target.invulnerableTime = 0;
         if (HURT != null && target.level() instanceof ServerLevel level && level.getServer().isSameThread()) {
             try {
                 return Boolean.TRUE.equals(HURT.invoke(null, target, source, amount));
@@ -105,7 +195,7 @@ public final class KaijuAcademyBridge {
         return fallback;
     }
 
-    /** 为泰坦写入 academy:ability_power 基础值；无 ACA 时无操作。 */
+    /** 为泰坦写入 academy:ability_power 基础值（即该物种等级对应的 damageUnit）；无 ACA 时无操作。 */
     public static void installSkillPower(LivingEntity entity, double value) {
         if (INSTALL_POWER == null || entity == null) {
             return;

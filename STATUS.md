@@ -1,6 +1,24 @@
 # 状态 / Status
 
 
+## 2026-12-22 永久画质优先瘦身（386M → 180M）+ Kaiju 原生动态等级与统一 `EsperDamageGuard`
+
+- **Kaiju 100% 复用 ACA 本体原生系统**：
+  - **动态等级分化（零自创数值表）**：恢复 `KaijuDefinition` 与 `GodzillaEntity` 全部原始上游底表（`260~1000 HP / 18~38 ATK`），通过 `KaijuAcademyBridge` 反射调用本体 `ContinuousHighPowerGrowth.protectedCapacity(q)`（与 `TitanProfiles` 完全同源的 `LEGACY` 对数曲线），按生态档位动态推导属性：`q=4.0`（`damageUnit=56,234`：`king_ghidorah`/`biollante`/`shimo`/`destoroyah`/`godzilla`/`kiryu`/`spacegodzilla`，如 `godzilla=2,249,360 HP / 262,425 ATK`、`king_ghidorah=2,811,700 HP`）、`q=3.85`（`~36,517`：`muto`/`gigan`/`kong`/`battra`）、`q=3.65`（`~20,535`：`hedorah`/`megalon`/`rodan`/`anguirus`/`mothra`）；技能伤害对齐 `TitanCombat.java:75`（`base * ability_power / 4`）。
+  - **统一 `EsperDamageGuard` 防抹杀 + 零限伤 + 破无敌帧**：扩展本体 `EsperDamageGuard` 新增 `LivingProtector` 注册口与 `blockKillCommand()/blockForcedDeath()` 开关，所有 `GodzillaEntity`/`KaijuEntity` 统一并入本体唯一的 `EsperDamageRules` + `EsperProtectionConfig.policy()` 策略（免疫 `/kill`、非法 NaN/负值、强制 `die()` 与外部/百分比 `setHealth()`，环境伤按 `D×0.001` 缩放）；彻底删除单次限伤与踩踏 `22.0F` 限伤；所有外发攻击经 `KaijuAcademyBridge` 重置 `invulnerableTime=0` 并走 `NativeCombatDamage.hurt/hurtSkill`（`CapBreak`）；新增 OP 2 管理命令 `/godzilla kaiju clear`。
+- **永久画质优先源码瘦身（`source/scripts/slim_assets.py` + `build.gradle`）**：
+  - 清理垃圾与死资产：6 个 `.DS_Store`、6 张 0 引用 4K 护甲 PBR 贴图（`~9.94 MB`）、0 引用 `combat/energy_states.png`；生产 JAR 排除 `cn/academy/port/gametest/**`（`GAMETEST_CLASSES_IN_JAR=0`）。
+  - 两轮源码树优化合计节省 **`~289.3 MB`**：第 1 轮 PNG 省 `83.84 MB`（700 张 `mean PSNR=45.73 dB / min=40.01 dB`）+ 245 份 `.animation.json`/`.geo.json` 压缩省 `84.86 MB`；第 2 轮修复 `acabiohum/textures/entity/*_normal.png` 表情皮肤误判保护并执行分模块画质上限（`acabiohum/entity` 256px、`skill` 128px、`academy/models`/`entity`/`worldboss` 1024px、`aca_fauna/entity` 256px、`aca_omnitrix/rig` 256px），PNG 再省 `104.35 MB`（541 张 `mean PSNR=43.32 dB / min=40.01 dB`），非锁定高码率 OGG 安全重编码省 `6.24 MB`（44 条锁定/经典音效原封不动）。
+  - **修复伴生遮罩尺寸越界**：实机 OpenGL QA 捕获 GeckoLib 4.7 `AutoGlowingTexture` 在基图缩至 1024px 后仍读取 4096/2048px 发光遮罩导致的崩溃，已等比同步全部 **26 组** `*_glowmask.png`/`*_emission.png` 并写入 `slim_assets.py --check` 永久校验（`ASSET_BUDGET total=273.02 MB <= 290.0 MB`, `ASSET_BUDGET_PASS`）。
+  - 源码体积变化：`src/hum` `152M→39M`、`src/fauna` `142M→49M`、`src/omnitrix` `18M→8.8M`、`src/main` `282M→211M`。
+- **验证与正式产物（2026-12-22）**：
+  - 经典锁定音效：`qa/check-canon-sound-artifacts.py` **16/16 PASS**。
+  - 联合 GameTest（`academy_ultraman_integration,academy_kaiju_integration,academy_fauna_integration`，`-PesperLegacyTestBypass=false`）：**9/9 PASS（876.9 ms）**。
+  - 实机 OpenGL 4.1 视觉验收（`runShowcaseClient -PshowcaseQA=true -PshowHidden=true`，1280×720 Metal GL 4.1）：`KAIJU_SHADER_LOADED` **9/9**、`POST_FAIL` **0**、`ERROR` **0**、`unknown sound` **0**；日志确认 `HP: 2249360.0/2249360 | ATK: 262425.0` 与 `Cleared 1 Godzilla/Kaiju entities`；目视通过 `run-showcase/screenshots/slim_qa_{godzilla_gomora,kiryu_armor,ghidorah_fauna}.png`（哥斯拉 + 哥莫拉、机龙 + `black_gold` 1K 护甲、基多拉 + 狮/非洲象）。
+  - **标准构建正式 JAR（无需后处理脚本）**：
+    - `academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar`：**`386M → 180M`（`−53.4%`）**，SHA-256 `573a75f0cd05344f1541e93f89860613ba0a5dd9ba5c6d16b66fd667d3fe4b87`
+    - `aca-bio-hum`：`148M → 29M`；`aca-fauna`：`35M → 20M`；`aca-omnitrix`：`16M → 6.3M`；`aca-ultraman`：`8.1M → 7.3M`；`godzilla`：`6.6M → 5.7M`（SHA-256 `1cdd18b673ac2fae4b4f2a9404c2710974323456cf6a6db1a1914da3472fcad1`）。
+
 ## 2026-12-22 嵌入 Kaiju-Box（`godzilla` 6.0.0）并对齐 Ultra 战斗梯队
 
 - **来源与打包**：自独立仓 `kaiju-box-models` 分支 `feat/neoforge-1.21.1`（`91b623b`，含精简资源、射线俯仰修正与 22 处空 `MeshData` NPE 防护）导入 23 个 Java 文件与 197 项资产至 `source/src/kaiju/{java,resources}`，新增说明 `source/integration/aca-kaiju/NOTICE.md`。`source/build.gradle` 新增 `sourceSets.kaiju`、`addModdingDependenciesTo`、`neoForge.mods.godzilla`、`processKaijuResources`、`kaijuJar`（`Automatic-Module-Name: dev.lenovo.godzilla`）、`kaijuImplementation geckolib 4.7` 及 `jarJar files(kaijuJar)`。

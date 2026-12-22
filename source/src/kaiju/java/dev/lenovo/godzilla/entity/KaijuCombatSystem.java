@@ -142,10 +142,10 @@ public final class KaijuCombatSystem {
 
     public static double baseSpeciesAttack(String species) {
         if ("godzilla".equals(species)) {
-            return 56.0D;
+            return KaijuAcademyBridge.meleeAttack(GodzillaEntity.BASE_ATTACK, GodzillaEntity.ACA_LEVEL);
         }
         KaijuDefinition def = KaijuDefinition.byId(species);
-        return def != null ? Math.max(1.0D, def.attackDamage()) : 48.0D;
+        return def != null ? Math.max(1.0D, def.effectiveAttack()) : KaijuAcademyBridge.meleeAttack(25.0D, 3.85D);
     }
 
     /** True if two entities are ecological allies and should not proactively attack or cleave each other in AOE. */
@@ -794,15 +794,23 @@ public final class KaijuCombatSystem {
 
     /**
      * Evaluates incoming damage mitigations, elemental weaknesses, Kong atomic-breath axe charging,
-     * Anguirus 30% spiked-carapace thorns, Shimo/Rodan melee backlash, and the 12% max-HP single-hit cap.
-     * Returns <= 0.0F if the hit is negated (e.g. allied splash).
+     * Anguirus 30% spiked-carapace thorns, Shimo/Rodan melee backlash, and anti-erasure immunity.
+     * ZERO single-hit damage caps; real attacks and skills flow through uncapped.
+     * Returns <= 0.0F if the hit is negated (e.g. /kill, void/erasure, invalid NaN, or allied splash).
      */
     public static float modifyIncomingDamage(Mob defender, String defSpecies, DamageSource source, float rawAmount) {
-        if (rawAmount <= 0.0F || defender.level().isClientSide) {
+        if (defender.level().isClientSide) {
             return rawAmount;
         }
-        if (KaijuAcademyBridge.absoluteDamage(source)) {
-            return rawAmount; // Preserve instant /kill & void behavior
+        if (Float.isNaN(rawAmount) || rawAmount <= 0.0F) {
+            return 0.0F;
+        }
+        // When ACA is loaded, EsperDamageGuard owns /kill & void/env rules via EsperDamageRules + EsperProtectionConfig.
+        if (!KaijuAcademyBridge.present()
+                && (source.is(DamageTypes.GENERIC_KILL)
+                        || source.is(DamageTypes.FELL_OUT_OF_WORLD)
+                        || (KaijuAcademyBridge.absoluteDamage(source) && source.getEntity() == null))) {
+            return 0.0F;
         }
 
         Entity attackerEnt = source.getEntity();
@@ -839,7 +847,7 @@ public final class KaijuCombatSystem {
             isPhysicalMelee = true;
         }
 
-        float dmg = rawAmount;
+        float dmg = Float.isInfinite(rawAmount) && rawAmount > 0.0F ? Float.MAX_VALUE : rawAmount;
 
         // Kong absorbs Godzilla's atomic breath onto his dorsal-fin battle-axe!
         if ("kong".equals(defSpecies) && "godzilla".equals(atkSpecies) && "atomic_breath".equals(atkAction)) {
@@ -906,7 +914,8 @@ public final class KaijuCombatSystem {
                 && !defender.hasEffect(KaijuEffects.ABSOLUTE_FROSTBITE)
                 && !source.is(DamageTypes.THORNS) && !IN_RETALIATION.get()) {
             attacker.igniteForSeconds(3);
-            runRetaliation(() -> KaijuAcademyBridge.hurt(attacker, defender.damageSources().onFire(), 4.0F));
+            float burnBack = Math.max(4.0F, (float) (defender.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.15D));
+            runRetaliation(() -> KaijuAcademyBridge.hurt(attacker, defender.damageSources().onFire(), burnBack));
         }
 
         // Universal Phase-2 Apex Awakening (<50% HP): 15% incoming damage reduction
@@ -914,9 +923,8 @@ public final class KaijuCombatSystem {
             dmg *= 0.85F;
         }
 
-        // Universal Titan Single-Hit Damage Cap (8% of Max Health, aligned to ACA Ultraman boss duel pacing)
-        float cap = defender.getMaxHealth() * 0.08F;
-        return Math.min(dmg, cap);
+        // ZERO single-hit damage cap: real high-power damage passes through uncapped.
+        return dmg;
     }
 
     private static void runRetaliation(Runnable action) {
@@ -989,8 +997,12 @@ public final class KaijuCombatSystem {
             }
         }
 
-        // Ultra-tier base scaling (x2.0) so Kaiju beams & specials meaningfully contest Ultraman Armor/Toughness/Barrier.
-        return baseSpecDamage * mult * 2.0F;
+        // Match ACA TitanCombat.java:75 natively: ability.damage * ABILITY_POWER / 4 * situational multipliers.
+        if (KaijuAcademyBridge.present()) {
+            double unit = KaijuAcademyBridge.skillPower(attacker, 20.0D);
+            return baseSpecDamage * (float) Math.max(1.0D, unit / 4.0D) * (mult / attrScale);
+        }
+        return baseSpecDamage * mult;
     }
 
     /** Executes skill hit riders: Kong armor-piercing axe cleave, Destoroyah lifesteal, Gigan bleed, Battra dual debuff, MUTO EMP beam lock. */
@@ -1012,7 +1024,7 @@ public final class KaijuCombatSystem {
                 if ("heavy_attack".equals(action) || "signature".equals(action)
                         || "special_attack".equals(action) || "sweep_attack".equals(action)) {
                     if (attacker.getHealth() < attacker.getMaxHealth()) {
-                        attacker.heal(4.0F);
+                        attacker.heal(Math.max(4.0F, attacker.getMaxHealth() * 0.015F));
                     }
                     applyKaijuEffectIfEligible(victim, KaijuEffects.MICRO_OXYGEN_DECAY, 140, 1);
                 }
@@ -1118,11 +1130,12 @@ public final class KaijuCombatSystem {
                                                  KaijuMobEffect.EffectKind kind, int amp) {
         String sp = speciesOf(kaiju);
         if (sp == null || !kaiju.isAlive()) return;
+        float hpScale = Math.max(1.0F, kaiju.getMaxHealth() / 2000.0F);
 
         switch (kind) {
             case EMP_DISRUPTION -> {
                 if ("kiryu".equals(sp) || "gigan".equals(sp)) {
-                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().lightningBolt(), 3.5F + amp * 1.5F);
+                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().lightningBolt(), (3.5F + amp * 1.5F) * hpScale);
                     kaiju.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 1, false, true));
                     applyEmpSkillLock(kaiju, 45);
                 } else if ("godzilla".equals(sp)) {
@@ -1135,28 +1148,28 @@ public final class KaijuCombatSystem {
                 kaiju.setTicksFrozen(Math.min(kaiju.getTicksRequiredToFreeze() + 60, kaiju.getTicksFrozen() + 24 + amp * 10));
                 if ("rodan".equals(sp)) {
                     kaiju.removeEffect(KaijuEffects.HABITAT_RESONANCE);
-                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().freeze(), 4.0F + amp * 1.5F);
+                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().freeze(), (4.0F + amp * 1.5F) * hpScale);
                 } else if ("megalon".equals(sp) || "hedorah".equals(sp)) {
-                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().freeze(), 3.0F + amp);
+                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().freeze(), (3.0F + amp) * hpScale);
                 }
                 KaijuMobEffect.emitParticles(level, kaiju, ParticleTypes.SNOWFLAKE, 6);
             }
             case MICRO_OXYGEN_DECAY -> {
                 if ("destoroyah".equals(sp) || "battra".equals(sp)) return;
                 if (!"kiryu".equals(sp)) {
-                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().drown(), 3.0F + amp * 1.5F);
+                    KaijuAcademyBridge.hurt(kaiju, level.damageSources().drown(), (3.0F + amp * 1.5F) * hpScale);
                 }
                 KaijuMobEffect.emitParticles(level, kaiju, ParticleTypes.LARGE_SMOKE, 5);
             }
             case ACID_SMOG -> {
                 if ("hedorah".equals(sp)) return;
-                float corr = ("kiryu".equals(sp) || "gigan".equals(sp)) ? (3.5F + amp * 1.2F) : (2.2F + amp);
+                float corr = (("kiryu".equals(sp) || "gigan".equals(sp)) ? (3.5F + amp * 1.2F) : (2.2F + amp)) * hpScale;
                 KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), corr);
                 KaijuMobEffect.emitParticles(level, kaiju, ParticleTypes.CAMPFIRE_COSY_SMOKE, 5);
             }
             case SPORE_INTERFERENCE -> {
                 if ("biollante".equals(sp) || "kiryu".equals(sp)) return;
-                KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), 2.0F + amp);
+                KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), (2.0F + amp) * hpScale);
                 KaijuMobEffect.emitParticles(level, kaiju, ParticleTypes.SPORE_BLOSSOM_AIR, 6);
             }
             case GRAVITY_ANOMALY -> {
@@ -1167,19 +1180,19 @@ public final class KaijuCombatSystem {
             }
             case RADIATION_SICKNESS -> {
                 if ("godzilla".equals(sp) || "muto".equals(sp) || "spacegodzilla".equals(sp) || "kiryu".equals(sp)) return;
-                KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), 2.0F + amp);
+                KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), (2.0F + amp) * hpScale);
                 KaijuMobEffect.emitParticles(level, kaiju, ParticleTypes.SOUL_FIRE_FLAME, 4);
             }
             case LACERATION_BLEED -> {
                 if ("kiryu".equals(sp) || "hedorah".equals(sp)) return;
-                KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), 2.6F + amp * 1.2F);
+                KaijuAcademyBridge.hurt(kaiju, level.damageSources().magic(), (2.6F + amp * 1.2F) * hpScale);
                 KaijuMobEffect.emitParticles(level, kaiju, ParticleTypes.CRIT, 6);
             }
             case TITAN_BLESSING -> {
                 Faction f = factionOf(sp);
                 if (f == Faction.GUARDIAN || f == Faction.APEX_EARTH) {
                     if (kaiju.getHealth() < kaiju.getMaxHealth()) {
-                        kaiju.heal(3.0F + amp * 1.5F);
+                        kaiju.heal((3.0F + amp * 1.5F) * hpScale);
                     }
                     List<Holder<MobEffect>> harmful = List.of(
                             KaijuEffects.RADIATION_SICKNESS,

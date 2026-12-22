@@ -2,12 +2,14 @@ package cn.academy.port.gametest;
 
 import cn.academy.port.highpower.CombatAttributes;
 import cn.academy.port.highpower.CompatMode;
+import cn.academy.port.highpower.EsperDamageGuard;
 import cn.academy.port.highpower.VanillaCombatContract;
 import cn.academy.port.highpower.VanillaMiningContract;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -28,7 +30,7 @@ import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** ACA 本体嵌入 godzilla 6.0.0（kaiju-box）并对标 Ultra 梯队数值后的运行时集成验证。 */
+/** ACA 本体嵌入 godzilla 6.0.0（原生 ContinuousHighPowerGrowth 动态等级分化 / 零限伤 / 统一 EsperDamageGuard 防抹杀 / 破无敌帧）运行时验证。 */
 @GameTestHolder("academy_kaiju_integration")
 @PrefixGameTestTemplate(false)
 @EventBusSubscriber(modid = "academy")
@@ -66,71 +68,107 @@ public final class KaijuIntegrationRuntimeTests {
     }
 
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 100)
-    public static void all_kaiju_registered_with_ultra_tier_attributes_and_ability_power(GameTestHelper h) {
+    public static void all_kaiju_follow_native_continuous_high_power_growth_tiers(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         for (String id : ALL_KAIJU_IDS) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath("godzilla", id));
             h.assertTrue(type != null, "godzilla:" + id + " must be registered");
-            Entity entity = type.create(level);
-            h.assertTrue(entity instanceof LivingEntity, "godzilla:" + id + " must be LivingEntity");
-            LivingEntity living = (LivingEntity) entity;
+            LivingEntity living = (LivingEntity) type.create(level);
             h.assertTrue(living.getAttribute(CombatAttributes.ABILITY_POWER) != null,
                     "academy:ability_power must be attached to godzilla:" + id);
             double power = CombatAttributes.skillPower(living).doubleValue();
-            double atk = living.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            h.assertTrue(power == atk && power >= 36.0,
-                    "godzilla:" + id + " ability_power should match Ultra-tier attack, got power=" + power + " atk=" + atk);
+            double hp = living.getAttributeValue(Attributes.MAX_HEALTH);
+            h.assertTrue(power > 10_000.0 && hp > 200_000.0,
+                    "godzilla:" + id + " must scale dynamically on ACA curve, got hp=" + hp + " power=" + power);
         }
 
+        // Tier 4 Apex Alphas (q=4.0, damageUnit=56,234)
         LivingEntity godzilla = (LivingEntity) BuiltInRegistries.ENTITY_TYPE
                 .get(ResourceLocation.fromNamespaceAndPath("godzilla", "godzilla")).create(level);
-        h.assertTrue(godzilla.getAttributeValue(Attributes.MAX_HEALTH) == 2000.0,
-                "godzilla HP must be 2000, got " + godzilla.getAttributeValue(Attributes.MAX_HEALTH));
-        h.assertTrue(godzilla.getAttributeValue(Attributes.ARMOR) == 28.0,
-                "godzilla Armor must be 28, got " + godzilla.getAttributeValue(Attributes.ARMOR));
-        h.assertTrue(godzilla.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == 20.0,
-                "godzilla Toughness must be 20, got " + godzilla.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-        h.assertTrue(CombatAttributes.skillPower(godzilla).doubleValue() == 56.0,
-                "godzilla ability_power must be 56");
+        h.assertTrue(godzilla.getAttributeValue(Attributes.MAX_HEALTH) == 2_249_360.0,
+                "godzilla HP must be 2,249,360 (800*56234/20), got " + godzilla.getAttributeValue(Attributes.MAX_HEALTH));
+        h.assertTrue(CombatAttributes.skillPower(godzilla).doubleValue() == 56_234.0,
+                "godzilla ability_power must equal Tier-4 damageUnit 56,234, got " + CombatAttributes.skillPower(godzilla));
 
         LivingEntity ghidorah = (LivingEntity) BuiltInRegistries.ENTITY_TYPE
                 .get(ResourceLocation.fromNamespaceAndPath("godzilla", "king_ghidorah")).create(level);
-        h.assertTrue(ghidorah.getAttributeValue(Attributes.MAX_HEALTH) == 2400.0,
-                "king_ghidorah HP must be 2400, got " + ghidorah.getAttributeValue(Attributes.MAX_HEALTH));
-        h.assertTrue(ghidorah.getAttributeValue(Attributes.ARMOR) == 28.0,
-                "king_ghidorah Armor must be 28, got " + ghidorah.getAttributeValue(Attributes.ARMOR));
-        h.assertTrue(CombatAttributes.skillPower(ghidorah).doubleValue() == 66.0,
-                "king_ghidorah ability_power must be 66");
+        h.assertTrue(ghidorah.getAttributeValue(Attributes.MAX_HEALTH) == 2_811_700.0,
+                "king_ghidorah HP must be 2,811,700 (1000*56234/20), got " + ghidorah.getAttributeValue(Attributes.MAX_HEALTH));
+        h.assertTrue(CombatAttributes.skillPower(ghidorah).doubleValue() == 56_234.0,
+                "king_ghidorah ability_power must be 56,234");
+
+        // Dynamic tier differentiation: q=4.0 > q=3.85 (kong) > q=3.65 (mothra)
+        LivingEntity kong = (LivingEntity) BuiltInRegistries.ENTITY_TYPE
+                .get(ResourceLocation.fromNamespaceAndPath("godzilla", "kong")).create(level);
+        LivingEntity mothra = (LivingEntity) BuiltInRegistries.ENTITY_TYPE
+                .get(ResourceLocation.fromNamespaceAndPath("godzilla", "mothra")).create(level);
+        double gzPower = CombatAttributes.skillPower(godzilla).doubleValue();
+        double kongPower = CombatAttributes.skillPower(kong).doubleValue();
+        double mothraPower = CombatAttributes.skillPower(mothra).doubleValue();
+        h.assertTrue(gzPower > kongPower && kongPower > mothraPower,
+                "ability_power must differentiate dynamically by tier: gz=" + gzPower + " kong=" + kongPower + " mothra=" + mothraPower);
+        h.assertTrue(kong.getAttributeValue(Attributes.MAX_HEALTH) > mothra.getAttributeValue(Attributes.MAX_HEALTH),
+                "HP must differentiate dynamically by tier: kong=" + kong.getAttributeValue(Attributes.MAX_HEALTH)
+                        + " mothra=" + mothra.getAttributeValue(Attributes.MAX_HEALTH));
         h.succeed();
     }
 
     @GameTest(template = TEMPLATE, batch = BATCH, timeoutTicks = 100)
-    public static void kaiju_bridge_damage_cap_and_absolute_kill_work(GameTestHelper h) {
+    public static void kaiju_zero_cap_esper_guard_and_iframe_break_work(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Object present = callStatic("dev.lenovo.godzilla.academy.KaijuAcademyBridge", "present", new Class<?>[0]);
         h.assertTrue(Boolean.TRUE.equals(present), "KaijuAcademyBridge must detect ACA");
+        h.assertTrue(EsperDamageGuard.blockKillCommand(), "EsperDamageGuard default policy blocks /kill");
 
+        // 1) Invulnerability-frame breaking on back-to-back skill hits
         LivingEntity zombie = (LivingEntity) EntityType.ZOMBIE.create(level);
-        zombie.moveTo(h.absolutePos(new net.minecraft.core.BlockPos(6, 2, 6)).getBottomCenter());
+        zombie.moveTo(h.absolutePos(new BlockPos(6, 2, 6)).getBottomCenter());
         level.addFreshEntity(zombie);
-        float zombieBefore = zombie.getHealth();
+        zombie.invulnerableTime = 20;
+        float z0 = zombie.getHealth();
         callStatic("dev.lenovo.godzilla.academy.KaijuAcademyBridge", "hurtSkill",
                 new Class<?>[] {LivingEntity.class, DamageSource.class, float.class},
-                zombie, level.damageSources().magic(), 6.0F);
-        h.assertTrue(zombie.getHealth() < zombieBefore, "KaijuAcademyBridge.hurtSkill must damage target via ACA");
+                zombie, level.damageSources().magic(), 4.0F);
+        float z1 = zombie.getHealth();
+        h.assertTrue(z1 < z0, "First hurtSkill must break invulnerableTime=20, z0=" + z0 + " z1=" + z1);
+        callStatic("dev.lenovo.godzilla.academy.KaijuAcademyBridge", "hurtSkill",
+                new Class<?>[] {LivingEntity.class, DamageSource.class, float.class},
+                zombie, level.damageSources().magic(), 4.0F);
+        float z2 = zombie.getHealth();
+        h.assertTrue(z2 < z1, "Second back-to-back hurtSkill must break i-frame again, z1=" + z1 + " z2=" + z2);
         zombie.discard();
 
+        // 2) Native EsperDamageGuard anti-erasure immunity on a full-HP ticked Godzilla
+        LivingEntity guarded = (LivingEntity) BuiltInRegistries.ENTITY_TYPE
+                .get(ResourceLocation.fromNamespaceAndPath("godzilla", "godzilla")).create(level);
+        guarded.moveTo(h.absolutePos(new BlockPos(12, 2, 12)).getBottomCenter());
+        level.addFreshEntity(guarded);
+        guarded.tickCount = 1;
+        guarded.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
+        guarded.kill();
+        guarded.setHealth(1.0F);
+        guarded.setHealth(0.0F);
+        guarded.die(level.damageSources().genericKill());
+        h.assertTrue(guarded.isAlive() && guarded.getHealth() == 2_249_360.0F,
+                "Godzilla must stay alive at full 2,249,360 HP against genericKill/kill()/setHealth/die(), got alive="
+                        + guarded.isAlive() + " hp=" + guarded.getHealth());
+        guarded.discard();
+
+        // 3) ZERO damage cap: 1,000,000 magic damage removes 1,000,000; follow-up 1,300,000 kills cleanly
         LivingEntity godzilla = (LivingEntity) BuiltInRegistries.ENTITY_TYPE
                 .get(ResourceLocation.fromNamespaceAndPath("godzilla", "godzilla")).create(level);
-        godzilla.moveTo(h.absolutePos(new net.minecraft.core.BlockPos(16, 2, 16)).getBottomCenter());
+        godzilla.moveTo(h.absolutePos(new BlockPos(20, 2, 20)).getBottomCenter());
         level.addFreshEntity(godzilla);
+        godzilla.tickCount = 1;
         float before = godzilla.getHealth();
-        godzilla.hurt(level.damageSources().magic(), 5000.0F);
+        godzilla.hurt(level.damageSources().magic(), 1_000_000.0F);
         float taken = before - godzilla.getHealth();
-        h.assertTrue(taken > 0.0F && taken <= 160.01F,
-                "Godzilla 8% single-hit cap must limit 5000 dmg to <= 160, actual taken=" + taken);
-        boolean killed = godzilla.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
-        h.assertTrue(killed && !godzilla.isAlive(), "generic_kill must bypass cap and kill godzilla");
+        h.assertTrue(Math.abs(taken - 1_000_000.0F) < 1.0F,
+                "Zero damage cap: 1,000,000 magic hit must deal 1,000,000 damage, actual taken=" + taken);
+        godzilla.invulnerableTime = 0;
+        godzilla.hurt(level.damageSources().magic(), 1_300_000.0F);
+        h.assertTrue(!godzilla.isAlive() || godzilla.getHealth() <= 0.0F,
+                "Second 1,300,000 real hit must defeat Godzilla cleanly, hp=" + godzilla.getHealth());
         h.succeed();
     }
 

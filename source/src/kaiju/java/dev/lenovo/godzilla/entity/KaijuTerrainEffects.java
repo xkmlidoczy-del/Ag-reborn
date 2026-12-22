@@ -1352,7 +1352,7 @@ public final class KaijuTerrainEffects {
                     footTopY,
                     kaiju.getBoundingBox().maxZ + 0.85D);
             double atkAttr = kaiju.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            float trampleDmg = Mth.clamp((float) (atkAttr * (heavyOrCharging ? 0.50D : 0.28D)), 6.0F, 22.0F);
+            float trampleDmg = (float) Math.max(6.0D, atkAttr * (heavyOrCharging ? 0.50D : 0.28D));
             boolean hitAny = false;
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, footBox, e -> e != kaiju && e.isAlive())) {
                 if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) {

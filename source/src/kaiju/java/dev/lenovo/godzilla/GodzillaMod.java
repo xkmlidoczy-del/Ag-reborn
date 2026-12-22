@@ -1,7 +1,9 @@
 package dev.lenovo.godzilla;
 
+import dev.lenovo.godzilla.academy.KaijuAcademyBridge;
 import dev.lenovo.godzilla.effect.KaijuEffects;
 import dev.lenovo.godzilla.entity.GodzillaEntity;
+import dev.lenovo.godzilla.entity.KaijuCombatSystem;
 import dev.lenovo.godzilla.entity.KaijuDefinition;
 import dev.lenovo.godzilla.entity.KaijuEntity;
 import dev.lenovo.godzilla.sound.KaijuSounds;
@@ -113,6 +115,9 @@ public final class GodzillaMod {
         KaijuEffects.MOB_EFFECTS.register(modBus);
         KaijuSounds.SOUND_EVENTS.register(modBus);
         modBus.addListener(this::registerAttributes);
+        KaijuAcademyBridge.registerLivingProtector(
+                KaijuCombatSystem::isKaiju,
+                e -> KaijuAcademyBridge.skillPower(e, 56234.0D));
     }
 
     private void addEggsToVanillaTab(BuildCreativeModeTabContentsEvent event) {

@@ -65,6 +65,9 @@ public final class GodzillaCommands {
                 .then(Commands.literal("kaiju")
                         .then(Commands.literal("list")
                                 .executes(context -> listKaiju(context.getSource())))
+                        .then(Commands.literal("clear")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context -> clearAllKaiju(context.getSource())))
                         .then(Commands.literal("preview")
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .suggests(KAIJU_SUGGESTIONS)
@@ -106,6 +109,24 @@ public final class GodzillaCommands {
                                                             "Played " + kaiju.definition().id() + " action: " + action), false);
                                                     return 1;
                                                 }))))));
+    }
+
+    private static int clearAllKaiju(CommandSourceStack source) {
+        int removed = 0;
+        var level = source.getLevel();
+        List<Entity> targets = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof GodzillaEntity || entity instanceof KaijuEntity) {
+                targets.add(entity);
+            }
+        }
+        for (Entity entity : targets) {
+            entity.discard();
+            removed++;
+        }
+        final int count = removed;
+        source.sendSuccess(() -> Component.literal("Cleared " + count + " Godzilla/Kaiju entities."), true);
+        return count;
     }
 
     private static int listKaiju(CommandSourceStack source) {

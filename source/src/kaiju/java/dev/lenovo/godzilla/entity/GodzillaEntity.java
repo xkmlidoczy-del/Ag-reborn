@@ -33,6 +33,10 @@ import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public final class GodzillaEntity extends Monster implements GeoEntity {
+    public static final double BASE_HEALTH = 800.0D;
+    public static final double BASE_ATTACK = 28.0D;
+    public static final double ACA_LEVEL = 4.0D;
+
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.godzilla.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.godzilla.walk");
     private static final Set<String> ACTIONS = Set.of(
@@ -56,6 +60,7 @@ public final class GodzillaEntity extends Monster implements GeoEntity {
     private double stuckCheckX;
     private double stuckCheckZ;
     private int stuckTicks = 0;
+    private boolean committingDamage = false;
 
     public GodzillaEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -63,10 +68,7 @@ public final class GodzillaEntity extends Monster implements GeoEntity {
         // Anti-pop: 1.15F climbs natural 1-block hills cleanly while never vaulting +2.8m onto fences/trees/spikes
         this.moveControl = new KaijuHeavyLocomotion.HeavyGroundMoveControl(this, "godzilla");
         this.lookControl = new KaijuHeavyLocomotion.HeavyLookControl(this, "godzilla");
-        var attackAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
-        if (attackAttr != null) {
-            KaijuAcademyBridge.installSkillPower(this, attackAttr.getBaseValue());
-        }
+        KaijuAcademyBridge.installSkillPower(this, KaijuAcademyBridge.damageUnitForLevel(ACA_LEVEL));
     }
 
     @Override
@@ -116,8 +118,8 @@ public final class GodzillaEntity extends Monster implements GeoEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 2000.0D)
-                .add(Attributes.ATTACK_DAMAGE, 56.0D)
+                .add(Attributes.MAX_HEALTH, KaijuAcademyBridge.encounterHealth(BASE_HEALTH, ACA_LEVEL))
+                .add(Attributes.ATTACK_DAMAGE, KaijuAcademyBridge.meleeAttack(BASE_ATTACK, ACA_LEVEL))
                 .add(Attributes.ARMOR, 28.0D)
                 .add(Attributes.ARMOR_TOUGHNESS, 20.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.22D)
@@ -519,13 +521,44 @@ public final class GodzillaEntity extends Monster implements GeoEntity {
         if (adjusted <= 0.0F && amount > 0.0F) {
             return false;
         }
-        boolean applied = super.hurt(source, adjusted);
+        boolean applied;
+        this.committingDamage = true;
+        try {
+            applied = super.hurt(source, adjusted);
+        } finally {
+            this.committingDamage = false;
+        }
         if (applied && !this.level().isClientSide && adjusted >= 10.0F
                 && this.reactCooldown <= 0 && this.activeVfxAction().isEmpty()) {
             this.reactCooldown = 50;
             this.playAction("react");
         }
         return applied;
+    }
+
+    @Override
+    public void setHealth(float health) {
+        if (!this.level().isClientSide && this.tickCount > 0 && !this.committingDamage
+                && health < this.getHealth() && KaijuAcademyBridge.blocksForcedDeath()) {
+            return;
+        }
+        super.setHealth(health);
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (!this.level().isClientSide && this.getHealth() > 0.0F && KaijuAcademyBridge.blocksForcedDeath()) {
+            return;
+        }
+        super.die(source);
+    }
+
+    @Override
+    public void kill() {
+        if (KaijuAcademyBridge.blocksKillCommand()) {
+            return; // Policy owned by ACA EsperDamageGuard; use /godzilla kaiju clear for cleanup.
+        }
+        super.kill();
     }
 
     @Override

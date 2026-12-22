@@ -1891,5 +1891,12 @@ tasks.register('arsenalRegressionTest', JavaExec) {
     mainClass='cn.academy.port.arsenal.ArsenalRegressionTest'
     enableAssertions=true
 }
+tasks.named('jar') {
+    exclude('cn/academy/port/gametest/**')
+}
+tasks.register('assetBudgetCheck', Exec) {
+    def venvPy = file('/Volumes/Lenovo/配音/gpt-sovits/.venv/bin/python')
+    commandLine(venvPy.exists() ? venvPy.absolutePath : 'python3', 'scripts/slim_assets.py', '--check')
+}
 tasks.named('test') { dependsOn 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest', 'rosterBalanceAndO5Test', 'arsenalRegressionTest' }
 tasks.named('check') { dependsOn 'canonPoseMathTest', 'hitVolumesTest', 'respawnSoftlockTest', 'cityMapLogicTest', 'agriCatalogTest', 'cityFoodsOverhaulTest', 'cityArchitectureLootTest', 'rosterBalanceAndO5Test', 'arsenalRegressionTest' }
