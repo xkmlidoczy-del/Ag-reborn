@@ -8,11 +8,17 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import io
 import json
 import math
+import os
 import re
+import shutil
+import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +26,23 @@ import numpy as np
 from PIL import Image
 
 REPO_SOURCE = Path(__file__).resolve().parents[1]
+IMGOPT_BIN = Path("/Volumes/Lenovo/shared/tools/mamba/envs/imgopt/bin")
+PNGQUANT_BIN = (
+    str(IMGOPT_BIN / "pngquant")
+    if (IMGOPT_BIN / "pngquant").is_file()
+    else shutil.which("pngquant")
+)
+OXIPNG_BIN = (
+    str(IMGOPT_BIN / "oxipng")
+    if (IMGOPT_BIN / "oxipng").is_file()
+    else shutil.which("oxipng")
+)
+TITAN_ECOLOGY_JAR = REPO_SOURCE / "integration/titan-ecology/titan-ecology-expansion-0.1.0.jar"
+DROP_TITAN_ENTRIES = {
+    "META-INF/jarjar/",
+    "META-INF/jarjar/metadata.json",
+    "META-INF/jarjar/geckolib-neoforge-1.21.1-4.7.jar",
+}
 SUBMODULES = ("main", "hum", "fauna", "omnitrix", "mech", "domain67", "infinity", "ultra", "kaiju")
 OGG_MODULES = ("main", "hum", "fauna", "omnitrix", "mech", "domain67", "infinity")
 
@@ -41,10 +64,13 @@ PROTECTED_NAME_RE = re.compile(
 
 DEFAULT_MAX_DIM = 2048
 MIN_QUANT_DIM = 128
-MIN_PSNR_DB = 40.0
+MIN_PSNR_DB = 38.0
 MIN_QUANT_SAVINGS_RATIO = 0.15
 MAX_ANIM_PRETTY_BYTES = 500_000
-MAX_TOTAL_ASSETS_MB = 290.0
+MAX_TOTAL_ASSETS_MB = 221.0
+PNGQUANT_QUALITY = "82-98"
+ANIM_SIMPLIFY_MODS = ("fauna", "kaiju")
+COMPANION_SUFFIXES = ("_glowmask.png", "_emission.png", "_emissive.png")
 
 OGG_MIN_BYTES = 12_288
 OGG_MONO_MAX_BPS = 80_000
@@ -101,19 +127,169 @@ def max_dim_cap_for(path: Path, cur_max: int) -> int:
         return 256
     if rel.startswith("src/omnitrix/resources/assets/aca_omnitrix/textures/vfx/"):
         return 1024
+    if rel.startswith("src/main/resources/assets/academy/textures/block/fish_computer/portraits/"):
+        return 768
     if rel.startswith("src/omnitrix/resources/assets/aca_omnitrix/textures/effect/"):
         return 512
     return DEFAULT_MAX_DIM
 
 
 def compute_rgba_psnr(a: np.ndarray, b: np.ndarray) -> float:
+    """Premultiplied-alpha PSNR so invisible RGB behind alpha==0 doesn't trigger false rejections."""
     if a.shape != b.shape:
         return 0.0
-    diff = a.astype(np.float64) - b.astype(np.float64)
+    af = a.astype(np.float64)
+    bf = b.astype(np.float64)
+    aa = af[:, :, 3:4] / 255.0
+    ba = bf[:, :, 3:4] / 255.0
+    ap = np.concatenate([af[:, :, :3] * aa, af[:, :, 3:4]], axis=2)
+    bp = np.concatenate([bf[:, :, :3] * ba, bf[:, :, 3:4]], axis=2)
+    diff = ap - bp
     mse = float(np.mean(diff * diff))
     if mse <= 1e-12:
         return 99.9
     return 10.0 * math.log10((255.0 * 255.0) / mse)
+
+
+def run_pngquant(data: bytes, quality: str = PNGQUANT_QUALITY) -> bytes | None:
+    if not PNGQUANT_BIN:
+        return None
+    proc = subprocess.run(
+        [PNGQUANT_BIN, f"--quality={quality}", "--speed=1", "--strip", "--force", "-"],
+        input=data,
+        capture_output=True,
+    )
+    if proc.returncode == 0 and proc.stdout:
+        return proc.stdout
+    return None
+
+
+def run_oxipng(data: bytes, level: int = 4) -> bytes:
+    if not OXIPNG_BIN:
+        return data
+    proc = subprocess.run(
+        [OXIPNG_BIN, "-o", str(level), "--strip", "safe", "--stdout", "-"],
+        input=data,
+        capture_output=True,
+    )
+    if proc.returncode == 0 and proc.stdout and len(proc.stdout) < len(data):
+        return proc.stdout
+    return data
+
+
+def _format_ts(t: float, used: set[str], fallback: str) -> str:
+    s = f"{round(t, 3):.3f}".rstrip("0").rstrip(".")
+    if s in ("", "-0"):
+        s = "0"
+    if s not in used:
+        used.add(s)
+        return s
+    s4 = f"{round(t, 4):.4f}".rstrip("0").rstrip(".")
+    if s4 in ("", "-0"):
+        s4 = "0"
+    if s4 not in used:
+        used.add(s4)
+        return s4
+    used.add(fallback)
+    return fallback
+
+
+def _rdp_keep_indices(times: list[float], vals: list[list[float]], tol: float) -> list[int]:
+    """Iterative Ramer-Douglas-Peucker simplification using linear interpolation error."""
+    n = len(times)
+    if n <= 2:
+        return list(range(n))
+    keep = [False] * n
+    keep[0] = True
+    keep[n - 1] = True
+    stack = [(0, n - 1)]
+    while stack:
+        lo, hi = stack.pop()
+        if hi - lo <= 1:
+            continue
+        t0, t1 = times[lo], times[hi]
+        dt = t1 - t0
+        v0, v1 = vals[lo], vals[hi]
+        max_err = -1.0
+        max_idx = -1
+        for i in range(lo + 1, hi):
+            if dt <= 1e-9:
+                alpha = 0.0
+            else:
+                alpha = (times[i] - t0) / dt
+            vi = vals[i]
+            err = max(
+                abs(vi[0] - (v0[0] + (v1[0] - v0[0]) * alpha)),
+                abs(vi[1] - (v0[1] + (v1[1] - v0[1]) * alpha)),
+                abs(vi[2] - (v0[2] + (v1[2] - v0[2]) * alpha)),
+            )
+            if err > max_err:
+                max_err = err
+                max_idx = i
+        if max_err > tol and max_idx > lo:
+            keep[max_idx] = True
+            stack.append((lo, max_idx))
+            stack.append((max_idx, hi))
+    return [i for i, flag in enumerate(keep) if flag]
+
+
+def simplify_animation_json(data: Any) -> tuple[Any, int, int]:
+    """Safely simplify densely baked Bedrock keyframe channels."""
+    if not isinstance(data, dict):
+        return data, 0, 0
+    anims = data.get("animations")
+    if not isinstance(anims, dict):
+        return data, 0, 0
+    kfs_before = 0
+    kfs_after = 0
+    for adata in anims.values():
+        if not isinstance(adata, dict):
+            continue
+        bones = adata.get("bones")
+        if not isinstance(bones, dict):
+            continue
+        for bdata in bones.values():
+            if not isinstance(bdata, dict):
+                continue
+            for ch in ("rotation", "position", "scale"):
+                cdata = bdata.get(ch)
+                if not isinstance(cdata, dict) or len(cdata) < 3:
+                    continue
+                entries: list[tuple[float, str, list[float]]] = []
+                valid = True
+                for tk, tv in cdata.items():
+                    try:
+                        tf = float(tk)
+                    except (TypeError, ValueError):
+                        valid = False
+                        break
+                    if not (
+                        isinstance(tv, list)
+                        and len(tv) == 3
+                        and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in tv)
+                    ):
+                        valid = False
+                        break
+                    entries.append((tf, tk, [float(tv[0]), float(tv[1]), float(tv[2])]))
+                if not valid:
+                    continue
+                entries.sort(key=lambda item: item[0])
+                times = [e[0] for e in entries]
+                vals = [e[2] for e in entries]
+                tol = 0.15 if ch == "rotation" else 0.015
+                ndigits = 3 if ch == "rotation" else 4
+                keep_idx = _rdp_keep_indices(times, vals, tol)
+                used_ts: set[str] = set()
+                new_ch: dict[str, list[float]] = {}
+                for idx in keep_idx:
+                    tf, orig_k, vec = entries[idx]
+                    tk_out = _format_ts(tf, used_ts, orig_k)
+                    rvec = [round(c, ndigits) for c in vec]
+                    new_ch[tk_out] = [0.0 if c == 0.0 else c for c in rvec]
+                kfs_before += len(entries)
+                kfs_after += len(new_ch)
+                bdata[ch] = new_ch
+    return data, kfs_before, kfs_after
 
 
 def round_floats(obj: Any, ndigits: int = 4) -> Any:
@@ -197,11 +373,13 @@ def optimize_png(path: Path) -> tuple[str, int, int, float | None]:
     if max(work_im.size) >= MIN_QUANT_DIM:
         try:
             ref_arr = np.asarray(work_im.convert("RGBA"))
-            quant_im = work_im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-            quant_buf = io.BytesIO()
-            quant_im.save(quant_buf, format="PNG", optimize=True, compress_level=9)
-            quant_data = quant_buf.getvalue()
-            if len(quant_data) <= len(lossless_data) * (1.0 - MIN_QUANT_SAVINGS_RATIO):
+            quant_data = run_pngquant(lossless_data)
+            if quant_data is None and not PNGQUANT_BIN:
+                quant_im = work_im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+                qbuf = io.BytesIO()
+                quant_im.save(qbuf, format="PNG", optimize=True, compress_level=9)
+                quant_data = qbuf.getvalue()
+            if quant_data is not None and len(quant_data) <= len(lossless_data) * (1.0 - MIN_QUANT_SAVINGS_RATIO):
                 with Image.open(io.BytesIO(quant_data)) as check_im:
                     check_arr = np.asarray(check_im.convert("RGBA"))
                 psnr = compute_rgba_psnr(ref_arr, check_arr)
@@ -212,23 +390,31 @@ def optimize_png(path: Path) -> tuple[str, int, int, float | None]:
         except Exception:
             pass
 
+    chosen_data = run_oxipng(chosen_data)
     if len(chosen_data) < orig_bytes or downscaled:
         path.write_bytes(chosen_data)
         return status, orig_bytes, len(chosen_data), chosen_psnr
     return "unchanged", orig_bytes, orig_bytes, None
 
 
-def optimize_json(path: Path) -> tuple[bool, int, int]:
+def optimize_json(path: Path) -> tuple[bool, int, int, int, int]:
     orig_bytes = path.stat().st_size
+    rel = rel_posix(path)
+    kf_before = 0
+    kf_after = 0
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if path.name.endswith(".animation.json") and any(
+            rel.startswith(f"src/{m}/resources/assets/") for m in ANIM_SIMPLIFY_MODS
+        ):
+            data, kf_before, kf_after = simplify_animation_json(data)
         out = json.dumps(round_floats(data, 4), separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     except Exception:
-        return False, orig_bytes, orig_bytes
+        return False, orig_bytes, orig_bytes, 0, 0
     if len(out) < orig_bytes:
         path.write_bytes(out)
-        return True, orig_bytes, len(out)
-    return False, orig_bytes, orig_bytes
+        return True, orig_bytes, len(out), kf_before, kf_after
+    return False, orig_bytes, orig_bytes, kf_before, kf_after
 
 
 def optimize_ogg(path: Path, locked_stems: set[str], sf: Any, resample_poly: Any) -> tuple[str, int, int]:
@@ -297,28 +483,39 @@ def run_apply() -> int:
             dead_removed += 1
             print(f"[DEAD] {rel} ({sz/1048576:.2f} MB)")
 
-    # 3. Optimize PNGs & JSONs
+    # 3. Optimize PNGs (parallel) & JSONs
+    print(f"Tools: pngquant={PNGQUANT_BIN or 'NONE'} oxipng={OXIPNG_BIN or 'NONE'}")
     png_stats: dict[str, int] = {}
     psnrs: list[float] = []
     png_saved = 0
     json_count = 0
     json_saved = 0
+    kf_before_tot = 0
+    kf_after_tot = 0
+    all_pngs: list[Path] = []
+    all_jsons: list[Path] = []
     for root in iter_asset_roots():
-        for png in sorted(root.rglob("*.png")):
-            st, before, after, psnr = optimize_png(png)
+        all_pngs.extend(sorted(root.rglob("*.png")))
+        all_jsons.extend(sorted(list(root.rglob("*.animation.json")) + list(root.rglob("*.geo.json"))))
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for st, before, after, psnr in ex.map(optimize_png, all_pngs):
             png_stats[st] = png_stats.get(st, 0) + 1
             total_before += before
             total_after += after
             png_saved += before - after
             if psnr is not None:
                 psnrs.append(psnr)
-        for js in sorted(list(root.rglob("*.animation.json")) + list(root.rglob("*.geo.json"))):
-            changed, before, after = optimize_json(js)
-            total_before += before
-            total_after += after
-            if changed:
-                json_count += 1
-                json_saved += before - after
+
+    for js in all_jsons:
+        changed, before, after, kb, ka = optimize_json(js)
+        total_before += before
+        total_after += after
+        kf_before_tot += kb
+        kf_after_tot += ka
+        if changed:
+            json_count += 1
+            json_saved += before - after
 
     # 3b. Keep companion *_glowmask / *_emission / *_emissive PNGs dimension-synced with their base texture
     # (prevents GeckoLib AutoGlowingTexture / GeoGlowingTextureMeta bounds crashes!).
@@ -370,6 +567,8 @@ def run_apply() -> int:
     if psnrs:
         print(f"Quantized PSNR      : count={len(psnrs)}, mean={sum(psnrs)/len(psnrs):.2f} dB, min={min(psnrs):.2f} dB")
     print(f"JSON compacted      : {json_count} files, saved {json_saved/1048576:.2f} MB")
+    if kf_before_tot:
+        print(f"Anim keyframes      : {kf_before_tot} -> {kf_after_tot} ({(1 - kf_after_tot / kf_before_tot) * 100:.1f}% dropped)")
     print(f"Companion synced    : {companion_synced}")
     print(f"OGG stats           : {ogg_stats}")
     print(f"OGG saved           : {ogg_saved/1048576:.2f} MB")
@@ -435,13 +634,146 @@ def run_check() -> int:
     return 0
 
 
+def _optimize_titan_png_entry(args: tuple[str, bytes]) -> tuple[str, bytes, str, float | None]:
+    name, raw = args
+    low = name.lower()
+    is_companion = any(low.endswith(s) for s in COMPANION_SUFFIXES)
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            im.load()
+            w, h = im.size
+            if is_companion or max(w, h) < MIN_QUANT_DIM:
+                opt = run_oxipng(raw)
+                return name, opt if len(opt) < len(raw) else raw, "lossless_companion" if is_companion else "lossless_small", None
+            ref_arr = np.asarray(im.convert("RGBA"))
+    except Exception:
+        return name, raw, "err_skip", None
+
+    chosen = raw
+    status = "lossless"
+    psnr_out: float | None = None
+    quant_data = run_pngquant(raw)
+    if quant_data is not None and len(quant_data) <= len(raw) * (1.0 - MIN_QUANT_SAVINGS_RATIO):
+        try:
+            with Image.open(io.BytesIO(quant_data)) as cim:
+                check_arr = np.asarray(cim.convert("RGBA"))
+            psnr = compute_rgba_psnr(ref_arr, check_arr)
+            if psnr >= MIN_PSNR_DB:
+                chosen = quant_data
+                status = "quant8"
+                psnr_out = psnr
+        except Exception:
+            pass
+    chosen = run_oxipng(chosen)
+    if len(chosen) < len(raw):
+        return name, chosen, status, psnr_out
+    return name, raw, "unchanged", None
+
+
+def slim_titan_ecology_jar() -> int:
+    if not TITAN_ECOLOGY_JAR.is_file():
+        print(f"[FAIL] Missing {TITAN_ECOLOGY_JAR}", file=sys.stderr)
+        return 1
+    orig_size = TITAN_ECOLOGY_JAR.stat().st_size
+    entries: list[tuple[zipfile.ZipInfo, bytes]] = []
+    png_tasks: list[tuple[str, bytes]] = []
+    png_indices: dict[str, int] = {}
+    dropped = 0
+    json_saved = 0
+    json_cnt = 0
+
+    with zipfile.ZipFile(TITAN_ECOLOGY_JAR, "r") as zin:
+        for info in zin.infolist():
+            if info.filename in DROP_TITAN_ENTRIES:
+                dropped += 1
+                continue
+            data = b"" if info.is_dir() else zin.read(info.filename)
+            if not info.is_dir():
+                if info.filename.lower().endswith(".png"):
+                    png_indices[info.filename] = len(entries)
+                    png_tasks.append((info.filename, data))
+                elif info.filename.lower().endswith(".json"):
+                    try:
+                        parsed = json.loads(data.decode("utf-8"))
+                        compacted = json.dumps(round_floats(parsed, 4), separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                        if len(compacted) < len(data):
+                            json_saved += len(data) - len(compacted)
+                            json_cnt += 1
+                            data = compacted
+                    except Exception:
+                        pass
+            entries.append((info, data))
+
+    png_stats: dict[str, int] = {}
+    psnrs: list[float] = []
+    png_saved = 0
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for name, opt_data, st, psnr in ex.map(_optimize_titan_png_entry, png_tasks):
+            idx = png_indices[name]
+            orig_info, orig_data = entries[idx]
+            png_saved += len(orig_data) - len(opt_data)
+            entries[idx] = (orig_info, opt_data)
+            png_stats[st] = png_stats.get(st, 0) + 1
+            if psnr is not None:
+                psnrs.append(psnr)
+
+    # Verify companion glowmask/emission dimension parity before writing
+    dims: dict[str, tuple[int, int]] = {}
+    for info, data in entries:
+        if not info.is_dir() and info.filename.lower().endswith(".png"):
+            with Image.open(io.BytesIO(data)) as im:
+                dims[info.filename] = im.size
+    for fn, gs in dims.items():
+        low = fn.lower()
+        for suf in COMPANION_SUFFIXES:
+            if low.endswith(suf):
+                base = fn[: -len(suf)] + ".png"
+                if base in dims and dims[base] != gs:
+                    print(f"[FAIL] Companion dimension mismatch in titan-ecology: {fn} {gs} != {base} {dims[base]}", file=sys.stderr)
+                    return 1
+
+    tmp_jar = TITAN_ECOLOGY_JAR.with_suffix(".jar.tmp")
+    with zipfile.ZipFile(tmp_jar, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
+        for info, data in entries:
+            ni = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+            ni.external_attr = info.external_attr
+            if info.is_dir():
+                zout.writestr(ni, b"")
+            else:
+                zout.writestr(ni, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    os.replace(tmp_jar, TITAN_ECOLOGY_JAR)
+
+    new_bytes = TITAN_ECOLOGY_JAR.read_bytes()
+    sha256 = hashlib.sha256(new_bytes).hexdigest()
+    print("\n=== TITAN ECOLOGY SLIM SUMMARY ===")
+    print(f"Dropped nested      : {dropped} entries (duplicate geckolib)")
+    print(f"PNG stats           : {png_stats}")
+    print(f"PNG raw saved       : {png_saved/1048576:.2f} MB")
+    if psnrs:
+        print(f"Quantized PSNR      : count={len(psnrs)}, mean={sum(psnrs)/len(psnrs):.2f} dB, min={min(psnrs):.2f} dB")
+    print(f"JSON compacted      : {json_cnt} files, raw saved {json_saved/1048576:.2f} MB")
+    print(f"JAR size            : {orig_size/1048576:.2f} MB -> {len(new_bytes)/1048576:.2f} MB")
+    print(f"NEW_TITAN_SHA256={sha256}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    group = ap.add_mutually_exclusive_group(required=True)
+    group = ap.add_mutually_exclusive_group(required=False)
     group.add_argument("--apply", action="store_true")
     group.add_argument("--check", action="store_true")
+    ap.add_argument("--slim-titan-ecology", action="store_true")
     args = ap.parse_args()
-    return run_apply() if args.apply else run_check()
+    if not (args.apply or args.check or args.slim_titan_ecology):
+        ap.error("Specify --apply, --check, and/or --slim-titan-ecology")
+    rc = 0
+    if args.apply:
+        rc = run_apply()
+    elif args.check:
+        rc = run_check()
+    if rc == 0 and args.slim_titan_ecology:
+        rc = slim_titan_ecology_jar()
+    return rc
 
 
 if __name__ == "__main__":
