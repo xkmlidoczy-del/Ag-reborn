@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "godzilla:item/king_ghidorah_spawn_egg"
+  }
+}

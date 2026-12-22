@@ -17,6 +17,7 @@ sourceSets {
     fauna
     hum
     ultra
+    kaiju
     omnitrix { compileClasspath += main.output }
     infinity { compileClasspath += main.output }
     domain67 { compileClasspath += main.output }
@@ -37,6 +38,7 @@ neoForge {
     addModdingDependenciesTo sourceSets.domain67
     addModdingDependenciesTo sourceSets.domain67Qa
     addModdingDependenciesTo sourceSets.ultra
+    addModdingDependenciesTo sourceSets.kaiju
     runs {
         client { client(); if(providers.gradleProperty('canonExperimental').getOrElse('false').toBoolean())systemProperty 'academy.canon.experimental','true'; gameDirectory = layout.projectDirectory.dir(providers.gradleProperty('clientDirectory').getOrElse('run-client')); if(providers.gradleProperty('visualQA').getOrElse('false').toBoolean())systemProperty 'academy.visual.qa','true'; if(providers.gradleProperty('wirelessQA').getOrElse('false').toBoolean())systemProperty 'academy.wireless.qa','true' }
         server { server(); gameDirectory = layout.projectDirectory.dir(providers.gradleProperty('serverDirectory').getOrElse('run-server')); if (providers.gradleProperty('urbanWorldgenProbe').isPresent()) systemProperty 'academy.urban.worldgenProbe', providers.gradleProperty('urbanWorldgenProbe').get(); if (providers.gradleProperty('canonExperimental').getOrElse('false').toBoolean()) systemProperty 'academy.canon.experimental','true'; programArgument '--nogui' }
@@ -93,6 +95,7 @@ neoForge {
         aca_infinity { sourceSet(sourceSets.infinity) }
         aca_domain67 { sourceSet(sourceSets.domain67) }
         aca_ultraman { sourceSet(sourceSets.ultra) }
+        godzilla { sourceSet(sourceSets.kaiju) }
     }
 }
 
@@ -185,6 +188,19 @@ def ultraJar = tasks.register('ultraJar', Jar) {
     from sourceSets.ultra.output
     into('META-INF') { from('integration/aca-ultraman/NOTICE.md') }
 }
+def kaijuVersion = '6.0.0'
+tasks.named('processKaijuResources') {
+    inputs.property 'modVersion', kaijuVersion
+    filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: kaijuVersion) }
+}
+def kaijuJar = tasks.register('kaijuJar', Jar) {
+    archiveBaseName = 'godzilla-box-1.21.1-neoforge'
+    archiveVersion = kaijuVersion
+    archiveClassifier = 'embedded'
+    manifest { attributes('Automatic-Module-Name': 'dev.lenovo.godzilla') }
+    from sourceSets.kaiju.output
+    into('META-INF') { from('integration/aca-kaiju/NOTICE.md') }
+}
 tasks.register('domain67QaJar', Jar) {
     archiveBaseName = 'aca-domain67-neoforge-1.21.1'
     archiveVersion = domain67Version
@@ -245,10 +261,12 @@ dependencies {
     jarJar files(infinityJar)
     jarJar files(domain67Jar)
     jarJar files(ultraJar)
+    jarJar files(kaijuJar)
     implementation ecologyModule
     jarJar(ecologyModule) { version { strictly '[0.1.0]'; prefer '0.1.0' } }
     implementation 'software.bernie.geckolib:geckolib-neoforge-1.21.1:4.7'
     faunaImplementation 'software.bernie.geckolib:geckolib-neoforge-1.21.1:4.7'
+    kaijuImplementation 'software.bernie.geckolib:geckolib-neoforge-1.21.1:4.7'
     humCompileOnly 'software.bernie.geckolib:geckolib-neoforge-1.21.1:4.7'
     jarJar('software.bernie.geckolib:geckolib-neoforge-1.21.1') {
         version { strictly '[4.7,4.8)'; prefer '4.7' }

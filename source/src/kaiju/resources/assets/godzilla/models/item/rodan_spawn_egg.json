@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "godzilla:item/rodan_spawn_egg"
+  }
+}

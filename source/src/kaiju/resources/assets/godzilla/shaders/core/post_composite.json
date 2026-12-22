@@ -1,0 +1,24 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "one",
+        "dstrgb": "zero"
+    },
+    "vertex": "godzilla:post_composite",
+    "fragment": "godzilla:post_composite",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [
+        { "name": "Sampler0" },
+        { "name": "Sampler1" },
+        { "name": "Sampler2" }
+    ],
+    "uniforms": [
+        { "name": "uBloomStrength", "type": "float", "count": 1, "values": [ 0.72 ] },
+        { "name": "uShockCenterRadius", "type": "float", "count": 4, "values": [ 0.5, 0.5, 0.0, 0.0 ] },
+        { "name": "uScreenAspect", "type": "float", "count": 2, "values": [ 1.7777, 0.0 ] },
+        { "name": "uVignetteColor", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
+    ]
+}

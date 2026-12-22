@@ -1,0 +1,438 @@
+{
+  "roar_godzilla": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_godzilla",
+    "sounds": [
+      {
+        "name": "godzilla:roar_godzilla",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_godzilla_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_king_ghidorah": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_king_ghidorah",
+    "sounds": [
+      {
+        "name": "godzilla:roar_king_ghidorah",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_king_ghidorah_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_kong": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_kong",
+    "sounds": [
+      {
+        "name": "godzilla:roar_kong",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_kong_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_shimo": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_shimo",
+    "sounds": [
+      {
+        "name": "godzilla:roar_shimo",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_shimo_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_rodan": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_rodan",
+    "sounds": [
+      {
+        "name": "godzilla:roar_rodan",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_rodan_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_mothra": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_mothra",
+    "sounds": [
+      {
+        "name": "godzilla:roar_mothra",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_mothra_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_battra": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_battra",
+    "sounds": [
+      {
+        "name": "godzilla:roar_battra",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_battra_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_destoroyah": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_destoroyah",
+    "sounds": [
+      {
+        "name": "godzilla:roar_destoroyah",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_destoroyah_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_kiryu": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_kiryu",
+    "sounds": [
+      {
+        "name": "godzilla:roar_kiryu",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_kiryu_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_spacegodzilla": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_spacegodzilla",
+    "sounds": [
+      {
+        "name": "godzilla:roar_spacegodzilla",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_spacegodzilla_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_gigan": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_gigan",
+    "sounds": [
+      {
+        "name": "godzilla:roar_gigan",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_gigan_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_megalon": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_megalon",
+    "sounds": [
+      {
+        "name": "godzilla:roar_megalon",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_megalon_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_anguirus": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_anguirus",
+    "sounds": [
+      {
+        "name": "godzilla:roar_anguirus",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_anguirus_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_muto": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_muto",
+    "sounds": [
+      {
+        "name": "godzilla:roar_muto",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_muto_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_biollante": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_biollante",
+    "sounds": [
+      {
+        "name": "godzilla:roar_biollante",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_biollante_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "roar_hedorah": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.roar_hedorah",
+    "sounds": [
+      {
+        "name": "godzilla:roar_hedorah",
+        "attenuation_distance": 112
+      },
+      {
+        "name": "godzilla:roar_hedorah_2",
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "stomp_heavy": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.stomp_heavy",
+    "sounds": [
+      {
+        "name": "godzilla:stomp_heavy",
+        "attenuation_distance": 80
+      },
+      {
+        "name": "godzilla:stomp_heavy_2",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "stomp_medium": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.stomp_medium",
+    "sounds": [
+      {
+        "name": "godzilla:stomp_medium",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "earthquake_slam": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.earthquake_slam",
+    "sounds": [
+      {
+        "name": "godzilla:earthquake_slam",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "block_collapse": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.block_collapse",
+    "sounds": [
+      {
+        "name": "godzilla:block_collapse",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "trample_crush": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.trample_crush",
+    "sounds": [
+      {
+        "name": "godzilla:trample_crush",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "wing_flap_heavy": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.wing_flap_heavy",
+    "sounds": [
+      {
+        "name": "godzilla:wing_flap_heavy",
+        "attenuation_distance": 80
+      },
+      {
+        "name": "godzilla:wing_flap_heavy_2",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "wing_flap_insect": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.wing_flap_insect",
+    "sounds": [
+      {
+        "name": "godzilla:wing_flap_insect",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "tail_whip_whoosh": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.tail_whip_whoosh",
+    "sounds": [
+      {
+        "name": "godzilla:tail_whip_whoosh",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "charge_energy": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.charge_energy",
+    "sounds": [
+      {
+        "name": "godzilla:charge_energy",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "charge_ice": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.charge_ice",
+    "sounds": [
+      {
+        "name": "godzilla:charge_ice",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "beam_atomic": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.beam_atomic",
+    "sounds": [
+      {
+        "name": "godzilla:beam_atomic",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "godzilla:beam_atomic_2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "beam_gravity": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.beam_gravity",
+    "sounds": [
+      {
+        "name": "godzilla:beam_gravity",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "beam_frost": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.beam_frost",
+    "sounds": [
+      {
+        "name": "godzilla:beam_frost",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "beam_laser": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.beam_laser",
+    "sounds": [
+      {
+        "name": "godzilla:beam_laser",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "beam_acid": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.beam_acid",
+    "sounds": [
+      {
+        "name": "godzilla:beam_acid",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "slash_heavy": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.slash_heavy",
+    "sounds": [
+      {
+        "name": "godzilla:slash_heavy",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "gigan_saw": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.gigan_saw",
+    "sounds": [
+      {
+        "name": "godzilla:gigan_saw",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "emp_pulse": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.emp_pulse",
+    "sounds": [
+      {
+        "name": "godzilla:emp_pulse",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "divine_pollen": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.divine_pollen",
+    "sounds": [
+      {
+        "name": "godzilla:divine_pollen",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "kaiju_hurt": {
+    "category": "hostile",
+    "subtitle": "subtitles.godzilla.kaiju_hurt",
+    "sounds": [
+      {
+        "name": "godzilla:kaiju_hurt",
+        "attenuation_distance": 80
+      }
+    ]
+  }
+}

@@ -233,10 +233,11 @@ public final class UltraIntegrationRuntimeTests {
                 java.util.Map.entry("aca_infinity", "0.5.6"),
                 java.util.Map.entry("aca_domain67", "1.2.2"),
                 java.util.Map.entry("titanecology", "0.1.0"),
-                java.util.Map.entry("aca_ultraman", "1.7.0"));
+                java.util.Map.entry("aca_ultraman", "1.7.0"),
+                java.util.Map.entry("godzilla", "6.0.0"));
         var reviewedPacks = java.util.Set.of("vanilla", "mod_data", "mod/neoforge", "mod/academy", "bundle", "trade_rebalance",
                 "mod/geckolib", "mod/acamech", "mod/aca_fauna", "mod/acabiohum", "mod/aca_omnitrix", "mod/aca_infinity",
-                "mod/aca_domain67", "mod/titanecology", "mod/aca_ultraman");
+                "mod/aca_domain67", "mod/titanecology", "mod/aca_ultraman", "mod/godzilla");
         h.assertTrue(cn.academy.port.highpower.VanillaCombatContract.runtimeReason(reviewedMods, reviewedPacks).isEmpty(),
                 "VanillaCombatContract must accept reviewed embedded mod set");
         h.assertTrue(cn.academy.port.highpower.VanillaMiningContract.runtimeReason(reviewedMods, reviewedPacks).isEmpty(),

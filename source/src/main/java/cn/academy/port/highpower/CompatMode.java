@@ -53,6 +53,7 @@ public final class CompatMode {
             if ("aca_domain67".equals(info.getModId()) && "1.2.2".equals(info.getVersion().toString())) continue;
             if ("titanecology".equals(info.getModId()) && "0.1.0".equals(info.getVersion().toString())) continue;
             if ("aca_ultraman".equals(info.getModId()) && "1.7.0".equals(info.getVersion().toString())) continue;
+            if ("godzilla".equals(info.getModId()) && "6.0.0".equals(info.getVersion().toString())) continue;
             if (!KNOWN.contains(info.getModId())) out.add(info.getModId());
         }
         return out;

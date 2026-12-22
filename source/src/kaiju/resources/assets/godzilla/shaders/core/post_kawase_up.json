@@ -1,0 +1,19 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "one",
+        "dstrgb": "zero"
+    },
+    "vertex": "godzilla:post_kawase_up",
+    "fragment": "godzilla:post_kawase_up",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [
+        { "name": "Sampler0" }
+    ],
+    "uniforms": [
+        { "name": "uTexelSize", "type": "float", "count": 2, "values": [ 0.001, 0.001 ] }
+    ]
+}

@@ -70,12 +70,15 @@ public final class VanillaMiningContract {
         if (titanEcology) reviewed.remove("titanecology");
         boolean ultraman = "1.7.0".equals(reviewed.get("aca_ultraman"));
         if (ultraman) reviewed.remove("aca_ultraman");
+        boolean godzilla = "6.0.0".equals(reviewed.get("godzilla"));
+        if (godzilla) reviewed.remove("godzilla");
         boolean physics = PhysicsBundle.exact(MODS, reviewed);
         if (!MODS.equals(reviewed) && !physics) return Optional.of("Unreviewed mining mod/version set");
         if (!packs.contains("vanilla") || !packs.stream().allMatch(pack -> PACKS.contains(pack)
                 || visual && pack.equals("mod/geckolib") || mech && pack.equals("mod/acamech")
                 || fauna && pack.equals("mod/aca_fauna") || hum && pack.equals("mod/acabiohum") || omnitrix && pack.equals("mod/aca_omnitrix") || infinity && pack.equals("mod/aca_infinity")
                 || domain67 && pack.equals("mod/aca_domain67") || titanEcology && pack.equals("mod/titanecology") || ultraman && pack.equals("mod/aca_ultraman")
+                || godzilla && pack.equals("mod/godzilla")
                 || physics && PhysicsBundle.PACKS.contains(pack))) return Optional.of("Unreviewed mining data pack");
         return Optional.empty();
     }

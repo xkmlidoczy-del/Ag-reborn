@@ -1,6 +1,20 @@
 # 状态 / Status
 
 
+## 2026-12-22 嵌入 Kaiju-Box（`godzilla` 6.0.0）并对齐 Ultra 战斗梯队
+
+- **来源与打包**：自独立仓 `kaiju-box-models` 分支 `feat/neoforge-1.21.1`（`91b623b`，含精简资源、射线俯仰修正与 22 处空 `MeshData` NPE 防护）导入 23 个 Java 文件与 197 项资产至 `source/src/kaiju/{java,resources}`，新增说明 `source/integration/aca-kaiju/NOTICE.md`。`source/build.gradle` 新增 `sourceSets.kaiju`、`addModdingDependenciesTo`、`neoForge.mods.godzilla`、`processKaijuResources`、`kaijuJar`（`Automatic-Module-Name: dev.lenovo.godzilla`）、`kaijuImplementation geckolib 4.7` 及 `jarJar files(kaijuJar)`。
+- **ACA 联动与 Ultra 等效数值对齐**：
+  - 新增可选反射桥 `KaijuAcademyBridge`（`NativeCombatDamage.hurt/hurtSkill`、`CombatAttributes.installSkillPower/skillPower`、`AcademyConfig.ATTACK_PLAYERS` 与 `ControlRelations.allied`、`absoluteDamage` 放行 `/kill` 与虚空）。
+  - 全部 16 只怪兽对标 `aca_ultraman` 梯队并补全 `ARMOR_TOUGHNESS`（12–22）与 `KNOCKBACK_RESISTANCE`（0.92–1.0）：`godzilla`（2000 HP / 56 ATK / 28 Armor / 20 Toughness）、`king_ghidorah`（2400/66/28）、`shimo`（2300/62/28）、`biollante`（2200/60/26）、`destoroyah`（2200/62/28）、`spacegodzilla`（1850/58/26）、`kiryu`（1800/58/30）、`muto`（1300/48/24）、`gigan`（1250/50/24）、`kong`（1200/52/22）、`battra`（1150/46/22）、`hedorah`（1100/42/22）、`megalon`（1000/44/22）、`rodan`（950/42/20）、`anguirus`（900/38/24）、`mothra`（850/36/20）。
+  - 战斗结算：`computeOutgoingSkillDamage` 基础倍率 `×2.0`；`BEAM`/`TRIPLE_BEAM`/`CONVERGING_BEAM`/`CROOKED_BEAM`/`PARABOLIC_STREAM`/`SHOCKWAVE_RING`/`EMP_DOME` 拆为 **55% 物理 + 45% 穿甲能量**（对标奥特曼 60/40）；泰坦单次受击上限由 `12%` 收紧至 `8%`（`genericKill` 穿透）；`KaijuCombatSystem` 将 `aca_ultraman:*` 视为跨模组敌对泰坦允许混战。
+  - 创造栏门控：嵌入 `academy` 时不注册独立 `kaiju_eggs` 创造栏，16 枚刷怪蛋追加至原版 `SPAWN_EGGS` 栏。
+  - 白名单与属性：`CombatAttributes` 挂载 `godzilla` 命名空间 `ability_power`；`VanillaCombatContract`、`VanillaMiningContract`、`CompatMode` 放行 `godzilla 6.0.0` 与 `mod/godzilla`。
+- **验证（2026-12-22）**：
+  - 联合 GameTest（`academy_ultraman_integration,academy_kaiju_integration`，`-PesperLegacyTestBypass=false`）：**6/6 PASS（753.8 ms）**，验证 16 只怪兽注册、Ultra 梯队属性、`ability_power`、8% 单次上限、`genericKill` 穿透与严格模式白名单。
+  - 实机 OpenGL 4.1 隐身客户端检测（`runShowcaseClient -PshowcaseQA=true -PshowHidden=true`，Metal GL 4.1，1280×720）：`KAIJU_SHADER_LOADED` **9/9**、`KAIJU_POST_PROCESSOR_FAILED` **0**、`ERROR` **0**、`Mixin` 冲突 **0**、`unknown sound` **0**；目视通过 `run-showcase/screenshots/kaiju_aca_{godzilla_breath,kiryu_missiles,ghidorah_beam}.png`（哥斯拉原子吐息 + `aca_ultraman:gomora` 同框、`KaijuPostProcessor` 与 `UltraHdrBloomPipeline` 零冲突、机龙 3D 导弹齐射、基多拉三头分叉金色引力闪电）。
+  - 正式构建：`:assemble` 通过；`godzilla-box-1.21.1-neoforge-6.0.0-embedded.jar` **6,935,666 B**（SHA-256 `b794e6c81c0be4e7a99de42b3458aebeba79dd8c5d4b97993d38fb32c43159fa`）；整合主 JAR `academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar` **386M**（SHA-256 `a4092a976600a668dcdff1c4271824baae3ada67f68e5838cbbe487f38533ba0`），`META-INF/jarjar/` 已含 `godzilla-box-1.21.1-neoforge-6.0.0-embedded.jar`。
+
 ## 2026-12-21 嵌入 ACA Ultraman 1.7.0（V20.0 M3 + 纯净音效 + 无损资源瘦身）
 
 - **来源**：`ACA-Ultraman` 分支 `chore/slim-assets-20261221`（`7132d9d`，含 main `b4ed945` 的 19 英雄 / 46 形态 / 95 音效事件与 12-21 资源无损瘦身），复制到 `source/src/ultra/{java,resources}`；新增 sourceSet `ultra`、`addModdingDependenciesTo`、`neoForge.mods.aca_ultraman`、`processUltraResources`（`modVersion=1.7.0` 展开）、`ultraJar`（`Automatic-Module-Name: cn.aca.ultraman`）与 `jarJar files(ultraJar)`。

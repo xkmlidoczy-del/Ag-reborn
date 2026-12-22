@@ -1,0 +1,29 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "one"
+    },
+    "vertex": "godzilla:vfx_beam",
+    "fragment": "godzilla:vfx_beam",
+    "attributes": [
+        "Position",
+        "UV0",
+        "Color",
+        "Normal"
+    ],
+    "samplers": [
+        { "name": "Sampler0" },
+        { "name": "Sampler1" }
+    ],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ColorModulator", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+        { "name": "ScreenSize", "type": "float", "count": 2, "values": [ 1280.0, 720.0 ] },
+        { "name": "uTime", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "uCoreColor", "type": "float", "count": 4, "values": [ 0.9, 1.0, 1.0, 1.0 ] },
+        { "name": "uOuterColor", "type": "float", "count": 4, "values": [ 0.1, 0.72, 1.0, 1.0 ] },
+        { "name": "uBeamParams", "type": "float", "count": 4, "values": [ 1.0, 1.6, 1.0, 0.0 ] }
+    ]
+}
