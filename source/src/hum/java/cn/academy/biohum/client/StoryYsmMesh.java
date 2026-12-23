@@ -3,6 +3,8 @@ package cn.academy.biohum.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -18,13 +20,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The release's authored cubes and UVs, driven by ACA's six existing joints. */
+/**
+ * Authored YSM cubes and UVs driven by ACA's six core joints plus lightweight
+ * secondary inertia sway (hair, skirts, capes, ribbons) and controlled v20 emissive channels.
+ */
 final class StoryYsmMesh {
     private static final float PLAYER_FOOT = 24f / 16f;
     private static final float CAST_GRIP_Y = 9.4f / 16f;
     private static final float CAST_GRIP_Z = -.35f / 16f;
     private static final float SHEATH_X = 5f / 16f;
     private static final float SHEATH_Y = 10f / 16f;
+    private static final int EMISSIVE_LIGHT = LightTexture.FULL_BRIGHT;
 
     private enum Joint {
         BODY("Body"), HEAD("Head"), RIGHT_ARM("RightArm"), LEFT_ARM("LeftArm"),
@@ -47,14 +53,40 @@ final class StoryYsmMesh {
     }
 
     private enum Detail {
-        BODY, EYES_OPEN, EYES_CLOSED, SMILE_LID, MOUTH_REST, MOUTH_SMILE, MOUTH_ANGRY, BACK_SWORD, HIDDEN;
+        BODY(false),
+        EYES_OPEN(false),
+        EYES_CLOSED(false),
+        SMILE_LID(false),
+        MOUTH_REST(false),
+        MOUTH_SMILE(false),
+        MOUTH_ANGRY(false),
+        BACK_SWORD(false),
+        GLOW(true),
+        GLOW_EYES_OPEN(true),
+        GLOW_ACTIVE(true),
+        HIDDEN(false);
 
-        static Detail of(String role, String bone, Detail inherited) {
-            if (bone.startsWith("Emote") || bone.startsWith("ysmGlow")) return HIDDEN;
+        final boolean emissive;
+
+        Detail(boolean emissive) {
+            this.emissive = emissive;
+        }
+
+        static Detail of(String role, String bone, Detail inherited, boolean legacyFormat) {
+            if (bone.startsWith("Emote")) return HIDDEN;
+            if (bone.startsWith("ysmGlow")) {
+                if (legacyFormat) return HIDDEN;
+                if (inherited == EYES_OPEN || bone.startsWith("ysmGlowEye")) return GLOW_EYES_OPEN;
+                if (bone.startsWith("ysmGlowActive") || bone.startsWith("ysmGlowSkill")
+                        || bone.startsWith("ysmGlowCombat") || bone.equals("ysmGlowHero")) {
+                    return GLOW_ACTIVE;
+                }
+                return GLOW;
+            }
             if (role.equals("kanzaki") && bone.equals("RifleLocator")) return BACK_SWORD;
             return switch (bone) {
-                case "Eyes", "Pupils", "EyeShapeL", "EyeShapeR" -> EYES_OPEN;
-                case "EyelidsClosed" -> EYES_CLOSED;
+                case "Eyes", "Pupils", "EyeShapeL", "EyeShapeR", "LeftPupil", "RightPupil" -> EYES_OPEN;
+                case "EyelidsClosed", "BlinkLids" -> EYES_CLOSED;
                 case "SmileLidL", "SmileLidR" -> SMILE_LID;
                 case "MouthRest" -> MOUTH_REST;
                 case "MouthSmile" -> MOUTH_SMILE;
@@ -63,33 +95,195 @@ final class StoryYsmMesh {
                 default -> inherited;
             };
         }
+
+        boolean visible(NpcModel model) {
+            return switch (this) {
+                case BODY -> true;
+                case EYES_OPEN -> !model.storyEyesClosed();
+                case EYES_CLOSED -> model.storyEyesClosed();
+                case SMILE_LID -> model.storyExpression() == 1 && !model.storyEyesClosed();
+                case MOUTH_REST -> model.storyExpression() == 0;
+                case MOUTH_SMILE -> model.storyExpression() == 1;
+                case MOUTH_ANGRY -> model.storyExpression() == 2;
+                case BACK_SWORD -> !model.storyUsesAcaSword();
+                case GLOW -> model.storyGlowEnabled();
+                case GLOW_EYES_OPEN -> model.storyGlowEnabled() && !model.storyEyesClosed();
+                case GLOW_ACTIVE -> model.storyGlowEnabled() && model.storyActiveGlow();
+                case HIDDEN -> false;
+            };
+        }
+    }
+
+    private enum SwayKind {
+        HAIR_FRONT,
+        HAIR_SIDE_L,
+        HAIR_SIDE_R,
+        HAIR_BACK,
+        AHOGE,
+        SKIRT_FRONT,
+        SKIRT_BACK,
+        SKIRT_LEFT,
+        SKIRT_RIGHT,
+        CAPE_BACK,
+        RIBBON_L,
+        RIBBON_R;
+
+        static SwayKind classify(Joint joint, String bone) {
+            if (joint == Joint.HEAD) {
+                return switch (bone) {
+                    case "HairFront", "front_h1" -> HAIR_FRONT;
+                    case "HairSideL", "HairSideLeft", "LeftSideHair" -> HAIR_SIDE_L;
+                    case "HairSideR", "HairSideRight", "RightSideHair" -> HAIR_SIDE_R;
+                    case "HairBack1", "Ponytail1", "FLongHair", "HairWingL1", "HairWingR1" -> HAIR_BACK;
+                    case "Ahoge" -> AHOGE;
+                    default -> null;
+                };
+            }
+            if (joint == Joint.BODY) {
+                return switch (bone) {
+                    case "SkirtFront", "FrontSkirt", "RobeFront" -> SKIRT_FRONT;
+                    case "SkirtBack", "BackSkirt", "RobeBack", "CoatHemBack" -> SKIRT_BACK;
+                    case "SkirtLeft", "LeftSkirt", "RobeSideL", "LeftCoat" -> SKIRT_LEFT;
+                    case "SkirtRight", "RightSkirt", "RobeSideR", "RightCoat" -> SKIRT_RIGHT;
+                    case "CapeBack", "CapeWingL", "CapeWingR" -> CAPE_BACK;
+                    case "RibbonTailL" -> RIBBON_L;
+                    case "RibbonTailR" -> RIBBON_R;
+                    default -> null;
+                };
+            }
+            return null;
+        }
+
+        Quaternionf rotation(NpcModel model) {
+            float t = model.storyAge() * 0.095f + model.storyPhaseOffset();
+            float speed = model.storyWalkSpeed();
+            float fall = Mth.clamp(-model.storyVerticalSpeed(), -0.5f, 0.9f);
+            float turnRad = model.storyTurnSpeed() * Mth.DEG_TO_RAD;
+            float surge = model.storyCastPower();
+            float headPitch = model.head.xRot;
+            float rx = 0f, ry = 0f, rz = 0f;
+
+            switch (this) {
+                case HAIR_FRONT -> {
+                    // Negative xRot lifts bangs slightly forward away from the forehead; never clips inward.
+                    rx = Mth.clamp(-Math.max(0f, headPitch) * 0.22f - speed * 0.045f - Math.max(0f, fall) * 0.09f
+                            + (Mth.sin(t * 1.15f) - 1f) * 0.012f, -0.105f, 0.018f);
+                    rz = Mth.clamp(-turnRad * 0.08f + Mth.cos(t * 0.95f) * 0.010f, -0.055f, 0.055f);
+                }
+                case HAIR_SIDE_L -> {
+                    rx = Mth.clamp(-headPitch * 0.25f + speed * 0.085f + fall * 0.14f
+                            + Mth.sin(t * 1.08f) * 0.018f, -0.14f, 0.18f);
+                    ry = Mth.clamp(-turnRad * 0.12f, -0.10f, 0.10f);
+                    // Negative zRot swings left (+X) sidelock outward away from the left cheek.
+                    rz = Mth.clamp(-(speed * 0.055f + Math.max(0f, fall) * 0.08f + surge * 0.04f
+                            + (Mth.sin(t * 0.92f) + 1f) * 0.012f), -0.13f, 0.008f);
+                }
+                case HAIR_SIDE_R -> {
+                    rx = Mth.clamp(-headPitch * 0.25f + speed * 0.085f + fall * 0.14f
+                            + Mth.sin(t * 1.08f + 0.45f) * 0.018f, -0.14f, 0.18f);
+                    ry = Mth.clamp(-turnRad * 0.12f, -0.10f, 0.10f);
+                    // Positive zRot swings right (-X) sidelock outward away from the right cheek.
+                    rz = Mth.clamp(speed * 0.055f + Math.max(0f, fall) * 0.08f + surge * 0.04f
+                            + (Mth.sin(t * 0.92f + 0.45f) + 1f) * 0.012f, -0.008f, 0.13f);
+                }
+                case HAIR_BACK -> {
+                    // Positive xRot trails back-hair toward +Z, preventing neck clipping on look-down or sprint.
+                    float lookDownGuard = Math.max(0f, headPitch) * 0.62f;
+                    rx = Mth.clamp(lookDownGuard + speed * 0.22f + Math.max(0f, fall) * 0.28f + surge * 0.09f
+                            + (Mth.sin(t * 1.12f) + 1f) * 0.020f, 0f, 0.42f);
+                    ry = Mth.clamp(-turnRad * 0.18f, -0.18f, 0.18f);
+                    rz = Mth.clamp(-turnRad * 0.14f + Mth.cos(t * 0.88f) * (0.016f + speed * 0.025f), -0.16f, 0.16f);
+                }
+                case AHOGE -> {
+                    rx = Mth.clamp(speed * 0.20f + fall * 0.26f + Mth.sin(t * 1.85f) * 0.055f, -0.22f, 0.28f);
+                    rz = Mth.clamp(-turnRad * 0.18f + Mth.cos(t * 1.55f) * 0.045f, -0.20f, 0.20f);
+                }
+                case SKIRT_FRONT -> {
+                    // Dynamically clear forward-swinging or seated thighs (leg.xRot < 0 means forward in PlayerModel).
+                    float fwdLeg = Math.min(0f, Math.min(model.rightLeg.xRot, model.leftLeg.xRot));
+                    rx = Mth.clamp(fwdLeg * 0.82f - speed * 0.07f - Math.max(0f, fall) * 0.08f
+                            - (Mth.sin(t * 1.05f) + 1f) * 0.008f, -1.32f, 0f);
+                }
+                case SKIRT_BACK -> {
+                    // Dynamically clear backward-swinging thighs (leg.xRot > 0) and trail backward during motion.
+                    float backLeg = Math.max(0f, Math.max(model.rightLeg.xRot, model.leftLeg.xRot));
+                    rx = Mth.clamp(backLeg * 0.76f + speed * 0.14f + Math.max(0f, fall) * 0.15f
+                            + (Mth.sin(t * 1.05f + 0.8f) + 1f) * 0.012f, 0f, 0.95f);
+                }
+                case SKIRT_LEFT -> {
+                    float stride = Math.abs(model.leftLeg.xRot) * 0.12f + Math.max(0f, -model.leftLeg.zRot);
+                    rz = Mth.clamp(-(stride + speed * 0.08f + Math.max(0f, fall) * 0.10f
+                            + (Mth.sin(t * 0.96f) + 1f) * 0.010f), -0.45f, 0f);
+                }
+                case SKIRT_RIGHT -> {
+                    float stride = Math.abs(model.rightLeg.xRot) * 0.12f + Math.max(0f, model.rightLeg.zRot);
+                    rz = Mth.clamp(stride + speed * 0.08f + Math.max(0f, fall) * 0.10f
+                            + (Mth.sin(t * 0.96f + 0.5f) + 1f) * 0.010f, 0f, 0.45f);
+                }
+                case CAPE_BACK -> {
+                    rx = Mth.clamp(0.03f + speed * 0.36f + Math.max(0f, fall) * 0.38f + surge * 0.16f
+                            + (Mth.sin(t * 1.18f) + 1f) * 0.028f, 0.02f, 0.62f);
+                    ry = Mth.clamp(-turnRad * 0.22f, -0.22f, 0.22f);
+                    rz = Mth.clamp(-turnRad * 0.16f + Mth.cos(t * 0.94f) * (0.022f + speed * 0.035f), -0.20f, 0.20f);
+                }
+                case RIBBON_L -> {
+                    rx = Mth.clamp(-speed * 0.15f - Math.max(0f, fall) * 0.14f
+                            + Mth.sin(t * 1.42f) * 0.035f, -0.32f, 0.06f);
+                    rz = Mth.clamp(-(0.02f + speed * 0.08f + Mth.cos(t * 1.22f) * 0.028f), -0.24f, 0.02f);
+                }
+                case RIBBON_R -> {
+                    rx = Mth.clamp(-speed * 0.15f - Math.max(0f, fall) * 0.14f
+                            + Mth.sin(t * 1.42f + 0.65f) * 0.035f, -0.32f, 0.06f);
+                    rz = Mth.clamp(0.02f + speed * 0.08f + Mth.cos(t * 1.22f + 0.65f) * 0.028f, -0.02f, 0.24f);
+                }
+            }
+            return new Quaternionf().rotationZYX(rz, ry, rx);
+        }
     }
 
     private record Face(float[] vertices, float nx, float ny, float nz) {
         void emit(PoseStack.Pose pose, VertexConsumer out, int light, int overlay, int color) {
             for (int i = 0; i < vertices.length; i += 5) {
-                out.addVertex(pose, vertices[i], vertices[i+1], vertices[i+2]).setColor(color)
-                        .setUv(vertices[i+3], vertices[i+4]).setOverlay(overlay).setLight(light)
+                out.addVertex(pose, vertices[i], vertices[i + 1], vertices[i + 2]).setColor(color)
+                        .setUv(vertices[i + 3], vertices[i + 4]).setOverlay(overlay).setLight(light)
                         .setNormal(pose, nx, ny, nz);
             }
         }
     }
 
-    private record Part(Joint joint, Vector3f pivot, Vector3f grip, Map<Detail, List<Face>> faces) {
-        void drawFaces(NpcModel model, PoseStack.Pose pose, VertexConsumer out, int light, int overlay, int color) {
-            for (var batch : faces.entrySet()) {
-                boolean draw = switch (batch.getKey()) {
-                    case BODY -> true;
-                    case EYES_OPEN -> !model.storyEyesClosed();
-                    case EYES_CLOSED -> model.storyEyesClosed();
-                    case SMILE_LID -> model.storyExpression() == 1 && !model.storyEyesClosed();
-                    case MOUTH_REST -> model.storyExpression() == 0;
-                    case MOUTH_SMILE -> model.storyExpression() == 1;
-                    case MOUTH_ANGRY -> model.storyExpression() == 2;
-                    case BACK_SWORD -> !model.storyUsesAcaSword();
-                    case HIDDEN -> false;
-                };
-                if (draw) for (var face : batch.getValue()) face.emit(pose, out, light, overlay, color);
+    private record SecondaryPart(SwayKind sway, Vector3f relPivot, Map<Detail, List<Face>> faces) {
+        void draw(NpcModel model, PoseStack poses, VertexConsumer out, int light, int overlay, int color) {
+            if (model.storySwayEnabled() && !model.storySuspended()) {
+                poses.pushPose();
+                poses.translate(relPivot.x, relPivot.y, relPivot.z);
+                poses.mulPose(sway.rotation(model));
+                poses.translate(-relPivot.x, -relPivot.y, -relPivot.z);
+                emitBatches(faces, model, poses.last(), out, light, overlay, color);
+                poses.popPose();
+            } else {
+                emitBatches(faces, model, poses.last(), out, light, overlay, color);
+            }
+        }
+    }
+
+    private record Part(Joint joint, Vector3f pivot, Vector3f grip, Map<Detail, List<Face>> faces,
+                        List<SecondaryPart> secondaries) {
+        void drawFaces(NpcModel model, PoseStack poses, VertexConsumer out, int light, int overlay, int color) {
+            emitBatches(faces, model, poses.last(), out, light, overlay, color);
+            for (var sec : secondaries) {
+                sec.draw(model, poses, out, light, overlay, color);
+            }
+        }
+    }
+
+    private static void emitBatches(Map<Detail, List<Face>> batches, NpcModel model, PoseStack.Pose pose,
+                                    VertexConsumer out, int light, int overlay, int color) {
+        for (var batch : batches.entrySet()) {
+            Detail detail = batch.getKey();
+            if (!detail.visible(model)) continue;
+            int batchLight = detail.emissive ? EMISSIVE_LIGHT : light;
+            for (var face : batch.getValue()) {
+                face.emit(pose, out, batchLight, overlay, color);
             }
         }
     }
@@ -114,6 +308,10 @@ final class StoryYsmMesh {
     }
 
     static StoryYsmMesh bake(String role, String geometry) {
+        return bake(role, geometry, false);
+    }
+
+    static StoryYsmMesh bake(String role, String geometry, boolean legacyFormat) {
         var raw = KeyFramesAdapter.GEO_GSON.fromJson(geometry, Model.class);
         var baked = BakedModelFactory.DEFAULT_FACTORY.constructGeoModel(GeometryTree.fromModel(raw));
         var anchors = new HashMap<String, Vector3f>();
@@ -130,14 +328,18 @@ final class StoryYsmMesh {
                 String hand = joint == Joint.RIGHT_ARM ? "RightHandLocator" : "LeftHandLocator";
                 grip = project(requiredPivot(anchors, hand), scale).sub(pivot);
             }
-            parts.put(joint, new Part(joint, pivot, grip, new EnumMap<>(Detail.class)));
+            parts.put(joint, new Part(joint, pivot, grip, new EnumMap<>(Detail.class), new ArrayList<>()));
         }
         for (var root : baked.topLevelBones()) {
-            collect(role, root, new PoseStack(), parts.get(Joint.BODY), Detail.BODY, parts, scale);
+            collect(role, root, new PoseStack(), parts.get(Joint.BODY), null, Detail.BODY,
+                    parts, anchors, scale, legacyFormat);
         }
         // The original scabbard and hilt share a pivot. Move both to the
         // model's own belt instead of leaving them beside the wider vanilla hip.
-        var sheath = project(requiredPivot(anchors, "LeftWaistLocator"), scale).sub(parts.get(Joint.BODY).pivot());
+        var waistAnchor = anchors.get("LeftWaistLocator");
+        var sheath = waistAnchor != null
+                ? project(waistAnchor, scale).sub(parts.get(Joint.BODY).pivot())
+                : new Vector3f(SHEATH_X, SHEATH_Y, 0f);
         return new StoryYsmMesh(parts, sheath);
     }
 
@@ -161,17 +363,40 @@ final class StoryYsmMesh {
         return new Vector3f(-p.x * scale, PLAYER_FOOT - p.y * scale, p.z * scale);
     }
 
-    private static void collect(String role, GeoBone bone, PoseStack stack, Part parent, Detail inherited,
-                                Map<Joint, Part> parts, float scale) {
+    private static void collect(String role, GeoBone bone, PoseStack stack, Part parentJoint,
+                                SecondaryPart activeSecondary, Detail inherited,
+                                Map<Joint, Part> parts, Map<String, Vector3f> anchors,
+                                float scale, boolean legacyFormat) {
         if (bone.isHidden() || Boolean.TRUE.equals(bone.shouldNeverRender())) return;
-        var detail = Detail.of(role, bone.getName(), inherited);
+        var detail = Detail.of(role, bone.getName(), inherited, legacyFormat);
         if (detail == Detail.HIDDEN) return;
-        var target = parent;
-        for (Joint joint : Joint.values()) if (joint.bone.equals(bone.getName())) target = parts.get(joint);
+
+        var targetJoint = parentJoint;
+        var targetSecondary = activeSecondary;
+        for (Joint joint : Joint.values()) {
+            if (joint.bone.equals(bone.getName())) {
+                targetJoint = parts.get(joint);
+                targetSecondary = null;
+                break;
+            }
+        }
+        if (targetSecondary == null) {
+            SwayKind sway = SwayKind.classify(targetJoint.joint(), bone.getName());
+            if (sway != null) {
+                var rawAnchor = anchors.get(bone.getName());
+                if (rawAnchor != null) {
+                    var relPivot = project(rawAnchor, scale).sub(targetJoint.pivot());
+                    targetSecondary = new SecondaryPart(sway, relPivot, new EnumMap<>(Detail.class));
+                    targetJoint.secondaries().add(targetSecondary);
+                }
+            }
+        }
+
         stack.pushPose();
         RenderUtil.prepMatrixForBone(stack, bone);
         if (!bone.getCubes().isEmpty()) {
-            var faces = target.faces().computeIfAbsent(detail, key -> new ArrayList<>());
+            var faceMap = targetSecondary != null ? targetSecondary.faces() : targetJoint.faces();
+            var faces = faceMap.computeIfAbsent(detail, key -> new ArrayList<>());
             for (var cube : bone.getCubes()) {
                 stack.pushPose();
                 RenderUtil.translateToPivotPoint(stack, cube);
@@ -186,9 +411,11 @@ final class StoryYsmMesh {
                     int i = 0;
                     for (var vertex : quad.vertices()) {
                         var position = transform.pose().transformPosition(vertex.position(), new Vector3f());
-                        var local = project(position, scale).sub(target.pivot());
-                        if (detail == Detail.EYES_CLOSED) local.z -= .315f / 16 * scale;
-                        if (detail == Detail.SMILE_LID) local.z -= .32f / 16 * scale;
+                        var local = project(position, scale).sub(targetJoint.pivot());
+                        if (legacyFormat) {
+                            if (detail == Detail.EYES_CLOSED) local.z -= .315f / 16 * scale;
+                            if (detail == Detail.SMILE_LID) local.z -= .32f / 16 * scale;
+                        }
                         vertices[i++] = local.x;
                         vertices[i++] = local.y;
                         vertices[i++] = local.z;
@@ -200,7 +427,9 @@ final class StoryYsmMesh {
                 stack.popPose();
             }
         }
-        for (var child : bone.getChildBones()) collect(role, child, stack, target, detail, parts, scale);
+        for (var child : bone.getChildBones()) {
+            collect(role, child, stack, targetJoint, targetSecondary, detail, parts, anchors, scale, legacyFormat);
+        }
         stack.popPose();
     }
 
@@ -259,7 +488,7 @@ final class StoryYsmMesh {
             if (!part.joint().part(model).visible) continue;
             poses.pushPose();
             poseFor(model, part).apply(poses);
-            part.drawFaces(model, poses.last(), out, light, overlay, color);
+            part.drawFaces(model, poses, out, light, overlay, color);
             poses.popPose();
         }
     }

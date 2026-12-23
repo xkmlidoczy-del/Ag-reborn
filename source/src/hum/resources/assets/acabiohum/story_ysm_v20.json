@@ -1,0 +1,9 @@
+{
+  "version": "v20",
+  "models": {
+    "mikoto": {
+      "model": "413978a99c9807b50e2aedd8e205ab2d72231342b6d18f7c5ce9d0f3b441b68f",
+      "texture": "68f1ce89f3efe41d9fd49d12967dc54c659d963fb24f2a21177e3c1d078c4584"
+    }
+  }
+}

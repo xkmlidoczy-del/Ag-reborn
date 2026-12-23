@@ -27,6 +27,8 @@ public final class PresentationConfig {
     private static final ModConfigSpec.BooleanValue SKY_ATMOSPHERE_FX;
     private static final ModConfigSpec.BooleanValue POST_BLOOM;
     private static final ModConfigSpec.BooleanValue SCREEN_REFRACTION;
+    private static final ModConfigSpec.BooleanValue STORY_YSM_GLOW;
+    private static final ModConfigSpec.BooleanValue STORY_YSM_SECONDARY_SWAY;
 
     private static final ModConfigSpec COMMON_SPEC;
     private static final ModConfigSpec.EnumValue<WorldPresenceMode> WORLD_PRESENCE_MODE;
@@ -44,6 +46,10 @@ public final class PresentationConfig {
                 .define("postBloom", true);
         SCREEN_REFRACTION = builder.comment("Enable true screen-space spatial refraction when Iris is inactive and quality != LOW.")
                 .define("screenRefraction", true);
+        STORY_YSM_GLOW = builder.comment("Enable controlled self-emissive ysmGlow channels on v20 Story YSM appearances.")
+                .define("storyYsmGlow", true);
+        STORY_YSM_SECONDARY_SWAY = builder.comment("Enable lightweight secondary inertia sway for hair, skirts, ribbons and capes on Story YSM appearances.")
+                .define("storyYsmSecondarySway", true);
         SPEC = builder.build();
 
         var common = new ModConfigSpec.Builder();
@@ -75,6 +81,14 @@ public final class PresentationConfig {
 
     public static boolean screenRefraction() {
         return !SPEC.isLoaded() || SCREEN_REFRACTION.get();
+    }
+
+    public static boolean storyYsmGlow() {
+        return !SPEC.isLoaded() || STORY_YSM_GLOW.get();
+    }
+
+    public static boolean storyYsmSecondarySway() {
+        return !SPEC.isLoaded() || STORY_YSM_SECONDARY_SWAY.get();
     }
 
     public static WorldPresenceMode worldPresenceMode() {
