@@ -301,10 +301,12 @@ final class StoryYsmMesh {
 
     private final Map<Joint, Part> parts;
     private final Vector3f sheath;
+    private final boolean legacyFormat;
 
-    private StoryYsmMesh(Map<Joint, Part> parts, Vector3f sheath) {
+    private StoryYsmMesh(Map<Joint, Part> parts, Vector3f sheath, boolean legacyFormat) {
         this.parts = parts;
         this.sheath = sheath;
+        this.legacyFormat = legacyFormat;
     }
 
     static StoryYsmMesh bake(String role, String geometry) {
@@ -340,7 +342,7 @@ final class StoryYsmMesh {
         var sheath = waistAnchor != null
                 ? project(waistAnchor, scale).sub(parts.get(Joint.BODY).pivot())
                 : new Vector3f(SHEATH_X, SHEATH_Y, 0f);
-        return new StoryYsmMesh(parts, sheath);
+        return new StoryYsmMesh(parts, sheath, legacyFormat);
     }
 
     private static Vector3f requiredPivot(Map<String, Vector3f> pivots, String bone) {
@@ -433,7 +435,7 @@ final class StoryYsmMesh {
         stack.popPose();
     }
 
-    private static JointPose poseFor(NpcModel model, Part part) {
+    private JointPose poseFor(NpcModel model, Part part) {
         var joint = part.joint().part(model);
         var base = new Vector3f(joint.x / 16f, joint.y / 16f, joint.z / 16f);
         var rest = joint.getInitialPose();
@@ -444,7 +446,13 @@ final class StoryYsmMesh {
             new Quaternionf().rotationZYX(model.body.zRot, model.body.yRot, model.body.xRot).transform(offset);
         }
         var position = new Vector3f(base).add(offset);
-        var rotation = new Quaternionf().rotationZYX(joint.zRot, joint.yRot, joint.xRot);
+        float zRot = joint.zRot;
+        if (!legacyFormat && (part.joint() == Joint.RIGHT_ARM || part.joint() == Joint.LEFT_ARM)) {
+            // Natural anime A-stance clearance (~7.5 deg outward) so v20 sculpted sleeves/hands rest cleanly outside 3D skirts/robes.
+            float aStance = 0.13f * (1f - Mth.clamp(model.storyCastPower(), 0f, 1f));
+            zRot += Math.copySign(aStance, -part.pivot().x);
+        }
+        var rotation = new Quaternionf().rotationZYX(zRot, joint.yRot, joint.xRot);
         if (part.grip() != null) {
             float weight = model.storyGripWeight(part.joint() == Joint.RIGHT_ARM);
             if (weight > 0) {
