@@ -414,6 +414,7 @@ public final class EncounterDomainManager extends SavedData {
                 (lvl, ctx, broken, remaining, caster) -> {
                     if (CombatDomainContext.ROLE_MAIN_PILLAR.equals(broken.role())) {
                         ApexArtsManager.dispelCasterPhenomena(lvl, domain.casterId);
+                        WorldEffects.get(lvl).collapseOwnerLeases(lvl, domain.casterId);
                         beginRestore(lvl, domain, lvl.getGameTime());
                         syncPlayers(lvl, true);
                     } else if (remaining <= 0) {
@@ -594,6 +595,7 @@ public final class EncounterDomainManager extends SavedData {
                         if (CombatDomainContext.ROLE_MAIN_PILLAR.equals(broken.role()) || remaining <= 0) {
                             if (CombatDomainContext.ROLE_MAIN_PILLAR.equals(broken.role())) {
                                 ApexArtsManager.dispelCasterPhenomena(lvl, d.casterId);
+                                WorldEffects.get(lvl).collapseOwnerLeases(lvl, d.casterId);
                             }
                             beginRestore(lvl, d, lvl.getGameTime());
                             syncPlayers(lvl, true);

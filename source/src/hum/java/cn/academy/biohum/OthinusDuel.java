@@ -207,7 +207,10 @@ final class OthinusDuel {
                     warnLine(level,start,stop,ParticleTypes.END_ROD);
                     level.playSound(null,npc.getX(),npc.getY(),npc.getZ(),SoundEvents.RESPAWN_ANCHOR_CHARGE,
                             SoundSource.HOSTILE,1.4f,1.5f);
-                    Payloads.cue(npc,"gungnir",Payloads.Cue.WINDUP,start,end,1.5f);
+                    int lockRemaining=Math.max(1,SPEAR_IMPACT_AGE-(int)age);
+                    LivingEntity lockedVictim=state.subjectEntity(level);
+                    Payloads.cue(npc,"gungnir",Payloads.Cue.WINDUP,start,stop,1.5f,
+                            lockRemaining,lockedVictim==null?null:lockedVictim.getUUID());
                 }else if(age%2==0){
                     Vec3 stop=SkillTrajectory.surface(level,start,end).position();
                     warnLine(level,start,stop,ParticleTypes.ELECTRIC_SPARK);
@@ -267,8 +270,9 @@ final class OthinusDuel {
                     level.playSound(null,warnStop.x,warnStop.y,warnStop.z,SoundEvents.CROSSBOW_LOADING_END.value(),
                             SoundSource.HOSTILE,1.0f,1.35f);
                 }
+                int lockRemaining=Math.max(1,launch-(int)age);
                 Payloads.cue(level,caster,skill,cast,Payloads.Cue.WINDUP,lockedFrom,warnStop,
-                        cursor==9?1.5f:0.9f,cursor,subject,rank);
+                        cursor==9?1.5f:0.9f,lockRemaining,subject,rank);
             }
             if(age<launch)return true;
 

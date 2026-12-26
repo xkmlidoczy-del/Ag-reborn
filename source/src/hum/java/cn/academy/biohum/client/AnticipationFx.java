@@ -17,54 +17,83 @@ final class AnticipationFx {
 
     static void draw(Payloads.SkillCue cue, Skills.Skill skill, CastMotion.Style style, HumNpc caster,
                      MultiBufferSource buffers, PoseStack.Pose pose, Vec3 camera, float partial, float age, int detail) {
-        if (age < 0 || age >= cue.step()) return;
-        float progress = age / cue.step();
+        int duration = cue.step() > 0 ? cue.step() : 6;
+        if (age < 0 || age >= duration) return;
+        float progress = age / duration;
+        float remaining = duration - age;
         float rise = Mth.clamp(progress * 1.8f, 0, 1);
         rise = rise * rise * (3 - 2 * rise);
-        float opacity = rise * Math.min(1f, (cue.step() - age) * .72f);
+        float lock = Mth.clamp(Math.max((progress - 0.55f) / 0.45f, remaining <= 6f ? (6f - remaining) / 6f : 0f), 0f, 1f);
+        float opacity = rise * Math.min(1f, (duration - age) * .72f);
         Vec3 at = cue.from().subtract(camera);
+        Vec3 target = cue.to().subtract(camera);
         Vec3 heading = NORTH;
+        boolean hasLine = cue.from().distanceToSqr(cue.to()) > .50;
         if (caster != null && caster.technique().equals(skill.id()) && caster.techniqueStarted() == cue.started()) {
             float sample = caster.motionTick(caster.signatureAge() + partial);
             at = CastMotion.world(caster, skill, CastMotion.aimed(caster, skill, sample), caster.castYaw())
                     .add(caster.getPosition(partial).subtract(caster.position())).subtract(camera);
             heading = Vec3.directionFromRotation(caster.castPitch(), caster.castYaw());
+        } else if (hasLine) {
+            Vec3 delta = target.subtract(at);
+            if (delta.lengthSqr() > 1.0e-6) heading = delta.normalize();
         }
         double visibility = Mth.clamp((at.length() - .48) * .80, 0, 1);
         opacity *= (float)visibility;
         if (opacity < .02f) return;
         float weight = Mth.clamp(.16f + .055f * cue.tier() + style.scale() * .10f, .25f, .88f);
         var shell = buffers.getBuffer(BioGrandMaterial.DARK_SHEATH);
-        int dark = shade(style.tint()), vivid = style.accent(), core = style.core();
-        boolean aimedPoint = cue.from().distanceToSqr(cue.to()) > .50 && skill.target() == Skills.Target.POINT;
+        int dark = shade(style.tint());
+        int vivid = lock > 0.01f ? lerpRgb(style.accent(), 0xff6b52, lock * 0.80f) : style.accent();
+        int core = lock > 0.01f ? lerpRgb(style.core(), 0xfff5ec, lock * 0.75f) : style.core();
+        boolean aimedPoint = hasLine && skill.target() == Skills.Target.POINT;
         if (aimedPoint && cue.to().distanceToSqr(camera) < 55 * 55) {
-            pointBracket(shell, pose, cue.to().subtract(camera), weight, rise, opacity, dark, vivid);
+            pointBracket(shell, pose, target, weight, rise, lock, opacity, dark, vivid);
         }
 
+        boolean isRail = skill.id().equals("railgun");
         switch (skill.shape()) {
-            case BEAM -> rails(shell, pose, at, heading, weight, rise, opacity, dark, vivid, core, detail);
+            case BEAM -> {
+                rails(shell, pose, at, heading, weight, rise, lock, opacity, dark, vivid, core, detail);
+                if (hasLine) {
+                    double lockWidth = Math.max(.014, weight * (.072 - .042 * lock));
+                    ContactFx.shard(shell, pose, at, target, lockWidth, vivid, core,
+                            Mth.clamp(opacity * (0.48f + 0.50f * lock), 0f, 1f));
+                }
+            }
             case SIGIL, FIELD, GUARD -> facets(shell, pose, at, heading, weight, progress, opacity, dark, vivid, core,
                     skill.shape() == Skills.Shape.GUARD);
-            default -> gather(shell, pose, at, heading, weight, rise, opacity * (style.quiet() ? .50f : .85f),
-                    dark, vivid, core, cue.skill().hashCode());
+            default -> {
+                if (isRail) {
+                    rails(shell, pose, at, heading, weight * 1.15f, rise, lock, opacity, dark, vivid, core, detail);
+                    if (hasLine) {
+                        double lockWidth = Math.max(.016, weight * (.082 - .048 * lock));
+                        ContactFx.shard(shell, pose, at, target, lockWidth, vivid, core,
+                                Mth.clamp(opacity * (0.55f + 0.45f * lock), 0f, 1f));
+                    }
+                } else {
+                    gather(shell, pose, at, heading, weight, rise, opacity * (style.quiet() ? .50f : .85f),
+                            dark, vivid, core, cue.skill().hashCode());
+                }
+            }
         }
     }
 
     private static void rails(VertexConsumer mesh, PoseStack.Pose pose, Vec3 from, Vec3 axis, float weight,
-                              float rise, float alpha, int dark, int vivid, int core, int detail) {
+                              float rise, float lock, float alpha, int dark, int vivid, int core, int detail) {
         var side = GrandMeshKit.orthoA(axis);
         var up = axis.cross(side);
-        double length = weight * (1.75 + .95 * rise);
-        double open = weight * (.63 - .33 * rise);
+        double length = weight * (1.75 + .95 * rise + .35 * lock);
+        double open = weight * Math.max(.14, .63 - .33 * rise - .18 * lock);
         var a = from.add(axis.scale(weight * .24));
         var b = a.add(axis.scale(length));
         for (int sign : new int[]{-1, 1}) {
             var rim = side.scale(open * sign).add(up.scale(weight * .09));
             var outside = a.add(rim.scale(1.30));
             var middle = a.lerp(b, .44).add(rim);
-            var tip = b.add(rim.scale(.43));
-            ContactFx.shard(mesh, pose, outside, middle, weight * .055, dark, vivid, alpha * .84f);
-            ContactFx.shard(mesh, pose, middle, tip, weight * .045, vivid, core, alpha * .92f);
+            var tip = b.add(rim.scale(Math.max(.18, .43 - .20 * lock)));
+            ContactFx.shard(mesh, pose, outside, middle, weight * (.055 - .012 * lock), dark, vivid, alpha * .84f);
+            ContactFx.shard(mesh, pose, middle, tip, weight * (.045 - .010 * lock), vivid, core, Math.min(1f, alpha * (.92f + .08f * lock)));
             if (detail > 0)
                 ContactFx.shard(mesh, pose, middle.add(up.scale(weight * .35)), tip, weight * .021, dark, vivid, alpha * .63f);
         }
@@ -104,16 +133,27 @@ final class AnticipationFx {
     }
 
     private static void pointBracket(VertexConsumer mesh, PoseStack.Pose pose, Vec3 point, float scale,
-                                     float rise, float alpha, int dark, int vivid) {
+                                     float rise, float lock, float alpha, int dark, int vivid) {
         Vec3 at = point.add(0, .065, 0);
-        double r = Math.max(.28, scale * (.94 - rise * .36));
+        double r = Math.max(.20, scale * (.94 - rise * .36 - lock * .22));
         for (int i = 0; i < 4; i++) {
             double theta = Math.PI * .25 + i * Math.PI * .5;
             Vec3 radial = new Vec3(Math.cos(theta), 0, Math.sin(theta));
             var head = at.add(radial.scale(r));
-            var tail = head.add(UP.scale(scale * .055)).add(radial.scale(scale * .36));
-            ContactFx.shard(mesh, pose, tail, head, scale * .063, dark, vivid, alpha * .82f);
+            var tail = head.add(UP.scale(scale * .055)).add(radial.scale(scale * (.36 - .10 * lock)));
+            ContactFx.shard(mesh, pose, tail, head, scale * (.063 - .014 * lock), dark, vivid,
+                    Math.min(1f, alpha * (.82f + .18f * lock)));
         }
+    }
+
+    private static int lerpRgb(int a, int b, float t) {
+        float k = Mth.clamp(t, 0f, 1f);
+        int ar = (a >>> 16) & 255, ag = (a >>> 8) & 255, ab = a & 255;
+        int br = (b >>> 16) & 255, bg = (b >>> 8) & 255, bb = b & 255;
+        int r = Math.round(ar + (br - ar) * k);
+        int g = Math.round(ag + (bg - ag) * k);
+        int bl = Math.round(ab + (bb - ab) * k);
+        return (r << 16) | (g << 8) | bl;
     }
 
     private static int shade(int rgb) {

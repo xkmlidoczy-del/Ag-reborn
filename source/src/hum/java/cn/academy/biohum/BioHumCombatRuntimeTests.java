@@ -2,6 +2,8 @@ package cn.academy.biohum;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -12,16 +14,21 @@ import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.GameTestHooks;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -430,6 +437,156 @@ public final class BioHumCombatRuntimeTests {
             h.succeed();
         } finally {
             PresentationConfig.setWorldPresenceModeOverride(null);
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum08", timeoutTicks = 60)
+    public static void domain_core_relay_dedup_and_break_stagger(GameTestHelper h) {
+        RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
+        var scene = new TrackedScene(h);
+        UUID domainId = UUID.randomUUID();
+        try {
+            HumNpc caster = scene.npc("mikoto", "ot03", 0, 0);
+            caster.setShield(0f);
+            Husk attacker = scene.husk(3, 0, 500f);
+            Vec3 corePos = scene.origin.add(4, 0, 0);
+            var spec = new CombatDomainContext.CoreSpec(
+                    CombatDomainContext.ROLE_RESONANCE_CORE, "测试共鸣核",
+                    corePos, 1.6f, 2.5f, 20f, Blocks.AMETHYST_BLOCK.defaultBlockState(), 0xCC66FF);
+            var ctx = CombatDomainContext.registerDomain(
+                    scene.world, domainId, caster.getUUID(), CombatDomainContext.KIND_GENERIC, "测试领域",
+                    scene.origin, scene.origin, scene.origin.add(0, 2, 0),
+                    14, BossEvent.BossBarColor.PINK, 0xCC66FF, List.of(spec), 0L, null);
+
+            h.assertTrue(ctx.liveCoreCount() == 1, "expected 1 live core");
+            UUID coreEntityId = ctx.coreEntityIds().getFirst();
+            Entity coreEnt = scene.world.getEntity(coreEntityId);
+            h.assertTrue(coreEnt != null && CombatDomainContext.isCoreEntity(coreEnt), "core entity spawned and tagged");
+
+            float hpBefore = caster.getHealth();
+            coreEnt.hurt(scene.world.damageSources().mobAttack(attacker), 8f);
+            float afterFirst = caster.getHealth();
+            float lostFirst = hpBefore - afterFirst;
+            h.assertTrue(lostFirst > 0.1f && lostFirst <= 8f * CombatDomainContext.CORE_DAMAGE_RELAY_RATIO + 0.05f,
+                    "first hit must relay ~70% damage to caster, lost=" + lostFirst);
+
+            // Second immediate hit within 8-tick relay cooldown from same attacker must be deduplicated
+            coreEnt.hurt(scene.world.damageSources().mobAttack(attacker), 8f);
+            float afterSecond = caster.getHealth();
+            h.assertTrue(Math.abs(afterSecond - afterFirst) < 0.001f,
+                    "second hit within 8t must not double-dip caster HP: before=" + afterFirst + " after=" + afterSecond);
+
+            // Final hit breaks the core and triggers 80t vulnerable stagger (+25%)
+            coreEnt.hurt(scene.world.damageSources().mobAttack(attacker), 10f);
+            h.assertTrue(CombatDomainContext.isVulnerable(caster), "breaking core must trigger vulnerable stagger");
+            h.assertTrue(Math.abs(CombatDomainContext.vulnerableDamageMultiplier(caster) - 1.25f) < 1e-4f,
+                    "vulnerable damage multiplier must be 1.25f");
+            h.assertTrue(scene.world.getEntity(coreEntityId) == null || scene.world.getEntity(coreEntityId).isRemoved(),
+                    "broken core entity must be discarded");
+            h.succeed();
+        } finally {
+            CombatDomainContext.onDomainEnding(scene.world, domainId);
+            scene.close();
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum09", timeoutTicks = 40)
+    public static void domain_los_ignores_low_slab(GameTestHelper h) {
+        try (var scene = new TrackedScene(h)) {
+            BlockPos slabRel = new BlockPos(24, 2, 24);
+            h.setBlock(slabRel, Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM));
+            Vec3 from = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(22, 2, 24))).add(0, 0.35, 0);
+            Vec3 to = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(26, 2, 24))).add(0, 0.35, 0);
+            h.assertTrue(CloseCombat.terrainSurface(scene.world, from, to).block() == null,
+                    "bottom slab (< 0.6 blocks) must not block CloseCombat.terrainSurface LOS");
+
+            h.setBlock(slabRel, Blocks.STONE.defaultBlockState());
+            h.assertTrue(CloseCombat.terrainSurface(scene.world, from, to).block() != null,
+                    "full stone block must block CloseCombat.terrainSurface LOS");
+            h.succeed();
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum10", timeoutTicks = 40)
+    public static void aleister_walkby_stays_peaceful(GameTestHelper h) {
+        try (var scene = new TrackedScene(h)) {
+            HumNpc aleister = scene.npc("aleister", HumNpc.SUSPENDED_PHASE, 0, 0);
+            var passerby = FakePlayerFactory.get(scene.world, new GameProfile(UUID.randomUUID(), "PeacefulWalker"));
+            passerby.moveTo(scene.origin.x + 8, scene.origin.y, scene.origin.z, 0f, 0f);
+
+            h.assertTrue(aleister.getTarget() == null && aleister.lastHurtGameTime == 0L,
+                    "aleister starts out of combat");
+            WindowlessBuilding.tickAcademyChamber(new LevelTickEvent.Post(() -> true, scene.world));
+            h.assertTrue(CombatDomainContext.activeContext(aleister) == null,
+                    "peaceful walk-by must not spawn an active aleister_windowless boss context");
+            h.succeed();
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum11", timeoutTicks = 60)
+    public static void attack_token_cap_and_release(GameTestHelper h) {
+        RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
+        try (var scene = new TrackedScene(h)) {
+            var target = FakePlayerFactory.get(scene.world, new GameProfile(UUID.randomUUID(), "TokenTarget"));
+            target.moveTo(scene.origin.x, scene.origin.y, scene.origin.z, 0f, 0f);
+            HumNpc a = scene.npc("mikoto", "ot03", 10, 0);
+            HumNpc b = scene.npc("kuroko", "ot08", -10, 0);
+            HumNpc c = scene.npc("misaka_10032", "ot03", 0, 10);
+            long now = scene.world.getGameTime();
+            try {
+                CombatTactics.choose(a, target);
+                CombatTactics.choose(b, target);
+                CombatTactics.choose(c, target);
+                int held = (CombatTactics.hasActiveAttackToken(a, target, now) ? 1 : 0)
+                        + (CombatTactics.hasActiveAttackToken(b, target, now) ? 1 : 0)
+                        + (CombatTactics.hasActiveAttackToken(c, target, now) ? 1 : 0);
+                h.assertTrue(held <= 2, "at most 2 concurrent attackers may hold tokens against one player, got " + held);
+                if (held == 2) {
+                    HumNpc holder = CombatTactics.hasActiveAttackToken(a, target, now) ? a : b;
+                    CombatTactics.releaseAttackToken(holder);
+                    h.assertTrue(!CombatTactics.hasActiveAttackToken(holder, target, now),
+                            "releaseAttackToken must release the attacker's token cleanly");
+                }
+                h.succeed();
+            } finally {
+                CombatTactics.releaseAttackToken(a);
+                CombatTactics.releaseAttackToken(b);
+                CombatTactics.releaseAttackToken(c);
+            }
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum12", timeoutTicks = 90)
+    public static void poise_idle_regen_after_40t(GameTestHelper h) {
+        RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
+        var scene = new TrackedScene(h);
+        try {
+            HumNpc mikoto = scene.npc("mikoto", "ot03", 0, 0);
+            mikoto.setShield(0f);
+            Husk attacker = scene.husk(3, 0, 500f);
+            float maxPoise = mikoto.maxPoise();
+            mikoto.hurt(scene.world.damageSources().mobAttack(attacker), 12f);
+            float afterFirst = mikoto.poise;
+            h.assertTrue(afterFirst < maxPoise && afterFirst > 0f,
+                    "initial light hit should reduce poise without full break: poise=" + afterFirst + "/" + maxPoise);
+
+            h.runAfterDelay(45, () -> {
+                try {
+                    // Simulate interceptIncoming overwriting lastHurtGameTime on the hit tick (old bug!)
+                    mikoto.lastHurtGameTime = scene.world.getGameTime();
+                    mikoto.invulnerableTime = 0;
+                    mikoto.hurt(scene.world.damageSources().mobAttack(attacker), 10f);
+                    float afterSecond = mikoto.poise;
+                    h.assertTrue(afterSecond > afterFirst,
+                            "poise must regenerate after >= 40 idle ticks via lastPoiseHitTime: first=" + afterFirst + " second=" + afterSecond);
+                    h.succeed();
+                } finally {
+                    scene.close();
+                }
+            });
+        } catch (Throwable error) {
+            scene.close();
+            throw error;
         }
     }
 }

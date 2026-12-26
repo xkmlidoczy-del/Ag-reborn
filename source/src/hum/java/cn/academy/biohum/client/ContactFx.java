@@ -102,8 +102,12 @@ final class ContactFx {
                 boolean surface = cue.cue()==Payloads.Cue.WALL || cue.cue()==Payloads.Cue.TERRAIN;
                 Vec3 scatter = surface || parry ? axis.reverse() : axis;
                 if (flinch) {
-                    GrandMeshKit.fragmentSpray(buffers, pose, to, scatter, .30 * scale, dark, light,
-                            t, alpha * .80f, seed, 4, GrandMeshKit.FragmentForm.CHIP);
+                    GrandMeshKit.fragmentSpray(buffers, pose, to, scatter, .42 * scale, dark, light,
+                            t, Math.min(1f, alpha * .96f), seed, 6, GrandMeshKit.FragmentForm.CHIP);
+                    spray(layer, pose, to, scatter, 3, .48 * scale, seed, t, alpha * .92f, edge, 0xfff0d4);
+                    BioFlipbookParticles.billboard(buffers, pose, to, Vec3.ZERO,
+                            0.36 * scale * (0.75 + 0.55 * t), t * 2.0f, BioFlipbookParticles.Atlas.STARDUST_GLOW, t,
+                            0xffe8c2, alpha * 0.62f * (1.0f - t * 0.55f), true);
                 } else {
                     double size = (parry ? .46 : form==Form.HEAVY ? .58 : .32) * scale;
                     GrandMeshKit.contactBurst(buffers, pose, to, scatter, size, dark,

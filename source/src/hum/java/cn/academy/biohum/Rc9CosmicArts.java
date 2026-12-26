@@ -140,7 +140,19 @@ public final class Rc9CosmicArts {
                 var src = WorldEffects.Source.of(npc, issuer);
                 for (int i = 0; i < 6; i++) {
                     double ang = i * (Math.PI / 3.0);
-                    Vec3 pPos = CombatSkills.ground(level, center.add(Math.cos(ang) * 4.6, 0, Math.sin(ang) * 4.6));
+                    double cos = Math.cos(ang), sin = Math.sin(ang);
+                    Vec3 pPos = null;
+                    for (double pillarRadius : new double[]{4.6, 5.8, 6.8}) {
+                        Vec3 candidate = CombatSkills.ground(level, center.add(cos * pillarRadius, 0, sin * pillarRadius));
+                        AABB column = new AABB(
+                                candidate.x - 1.75, candidate.y - 0.7, candidate.z - 1.75,
+                                candidate.x + 1.75, candidate.y + 4.3, candidate.z + 1.75);
+                        if (level.getEntitiesOfClass(LivingEntity.class, column, LivingEntity::isAlive).isEmpty()) {
+                            pPos = candidate;
+                            break;
+                        }
+                    }
+                    if (pPos == null) continue;
                     WorldEffects.area(level, src, pPos.add(0, 1.8, 0), 1.4, 2.5,
                             WorldEffects.Change.UPLIFT, scaledPower * 0.25, time);
                 }

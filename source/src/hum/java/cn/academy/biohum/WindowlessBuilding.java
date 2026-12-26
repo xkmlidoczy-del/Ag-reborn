@@ -72,6 +72,12 @@ public final class WindowlessBuilding extends SavedData {
         if(tag.contains("Origin"))data.site=new Site(BlockPos.of(tag.getLong("Origin")),2);
         else if(tag.contains("Seat"))data.site=new Site(BlockPos.of(tag.getLong("Seat")),1);
         data.academyAleisterSpawned=tag.getBoolean("AcademyAleisterSpawned");
+        for (var el : tag.getList("NodeCooldowns", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            var row = (CompoundTag) el;
+            if (row.contains("Pos") && row.contains("Until")) {
+                data.nodeCooldowns.put(BlockPos.of(row.getLong("Pos")), row.getLong("Until"));
+            }
+        }
         return data;
     }
 
@@ -82,6 +88,16 @@ public final class WindowlessBuilding extends SavedData {
             if(!site.old())tag.putLong("Origin",site.origin.asLong());
         }
         if(academyAleisterSpawned)tag.putBoolean("AcademyAleisterSpawned",true);
+        if(!nodeCooldowns.isEmpty()){
+            var list = new net.minecraft.nbt.ListTag();
+            nodeCooldowns.forEach((pos, until) -> {
+                var row = new CompoundTag();
+                row.putLong("Pos", pos.asLong());
+                row.putLong("Until", until);
+                list.add(row);
+            });
+            tag.put("NodeCooldowns", list);
+        }
         return tag;
     }
 
@@ -132,10 +148,10 @@ public final class WindowlessBuilding extends SavedData {
                     n -> n.isAlive() && "aleister".equals(n.characterId)).stream().findFirst().orElse(null);
         }
         if (aleister == null || !aleister.isAlive()) return;
-        boolean playerNearby = level.players().stream().anyMatch(p -> !p.isSpectator()
-                && p.position().distanceToSqr(Vec3.atCenterOf(site.origin)) <= 44 * 44);
-        boolean inCombat = aleister.getTarget() != null && aleister.getTarget().isAlive();
-        if (!inCombat && !playerNearby) return;
+        long now = level.getGameTime();
+        boolean inCombat = (aleister.getTarget() != null && aleister.getTarget().isAlive())
+                || (aleister.lastHurtGameTime > 0 && now - aleister.lastHurtGameTime <= 200L);
+        if (!inCombat) return;
 
         UUID domainId = UUID.nameUUIDFromBytes(("aleister_windowless:" + site.origin.asLong()).getBytes(StandardCharsets.UTF_8));
         if (CombatDomainContext.getByDomainId(level, domainId) != null) return;
@@ -157,7 +173,9 @@ public final class WindowlessBuilding extends SavedData {
         CombatDomainContext.emitBeamParticles(level, brokenPos.add(0, 1.5, 0), chamber,
                 net.minecraft.core.particles.ParticleTypes.END_ROD, 18);
         if (remainingNodes <= 0) {
-            get(level).nodeCooldowns.put(site.origin.immutable(), level.getGameTime() + 1200L);
+            var data = get(level);
+            data.nodeCooldowns.put(site.origin.immutable(), level.getGameTime() + 1200L);
+            data.setDirty();
             // All 3 supply nodes destroyed: release barrier suppression & project Aleister to ground street!
             if (aleister != null && aleister.isAlive() && aleister.suspended()) {
                 aleister.selectPhase("nt18_outside");

@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -39,8 +40,17 @@ public final class ApexShieldPhenomenon {
     public static final String NBT_PATTERN_ZERO_UNTIL = "BioHumPatternZeroUntil";
     private static final String NBT_SPECTACLE_CD = "BioHumSpectacleDefReadyAt";
     private static final String NBT_DODGE_CHARGE = "BioHumUnderstanderDodgeUntil";
+    private static final String NBT_COUNTER_HINT_AT = "BioHumCounterHintAt";
     private static final Map<Projectile, ProjectileIntercept> PROJECTILE_INTERCEPTS =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    static void sendPlayerHint(Entity entity, long now, String text) {
+        if (!(entity instanceof ServerPlayer player)) return;
+        long last = player.getPersistentData().getLong(NBT_COUNTER_HINT_AT);
+        if (now - last < 40L) return;
+        player.getPersistentData().putLong(NBT_COUNTER_HINT_AT, now);
+        player.displayClientMessage(Component.literal(text), true);
+    }
 
     private record ProjectileIntercept(UUID target, long tick, Vec3 motion) {}
 
@@ -218,6 +228,7 @@ public final class ApexShieldPhenomenon {
                             redirectProjectile(pr, defender, sideBlast.subtract(center).normalize(), 1.65);
                         }
                         Payloads.cue(defender, "othinus_bone_bolt_volley", Payloads.Cue.REFLECT, center, sideBlast, 2.8f);
+                        sendPlayerHint(attacker, now, "§c护盾/反射拦截 — 需对应位阶或概念破除");
                         e.setCanceled(true);
                         return true;
                     }
@@ -234,6 +245,7 @@ public final class ApexShieldPhenomenon {
                         }
                         Payloads.cue(defender, "vajra_palm_shock", Payloads.Cue.PARRY, center, center.add(0, 3.0, 0), 3.6f);
                         if (isProj || attackerRank <= 4) {
+                            sendPlayerHint(attacker, now, "§c护盾/反射拦截 — 需对应位阶或概念破除");
                             e.setCanceled(true);
                             return true;
                         }
@@ -275,6 +287,7 @@ public final class ApexShieldPhenomenon {
                             redirectProjectile(pr, defender, groundSnap.subtract(center).normalize(), 1.9);
                         }
                         Payloads.cue(defender, "horus_aeon_refraction", Payloads.Cue.REFLECT, center, groundSnap, 2.2f);
+                        sendPlayerHint(attacker, now, "§c护盾/反射拦截 — 需对应位阶或概念破除");
                         e.setCanceled(true);
                         return true;
                     }
@@ -320,6 +333,7 @@ public final class ApexShieldPhenomenon {
                         if (direct instanceof Projectile pr) pr.discard();
                         Payloads.cue(defender, "holy_right_intercept", Payloads.Cue.PARRY, center,
                                 attacker != null ? attacker.position() : center.add(0, 1.5, 2.0), 2.2f);
+                        sendPlayerHint(attacker, now, "§c护盾/反射拦截 — 需对应位阶或概念破除");
                         e.setCanceled(true);
                         return true;
                     }
@@ -399,6 +413,9 @@ public final class ApexShieldPhenomenon {
             }
             defender.level().playSound(null, at.x, at.y, at.z, SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 0.9f, 1.15f);
             Payloads.cue(defender, cueSkill, Payloads.Cue.CANCEL, at, at, 1.5f);
+            if (e.getSource().getEntity() instanceof ServerPlayer player) {
+                sendPlayerHint(player, now, "§6破盾/失衡！攻击增伤");
+            }
         } else if (absorbed >= Math.max(4.0f, defender.maxShield() * 0.02f)) {
             // Emit crisp tier-appropriate 3D shield/parry visual feedback when significant shield impact occurs
             Payloads.cue(defender, cueSkill, Payloads.Cue.PARRY, at, at,

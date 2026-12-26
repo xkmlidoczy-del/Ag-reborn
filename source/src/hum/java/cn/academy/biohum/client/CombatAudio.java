@@ -60,7 +60,7 @@ public final class CombatAudio {
             case ILLUSION -> "illusion";
             case MOVE -> skill.action()==Skills.Action.BLINK||skill.action()==Skills.Action.CARRY
                     ||skill.id().equals("aim_share")?"field":"";
-            case BEAM -> skill.id().equals("seven_flash")?"recover":"";
+            case BEAM -> skill.id().equals("seven_flash")?"recover":"release";
         };
         Map<String,String> sounds=MAP.get(skill.id());
         if(sounds==null||stage.isEmpty()||!sounds.containsKey(stage))return;
@@ -87,12 +87,12 @@ public final class CombatAudio {
             case RELEASE -> .98f;
             case TERRAIN -> .96f;
             case PARRY,REFLECT -> .97f;
-            case IMPACT -> skill.id().endsWith("_flinch")?.32f:.95f;
-            case BEAM -> .43f;
+            case IMPACT -> skill.id().endsWith("_flinch")?.62f:.95f;
+            case BEAM -> .34f;
             default -> .76f;
         };
         // Keep the next pulse of multi-part skills audible without stacking messages on one collision.
-        int gap=cue.cue()==Payloads.Cue.TERRAIN?8:cue.cue()==Payloads.Cue.BEAM?3:cue.cue()==Payloads.Cue.IMPACT?3:2;
+        int gap=cue.cue()==Payloads.Cue.TERRAIN?8:cue.cue()==Payloads.Cue.BEAM?8:cue.cue()==Payloads.Cue.IMPACT?3:2;
         float pitch=cue.cue()==Payloads.Cue.RELEASE||cue.cue()==Payloads.Cue.WINDUP?1
                 :.962f+Math.floorMod(cue.actor().hashCode()+Long.hashCode(cue.time()),9)*.009f;
         var next=new Candidate(key,sounds.get(stage),at,gain,pitch,rank,now+gap);
@@ -125,7 +125,7 @@ public final class CombatAudio {
             var choices=new ArrayList<>(QUEUED.values());
             choices.sort(Comparator.comparingDouble((Candidate c)->camera.distanceToSqr(c.at)/26-c.priority*5)
                     .thenComparing(c->c.key.skill));
-            for(int i=0;i<Math.min(10,choices.size());i++){
+            for(int i=0;i<Math.min(16,choices.size());i++){
                 var sound=choices.get(i);
                 if(ACTIVE.size()>=26){
                     var weaker=ACTIVE.stream().filter(v->v.priority<sound.priority).min(Comparator.comparingInt(Voice::priority));

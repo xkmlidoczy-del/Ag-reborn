@@ -32,8 +32,8 @@ public final class CloseCombat {
     public record ObstacleHit(Vec3 position, BlockPos block, Direction face) {}
 
     enum Reach {
-        FIST(0, .50, 1.18, .36), SHORT(-7, .48, 1.55, .32), SWORD(-12, .50, 1.9, .42),
-        LONG_SWORD(-23, .54, 2.75, .55), SPEAR(-15, .45, 2.12, .50), MACE(-10, .60, 1.83, .30);
+        FIST(0, .50, 1.18, .36), SHORT(-7, .48, 1.55, .34), SWORD(-12, .50, 1.9, .42),
+        LONG_SWORD(-23, .54, 2.75, .55), SPEAR(-15, .45, 2.12, .50), MACE(-10, .60, 1.83, .32);
 
         final float depth;
         final double thickness, distance, lungeStep;
@@ -123,15 +123,27 @@ public final class CloseCombat {
                 || !(npc.level() instanceof ServerLevel level)) return false;
         Vec3 delta = target.position().subtract(npc.position()).multiply(1, 0, 1);
         double dist = delta.length();
-        double reachDist = reach(npc, move).distance * npc.phaseScale();
-        if (dist <= 1.1 || dist > reachDist + 1.4) return false;
+        Reach weaponReach = reach(npc, move);
+        double reachDist = weaponReach.distance * npc.phaseScale();
+        double minSafeDist = Math.max(1.1, (npc.getBbWidth() + target.getBbWidth()) * 0.6 + 0.35);
+        if (dist <= minSafeDist || dist > reachDist + 1.4) return false;
         Vec3 dir = delta.scale(1.0 / dist);
-        double step = Math.min(1.1, Math.min(reach(npc, move).lungeStep, Math.max(0.0, dist - 1.05)));
+        Vec3 targetVel = target.getDeltaMovement().multiply(1, 0, 1);
+        double closingSpeed = Math.max(0.0, -targetVel.dot(dir));
+        double projectedDist = dist - closingSpeed * 2.0;
+        if (projectedDist <= minSafeDist) return false;
+        double step = Math.min(1.1, Math.min(weaponReach.lungeStep, Math.max(0.0, projectedDist - 1.05)));
         if (step <= 0.05) return false;
-        if (!level.noCollision(npc, npc.getBoundingBox().move(dir.scale(Math.min(0.45, step)).add(0, 0.1, 0)))) {
+        AABB lungeBox = npc.getBoundingBox().move(dir.scale(Math.min(0.45, step)).add(0, 0.1, 0));
+        if (!level.noCollision(npc, lungeBox)) {
             return false;
         }
-        double impulse = Math.min(0.55, step * 0.50);
+        if (!level.getEntitiesOfClass(LivingEntity.class, lungeBox.inflate(0.05),
+                e -> e != npc && e.isAlive() && !e.isSpectator()).isEmpty()) {
+            return false;
+        }
+        double dragScale = npc.isInWater() ? 1.38 : 1.0;
+        double impulse = Math.min(0.55, step * 0.65 * dragScale);
         Vec3 dm = npc.getDeltaMovement();
         npc.setDeltaMovement(dm.x * 0.25 + dir.x * impulse, dm.y, dm.z * 0.25 + dir.z * impulse);
         npc.hurtMarked = true;

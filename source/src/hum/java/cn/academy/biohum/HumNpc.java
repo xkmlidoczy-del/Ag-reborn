@@ -62,6 +62,7 @@ public class HumNpc extends PathfinderMob {
  float poise=-1f;
  long staggerArmorUntil;
  long flinchUntil;
+ long lastPoiseHitTime;
  UUID unreachableTarget;
  long unreachableUntil;
  net.minecraft.core.BlockPos retreatTo;
@@ -412,6 +413,12 @@ public class HumNpc extends PathfinderMob {
    if(!profile().esper()&&getPersistentData().getLong(Rc9CosmicArts.NBT_FUSE_SLOW_UNTIL)>sl.getGameTime())mult*=1.40f;
   }
   int effTicks=Math.max(1,Math.round(ticks*mult));
+  if(target instanceof ServerPlayer){
+   var skill=Skills.get(id);
+   if(skill!=null&&skill.action()==Skills.Action.SPECIAL&&skill.power()>=18.0){
+    effTicks=Math.max(8,effTicks);
+   }
+  }
   pending=id;pendingTarget=target==null?null:target.getUUID();pendingAt=level().getGameTime()+effTicks;
   pendingPoint=null;pendingIssuer=null;pendingHealth=getHealth();entityData.set(CAST,id);return true;
  }
@@ -445,6 +452,7 @@ public class HumNpc extends PathfinderMob {
   return position().add(0,getBbHeight()*.60,0).add(f.scale(.42*phaseScale())).add(r.scale(.25*phaseScale()));
  }
  private void emitLockWarning(ServerLevel level,Skills.Skill move,Vec3 lockedPoint,boolean groundMode,boolean initial){
+  int remaining=Math.max(1,(int)(pendingAt-level.getGameTime()));
   if(groundMode){
    double r=Math.clamp(move.radius(),1.8,8.0);
    int pts=initial?Math.clamp((int)Math.round(r*2.4),10,24):Math.clamp((int)Math.round(r*1.5),6,14);
@@ -457,7 +465,7 @@ public class HumNpc extends PathfinderMob {
    if(initial){
     level.playSound(null,lockedPoint.x,lockedPoint.y,lockedPoint.z,
       SoundEvents.BEACON_ACTIVATE,SoundSource.HOSTILE,1.0f,1.5f);
-    Payloads.cue(this,move.id(),Payloads.Cue.FIELD,lockedPoint,lockedPoint,(float)r);
+    Payloads.cue(this,move.id(),Payloads.Cue.WINDUP,lockedPoint,lockedPoint,(float)r,remaining,liveAimTarget);
    }
   }else{
    Vec3 origin=CastMotion.release(this,move,castYaw());
@@ -472,7 +480,7 @@ public class HumNpc extends PathfinderMob {
    if(initial){
     level.playSound(null,getX(),getY(),getZ(),
       SoundEvents.RESPAWN_ANCHOR_CHARGE,SoundSource.HOSTILE,1.0f,1.65f);
-    Payloads.cue(this,move.id(),Payloads.Cue.WINDUP,origin,stop,1.25f);
+    Payloads.cue(this,move.id(),Payloads.Cue.WINDUP,origin,stop,1.25f,remaining,liveAimTarget);
    }
   }
  }
@@ -583,6 +591,8 @@ public class HumNpc extends PathfinderMob {
  public void sevenFlashes(LivingEntity t){wireTarget=t.getUUID();wirePulses=7;wireStarted=techniqueStarted();wireTier=visualTier("seven_flash");}
  @Override public boolean isInWall(){return !suspended()&&super.isInWall();}
  @Override public boolean isPushable(){return !suspended()&&super.isPushable();}
+ @Override public void remove(RemovalReason reason){CombatTactics.releaseAttackToken(this);super.remove(reason);}
+ @Override public void die(net.minecraft.world.damagesource.DamageSource source){CombatTactics.releaseAttackToken(this);super.die(source);}
  @Override public boolean doHurtTarget(Entity e){if(suspended())return false;boolean hit=super.doHurtTarget(e);if(hit&&flameUntil>level().getGameTime())e.igniteForSeconds(4);return hit;}
  @Override public void addAdditionalSaveData(CompoundTag t){
   super.addAdditionalSaveData(t);t.putString("CharacterId",characterId);t.putString("PhaseId",phaseId());t.putInt("BioMode",mode());t.putInt("BioExpression",expression());if(follower!=null)t.putUUID("Follower",follower);t.putInt("Crystals",crystals);t.putInt("TalkIndex",shots);
@@ -644,6 +654,7 @@ public class HumNpc extends PathfinderMob {
   @Override public boolean requiresUpdateEveryTick(){return true;}
   @Override public void start(){delay=0;repath=0;lastLungeStarted=-1L;movement.reset();}
   @Override public void stop(){
+   CombatTactics.releaseAttackToken(HumNpc.this);
    getNavigation().stop();
    if(retreatTo!=null){
     var path=getNavigation().createPath(retreatTo,0);
@@ -687,8 +698,16 @@ public class HumNpc extends PathfinderMob {
      return;
     }
     if(CloseCombat.isCancelWindow(age,windup,recovery)){
-     // Allow movement / combo cancel during the tail of recovery.
-     clearSignature();
+     // Only cancel recovery tail when there is a real reason (out of reach, lost LOS, or ready to chain next move).
+     double reachLimit=Math.max(2.6,CloseCombat.reach(HumNpc.this)+0.5);
+     boolean needChase=distanceTo(t)>reachLimit||!hasLineOfSight(t);
+     boolean readyToChain=delay<=1;
+     if(needChase||readyToChain){
+      clearSignature();
+     }else{
+      delay--;
+      return;
+     }
     }else{
      return;
     }

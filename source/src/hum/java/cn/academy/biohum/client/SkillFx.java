@@ -91,7 +91,6 @@ public final class SkillFx {
         if(level==null||skill==null)return;
         switchWorld(level);
         if(event.cue()==Payloads.Cue.ILLUSION){illusion=new Illusion(event,level.getGameTime());return;}
-        if(event.cue()==Payloads.Cue.WINDUP&&event.step()<=0)return;
         if(!ACTIVE_EVENTS.add(event))return;
         if(event.cue()==Payloads.Cue.CANCEL||event.cue()==Payloads.Cue.RELEASE) {
             ACTIVE.removeIf(f->{
@@ -218,7 +217,7 @@ public final class SkillFx {
             if(detailed)decorativeSlots--;
             if(!detailed&&quality==PresentationConfig.Quality.LOW&&e.cue()==Payloads.Cue.TERRAIN)continue;
             long before=submittedQuads;
-            if(e.cue()==Payloads.Cue.WINDUP&&!e.skill().equals("railgun")&&!e.skill().startsWith("close_")){
+            if(e.cue()==Payloads.Cue.WINDUP&&!e.skill().startsWith("close_")){
                 if(casters==null){
                     casters=new HashMap<>();
                     for(var entity:mc.level.entitiesForRendering()){
@@ -404,7 +403,7 @@ public final class SkillFx {
             case RELEASE -> style.quiet()?8:14;
             case TERRAIN -> 18;
             case WHIFF -> 5;
-            case WINDUP -> Math.max(1, cue.step()) + 2;
+            case WINDUP -> (cue.step() > 0 ? cue.step() : 6) + 2;
             case RECOVER -> 6;
             case ILLUSION -> 1;
         };

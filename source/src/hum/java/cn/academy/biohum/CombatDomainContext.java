@@ -75,6 +75,7 @@ public final class CombatDomainContext {
     public static final int VULNERABLE_DURATION_TICKS = 80;
     public static final int OCCLUDED_GLOW_THRESHOLD = 20;
     public static final int OCCLUDED_REPOSITION_THRESHOLD = 40;
+    public static final int CORE_RELAY_COOLDOWN_TICKS = 8;
     public static final double GLOW_DISTANCE_THRESHOLD = 14.0;
     public static final String CORE_TAG = "acabiohum_domain_core";
     public static final String NBT_VULNERABLE_UNTIL = "BioHumDomainVulnerableUntil";
@@ -168,6 +169,7 @@ public final class CombatDomainContext {
         final Set<UUID> trackedOthinus = new HashSet<>();
         final Map<UUID, Long> haloIdleTicks = new HashMap<>();
         final Set<UUID> pendingOrphanSweep = new HashSet<>();
+        final Map<String, Long> relayCooldowns = new HashMap<>();
     }
 
     private final UUID domainId;
@@ -190,6 +192,7 @@ public final class CombatDomainContext {
     private long expiresAtTick; // 0 = managed explicitly by domain owner
     private long lastRepositionTick = -100;
     private int idleTicksNoCaster;
+    private int idleTicksNoPlayers;
     private boolean haloActive;
 
     private CombatDomainContext(UUID domainId, UUID casterId, String kind, String displayName,
@@ -543,6 +546,26 @@ public final class CombatDomainContext {
             }
         }
 
+        // Idle cleanup: tear down stale contexts (including aleister_windowless) when no player is nearby and caster is idle
+        double idleRadius = radius + 32.0;
+        double idleRadiusSqr = idleRadius * idleRadius;
+        boolean anyPlayerNearIdle = false;
+        for (ServerPlayer sp : level.players()) {
+            if (!sp.isSpectator()
+                    && (sp.position().distanceToSqr(barCenter) <= idleRadiusSqr
+                        || sp.position().distanceToSqr(origin) <= idleRadiusSqr)) {
+                anyPlayerNearIdle = true;
+                break;
+            }
+        }
+        boolean casterInCombat = caster != null && caster.getTarget() != null && caster.getTarget().isAlive();
+        if (!anyPlayerNearIdle && !casterInCombat) {
+            idleTicksNoPlayers++;
+            if (idleTicksNoPlayers > 200) return false;
+        } else {
+            idleTicksNoPlayers = 0;
+        }
+
         // Update boss bar progress & title
         if (caster != null) {
             float frac = Mth.clamp(caster.getHealth() / Math.max(1f, caster.getMaxHealth()), 0f, 1f);
@@ -682,6 +705,9 @@ public final class CombatDomainContext {
             cs.alive = false;
             despawnCoreEntities(level, state, cs);
         }
+        // Clean up relay cooldown entries belonging to this caster
+        String casterPrefix = casterId + ":";
+        state.relayCooldowns.keySet().removeIf(k -> k.startsWith(casterPrefix));
         if (appliedGlowing) {
             HumNpc caster = findCaster(level, casterId);
             if (caster != null) caster.removeEffect(MobEffects.GLOWING);
@@ -710,8 +736,8 @@ public final class CombatDomainContext {
         hitbox.setCustomName(Component.literal("§e" + cs.label + " §f" + Math.ceil(cs.health) + "/" + Math.round(cs.maxHealth)));
         hitbox.setCustomNameVisible(!cs.persistentHalo);
 
-        // Scale IronGolem (base 1.4 x 2.7) to match target hitbox closely
-        float scaleFactor = Mth.clamp(cs.height / 2.7f, 0.42f, 1.35f);
+        // Scale IronGolem (base 1.4 x 2.7) to guarantee target hitbox width for comfortable melee strikes
+        float scaleFactor = Mth.clamp(Math.max(cs.height / 2.7f, cs.width / 1.4f), 0.42f, 1.35f);
         var scaleAttr = hitbox.getAttribute(Attributes.SCALE);
         if (scaleAttr != null) scaleAttr.setBaseValue(scaleFactor);
         var hpAttr = hitbox.getAttribute(Attributes.MAX_HEALTH);
@@ -794,13 +820,16 @@ public final class CombatDomainContext {
         cs.lastHitTick = now;
 
         HumNpc caster = findCaster(level, cs.casterId);
-        // Relay damage straight to caster body!
-        if (caster != null && caster.isAlive()) {
+        // Relay damage straight to caster body with per-(caster, attacker) cooldown to prevent sweeping double-dips
+        UUID attackerKey = attacker != null ? attacker.getUUID() : cs.id;
+        String relayKey = cs.casterId + ":" + attackerKey;
+        long relayReady = state.relayCooldowns.getOrDefault(relayKey, 0L);
+        if (caster != null && caster.isAlive() && now >= relayReady) {
+            state.relayCooldowns.put(relayKey, now + CORE_RELAY_COOLDOWN_TICKS);
             float relay = raw * cs.relayRatio;
             DamageSource relaySource = attacker instanceof LivingEntity le
                     ? level.damageSources().indirectMagic(null, le)
                     : level.damageSources().magic();
-            caster.invulnerableTime = 0;
             caster.hurt(relaySource, relay);
 
             Vec3 from = cs.position.add(0, cs.height * 0.55, 0);
@@ -910,7 +939,7 @@ public final class CombatDomainContext {
                 CoreSpec spec = new CoreSpec(
                         ROLE_FAIRY_HALO, "魔神相位光环",
                         npc.position().add(0, -0.1, 0),
-                        0.8f, 1.2f, 9999f, null, 0xFFBB33
+                        0.85f, 1.2f, 9999f, null, 0xFFBB33
                 );
                 halo = new CoreState(npc.getUUID(), npc.getUUID(), spec, FAIRY_HALO_RELAY_RATIO, true);
                 state.fairyHalosByCaster.put(casterId, halo);
@@ -1130,6 +1159,7 @@ public final class CombatDomainContext {
         state.trackedOthinus.clear();
         state.haloIdleTicks.clear();
         state.pendingOrphanSweep.clear();
+        state.relayCooldowns.clear();
     }
 
     @SubscribeEvent
@@ -1146,6 +1176,7 @@ public final class CombatDomainContext {
                 removeFairyHalo(level, state, casterId);
             }
             state.trackedOthinus.clear();
+            state.relayCooldowns.clear();
         }
         BY_LEVEL.clear();
     }
@@ -1194,8 +1225,7 @@ public final class CombatDomainContext {
     private static boolean hasClearLos(ServerLevel level, LivingEntity from, LivingEntity to) {
         Vec3 a = from.getEyePosition();
         Vec3 b = to.getBoundingBox().getCenter();
-        HitResult hit = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, from));
-        return hit.getType() == HitResult.Type.MISS;
+        return CloseCombat.terrainSurface(level, a, b).block() == null;
     }
 
     private static Vec3 findOpenSightlineSpot(ServerLevel level, HumNpc npc, CombatDomainContext ctx, LivingEntity target) {
@@ -1226,8 +1256,7 @@ public final class CombatDomainContext {
     private static boolean hasLosFromPoint(ServerLevel level, Vec3 fromFeet, LivingEntity target) {
         Vec3 eye = fromFeet.add(0, 1.5, 0);
         Vec3 to = target.getBoundingBox().getCenter();
-        HitResult hit = level.clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target));
-        return hit.getType() == HitResult.Type.MISS;
+        return CloseCombat.terrainSurface(level, eye, to).block() == null;
     }
 
     private static boolean isOpenSpot(ServerLevel level, HumNpc npc, Vec3 feet) {
@@ -1269,8 +1298,12 @@ public final class CombatDomainContext {
             if (!level.hasChunkAt(floor)) return sy;
             BlockState fs = level.getBlockState(floor);
             BlockState as = level.getBlockState(air);
-            if (!fs.isAir() && !fs.getCollisionShape(level, floor).isEmpty()
-                    && (as.isAir() || as.getCollisionShape(level, air).isEmpty())) {
+            boolean airClear = (as.isAir() || as.getCollisionShape(level, air).isEmpty()) && as.getFluidState().isEmpty();
+            // Stop above fluid surfaces (water/lava) so cores & casters never sink to the seabed
+            if (!fs.getFluidState().isEmpty() && airClear) {
+                return y;
+            }
+            if (!fs.isAir() && !fs.getCollisionShape(level, floor).isEmpty() && airClear) {
                 return y;
             }
         }

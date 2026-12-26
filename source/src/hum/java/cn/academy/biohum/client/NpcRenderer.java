@@ -19,6 +19,8 @@ import java.util.*;
 
 public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<HumNpc>> {
  public static final Set<String> SEEN=new HashSet<>();public static long renderCalls,renderNanos;
+ private static final Set<String> WARNED_MISSING = new HashSet<>();
+ private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
  final Profiles.Profile profile;
  private StoryYsmAssets.Appearance storyAppearance;
  private static final ResourceLocation UNLOADED_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -83,6 +85,8 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
    // Skip the brief initial async-bake frame rather than flashing a missing/legacy skin.
    if(storyAppearance != null) {
     super.render(a,yaw,partial,pose,buffers,capsule?LightTexture.pack(13,3):light);
+   } else if (WARNED_MISSING.add(a.characterId)) {
+    LOGGER.warn("Story YSM appearance unavailable for NPC '{}' (awaiting async bake, missing geckolib, or bundle checksum/load issue); skipping draw to avoid missing-texture flash", a.characterId);
    }
    if(capsule)LifeSupportRenderer.liquid(a,partial,pose,buffers);
   } finally {

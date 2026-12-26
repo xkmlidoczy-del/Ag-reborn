@@ -187,7 +187,8 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
             var movement=options.stream().filter(d -> d.kind()==EntityAbilityRuntime.Kind.MOBILITY&&runtime.canStart(d,enemy,false)).findFirst().orElse(null);
             if(movement!=null&&cast(movement))return;
             if(!runtime.busy()&&npc.hasLineOfSight(enemy)&&now>=nextMeleeStrike&&meleeStrike(enemy,now))return;
-            retreat(enemy);
+            if(npc.getHealth()<npc.getMaxHealth()*.35f||!npc.hasLineOfSight(enemy))retreat(enemy);
+            else circleStrafe(enemy,now);
             return;
         }
         if(npc.hasLineOfSight(enemy))npc.getNavigation().moveTo(enemy,.95);
@@ -220,6 +221,19 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
     private boolean cast(EntityAbilityRuntime.Definition d) {
         if(!runtime.begin(d,enemy,false))return false;
         mode=Mode.CASTING;npc.getNavigation().stop();npc.perform(CityNpcEntity.Activity.CAST,CityNpcEntity.Expression.FOCUS);checkpoint();publish();return true;
+    }
+    private void circleStrafe(LivingEntity threat, long now) {
+        Vec3 toEnemy=threat.position().subtract(npc.position()).multiply(1,0,1);
+        if(toEnemy.lengthSqr()<1e-4)toEnemy=Vec3.directionFromRotation(0,npc.getYRot());
+        else toEnemy=toEnemy.normalize();
+        int sign=((npc.getId()+(int)(now/24))&1)==0?1:-1;
+        for(int side:new int[]{sign,-sign}) {
+            Vec3 lateral=new Vec3(-toEnemy.z*side,0,toEnemy.x*side).scale(2.4);
+            Vec3 at=npc.position().add(lateral).subtract(toEnemy.scale(0.35));
+            var path=npc.getNavigation().createPath(BlockPos.containing(at),1);
+            if(path!=null&&path.canReach()){npc.getNavigation().moveTo(path,.92);npc.perform(CityNpcEntity.Activity.STAND,CityNpcEntity.Expression.FOCUS);return;}
+        }
+        npc.getNavigation().stop();npc.perform(CityNpcEntity.Activity.STAND,CityNpcEntity.Expression.FOCUS);
     }
     private void retreat(LivingEntity threat) {
         Vec3 away=npc.position().subtract(threat.position()).multiply(1,0,1).normalize();

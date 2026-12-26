@@ -11,6 +11,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.*;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import java.util.*;
 
@@ -334,7 +336,13 @@ public final class Abilities {
   npc.level().addFreshEntity(bolt);
   return bolt;
  }
- public static void flash(HumNpc a,LivingEntity t,float power){if(!target(a,t,36)||!a.validTarget(t))return;Vec3 from=a.getEyePosition(),to=t.getBoundingBox().getCenter();for(int i=0;i<12;i++)particles((ServerLevel)a.level(),from.lerp(to,i/12.0),ParticleTypes.CRIT,1);t.invulnerableTime=0;t.hurt(a.damageSources().mobAttack(a),power);}
+ public static void flash(HumNpc a,LivingEntity t,float power){
+  if(!target(a,t,36)||!a.validTarget(t))return;
+  Vec3 from=a.getEyePosition(),to=t.getBoundingBox().getCenter();
+  for(int i=0;i<12;i++)particles((ServerLevel)a.level(),from.lerp(to,i/12.0),ParticleTypes.CRIT,1);
+  t.invulnerableTime=0;
+  t.hurt(a.damageSources().mobAttack(a),power);
+ }
  static boolean safeDestination(Entity e,Vec3 dest){
   if(!(e.level() instanceof ServerLevel s)||!Double.isFinite(dest.x)||!Double.isFinite(dest.y)||!Double.isFinite(dest.z))return false;
   BlockPos p=BlockPos.containing(dest);if(!s.getWorldBorder().isWithinBounds(p)||!s.hasChunkAt(p)||dest.y<s.getMinBuildHeight()+1||dest.y>s.getMaxBuildHeight()-3)return false;
@@ -445,7 +453,11 @@ public final class Abilities {
     if(attackerRank >= defRank + 2){
      Payloads.cue(defender,"vector_guard",Payloads.Cue.CANCEL,defender.getEyePosition(),defender.getEyePosition(),1.2f);
     }else if(direct0 instanceof AbilityBolt b && b.reflectable()){
-     if(consumeVectorReflectionCost(defender,b.power,now)){e.setCanceled(true);return;}
+     if(consumeVectorReflectionCost(defender,b.power,now)){
+      Payloads.cue(defender,"vector_guard",Payloads.Cue.PARRY,defender.getEyePosition(),defender.getEyePosition(),1.1f);
+      ApexShieldPhenomenon.sendPlayerHint(src0.getEntity(),now,"§c护盾/反射拦截 — 需对应位阶或概念破除");
+      e.setCanceled(true);return;
+     }
     }else if(direct0 instanceof LivingEntity attacker && attacker!=defender
       && !src0.is(net.minecraft.tags.DamageTypeTags.WITCH_RESISTANT_TO)){
      if(consumeVectorReflectionCost(defender,e.getAmount(),now)){
@@ -456,6 +468,7 @@ public final class Abilities {
         REFLECTING.set(true);
         attacker.hurt(defender.damageSources().mobAttack(defender), reflected);
         Payloads.cue(defender,"vector_guard",Payloads.Cue.REFLECT,defender.getEyePosition(),attacker.getEyePosition(),1);
+        ApexShieldPhenomenon.sendPlayerHint(attacker,now,"§c护盾/反射拦截 — 需对应位阶或概念破除");
        }finally{REFLECTING.set(false);}
       }
       return;
@@ -472,7 +485,9 @@ public final class Abilities {
   if(!(event.getEntity() instanceof HumNpc npc)||!(npc.level() instanceof ServerLevel level)
           ||event.getNewDamage()<=0||npc.suspended()||!npc.isAlive())return;
   long now=level.getGameTime();
-  long idleTicks=now-npc.lastHurtGameTime;
+  // Use dedicated lastPoiseHitTime (NOT lastHurtGameTime, which interceptIncoming overwrites earlier in the tick).
+  long idleTicks=now-npc.lastPoiseHitTime;
+  npc.lastPoiseHitTime=now;
   npc.lastHurtGameTime=now;
   if(npc.balanceStats().tier()==RosterBalance.Tier.T0&&event.getSource().getEntity() instanceof LivingEntity aggressor){
    for(var guardian:level.getEntitiesOfClass(HumNpc.class,npc.getBoundingBox().inflate(28.0),
@@ -504,8 +519,10 @@ public final class Abilities {
    }
    return;
   }
-  if(!npc.technique().isEmpty()&&!guardBreak)return;
-  if(guardBreak&&!npc.technique().isEmpty()){
+  // Poise break / high damage / guard break can interrupt non-shield-super-armor windups.
+  boolean canInterrupt=!npc.balanceStats().shieldSuperArmor()||npc.shield()<=0f||guardBreak;
+  if(!npc.technique().isEmpty()){
+   if(!canInterrupt)return;
    if(npc.technique().startsWith("close_")&&npc.technique().endsWith("_flinch"))return;
    npc.interrupt();
    npc.clearSignature();
@@ -517,7 +534,12 @@ public final class Abilities {
    npc.flinchUntil=now+7L;
    npc.hitSide(direction);
    var contact=at.subtract(direction.scale(npc.getBbWidth()*.42));
-   Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,contact.subtract(direction.scale(.15)),contact,.45f);
+   Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,contact.subtract(direction.scale(.15)),contact,.72f);
+   Payloads.cue(npc,npc.technique(),Payloads.Cue.PARRY,at,at,1.25f);
+   level.playSound(null,at.x,at.y,at.z,SoundEvents.SHIELD_BREAK,SoundSource.HOSTILE,0.85f,1.1f);
+   if(event.getSource().getEntity() instanceof ServerPlayer player){
+    ApexShieldPhenomenon.sendPlayerHint(player,now,"§6破盾/失衡！攻击增伤");
+   }
   }
  }
 }

@@ -2,8 +2,14 @@ package cn.academy.biohum;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,6 +37,69 @@ import net.minecraft.world.phys.Vec3;
  */
 final class CombatTactics {
     private static final String RESUPPLY_AT = "BioHumResupplyAt";
+    private record Token(long expireTick, boolean heavyHighTier) {}
+    private static final Map<UUID, Map<UUID, Token>> ATTACK_TOKENS = new HashMap<>();
+
+    @EventBusSubscriber(modid = BioHum.ID)
+    public static final class TokenEvents {
+        @SubscribeEvent
+        public static void onServerStopping(ServerStoppingEvent event) {
+            ATTACK_TOKENS.clear();
+        }
+        @SubscribeEvent
+        public static void onLevelUnload(LevelEvent.Unload event) {
+            if (event.getLevel() instanceof ServerLevel) {
+                ATTACK_TOKENS.clear();
+            }
+        }
+    }
+
+    private static void pruneTokens(UUID targetId, long now) {
+        var map = ATTACK_TOKENS.get(targetId);
+        if (map == null) return;
+        map.values().removeIf(tok -> tok.expireTick <= now);
+        if (map.isEmpty()) ATTACK_TOKENS.remove(targetId);
+    }
+
+    static void releaseAttackToken(HumNpc npc) {
+        if (npc == null) return;
+        UUID id = npc.getUUID();
+        ATTACK_TOKENS.entrySet().removeIf(entry -> {
+            entry.getValue().remove(id);
+            return entry.getValue().isEmpty();
+        });
+    }
+
+    static boolean hasActiveAttackToken(HumNpc npc, LivingEntity target, long now) {
+        if (!(target instanceof ServerPlayer)) return true;
+        pruneTokens(target.getUUID(), now);
+        var map = ATTACK_TOKENS.get(target.getUUID());
+        return map != null && map.containsKey(npc.getUUID());
+    }
+
+    private static boolean requiresAttackToken(LivingEntity target, Skills.Skill skill) {
+        return target instanceof ServerPlayer && skill != null && skill.combat()
+                && (skill.range() > 4.5 || skill.power() >= 18.0);
+    }
+
+    private static boolean tryAcquireAttackToken(HumNpc npc, LivingEntity target, Skills.Skill skill, long now) {
+        if (!requiresAttackToken(target, skill)) return true;
+        UUID targetId = target.getUUID();
+        pruneTokens(targetId, now);
+        var map = ATTACK_TOKENS.computeIfAbsent(targetId, k -> new HashMap<>());
+        boolean isHeavyT5 = npc.balanceStats().tier().rank >= 5 && skill.power() >= 18.0;
+        long expire = now + Math.max(24L, skill.windup() + skill.recovery() + 6L);
+        if (map.containsKey(npc.getUUID())) {
+            map.put(npc.getUUID(), new Token(expire, isHeavyT5));
+            return true;
+        }
+        boolean hasHeavyT5 = map.values().stream().anyMatch(Token::heavyHighTier);
+        int maxAllowed = (hasHeavyT5 || isHeavyT5) ? 1 : 2;
+        if (map.size() >= maxAllowed) return false;
+        map.put(npc.getUUID(), new Token(expire, isHeavyT5));
+        return true;
+    }
+
     private static final Set<String> UTILITY = Set.of(
             "material_body", "saint_mercy", "aim_track", "teleport_rescue", "white_wing_flight",
             "guts_guard", "protect_takitsubo", "frog_doctor_care", "komoe_first_aid", "komoe_lesson",
@@ -271,6 +340,7 @@ final class CombatTactics {
 
         choices.sort(Comparator.comparingDouble(Choice::score).reversed().thenComparing(choice -> choice.skill.id()));
         for (var c : choices) {
+            if (!tryAcquireAttackToken(npc, enemy, c.skill, now)) continue;
             if (Abilities.cast(npc, c.skill.id(), c.target, c.point, null)) {
                 boolean liveBeam = !hallucinating && c.target == enemy && CombatSkills.acceptsBeamLead(c.skill);
                 boolean liveGround = !hallucinating && isLiveGroundSkill(c.skill);
@@ -281,6 +351,7 @@ final class CombatTactics {
                 npc.getPersistentData().putLong("BioHumAiSkillAt", now);
                 return true;
             }
+            if (requiresAttackToken(enemy, c.skill)) releaseAttackToken(npc);
         }
         return false;
     }
@@ -654,11 +725,19 @@ final class CombatTactics {
                 retreat = range < 6 && sight;
                 pursue = false;
             }
+            boolean tokenHeld = hasActiveAttackToken(npc, enemy, now);
             Vec3 front = enemy.position().subtract(npc.position()).multiply(1, 0, 1).normalize();
             if (front.lengthSqr() < 0.01) front = Vec3.directionFromRotation(0, npc.getYRot());
             Vec3 side = new Vec3(-front.z, 0, front.x);
             Vec3 center;
-            if (stageAnchor != null && !civilian) {
+            if (enemy instanceof ServerPlayer && !tokenHeld && !civilian && stageAnchor == null && sight) {
+                // Waiting for an attack token: orbit/strafe menacingly instead of piling on with overlapping beams.
+                double orbitSign = (((npc.getId() + (int)(now / 40L)) & 1) == 0) ? 1.0 : -1.0;
+                double orbitDist = Math.clamp(preferred * 0.72, 4.5, 11.0);
+                center = enemy.position().subtract(front.scale(orbitDist)).add(side.scale(orbitSign * 3.8));
+                retreat = false;
+                pursue = true;
+            } else if (stageAnchor != null && !civilian) {
                 // Anchor on stageAnchor and its open sightline ring rather than retreating behind own architecture.
                 Vec3 toEnemy = enemy.position().subtract(stageAnchor).multiply(1, 0, 1);
                 Vec3 ringDir = toEnemy.lengthSqr() > 1e-4 ? toEnemy.normalize() : front;

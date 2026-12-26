@@ -188,7 +188,7 @@ public final class BioPostEffects {
                 blur.setSampler("PreSceneTex", sceneSnap.getColorTextureId());
                 setUniform2(blur, "Texel", 1f / mip1.width, 1f / mip1.height);
                 setUniform(blur, "Mode", 0f);
-                setUniform(blur, "Threshold", 0.24f);
+                setUniform(blur, "Threshold", 0.36f);
                 drawFullscreen(blur);
 
                 // Downsample chain: mip1 -> mip2 (1/4) -> mip3 (1/8) [-> mip4 (1/16) in SHOWCASE]
@@ -236,7 +236,7 @@ public final class BioPostEffects {
                 setUniform(comp, "Mode", 3f);
                 setUniform(comp, "BlurOffset", 1.0f);
                 setUniform(comp, "BloomIntensity",
-                        PresentationConfig.quality() == PresentationConfig.Quality.SHOWCASE ? 0.78f : 0.58f);
+                        PresentationConfig.quality() == PresentationConfig.Quality.SHOWCASE ? 0.78f : 0.42f);
                 drawFullscreen(comp);
             }
         } catch (RuntimeException ex) {
