@@ -368,6 +368,20 @@ public final class EncounterDomainManager extends SavedData {
                 origin.immutable(), anchor.immutable(), crosswalk.immutable(), dx, dz, OTHINUS_RADIUS, now, OTHINUS_DURATION);
         domains.put(domain.id, domain);
         cooldowns.put(casterId, now + OTHINUS_COOLDOWN);
+        Vec3 stageAnchor = new Vec3(domain.anchor.getX() + 0.5, domain.anchor.getY() + 2.5, domain.anchor.getZ() + 0.5);
+        Vec3 tetherOrigin = Vec3.atCenterOf(domain.crosswalk).add(0, 1.5, 0);
+        var cores = CombatDomainContext.buildOthinusCores(level, domain.anchor, domain.crosswalk, dx, dz);
+        CombatDomainContext.registerDomain(
+                level, domain.id, casterId, KIND_OTHINUS, "相位断裂街区",
+                Vec3.atCenterOf(domain.origin), stageAnchor, tetherOrigin,
+                OTHINUS_RADIUS, net.minecraft.world.BossEvent.BossBarColor.PURPLE, 0xAA55FF,
+                cores, 0L,
+                (lvl, ctx, broken, remaining, caster) -> {
+                    if (remaining <= 0) {
+                        beginRestore(lvl, domain, lvl.getGameTime());
+                        syncPlayers(lvl, true);
+                    }
+                });
         level.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.4f, 0.55f);
         setDirty();
         syncPlayers(level, true);
@@ -388,6 +402,25 @@ public final class EncounterDomainManager extends SavedData {
                 groundedOrigin.immutable(), groundedOrigin.immutable(), groundedOrigin.immutable(),
                 dx, dz, 22, now, PRIEST_DURATION);
         domains.put(domain.id, domain);
+        var field = new TectonicRidgeField(groundedOrigin.getX() + 0.5, groundedOrigin.getY(), groundedOrigin.getZ() + 0.5, dx, dz);
+        Vec3 peakAnchor = new Vec3(field.peakWorldX(), field.peakWorldTopY(1.0) + 0.5, field.peakWorldZ());
+        Vec3 tetherOrigin = new Vec3(field.peakWorldX(), groundedOrigin.getY() + 2.0, field.peakWorldZ());
+        var cores = CombatDomainContext.buildPriestCores(level, groundedOrigin, dx, dz);
+        CombatDomainContext.registerDomain(
+                level, domain.id, casterId, KIND_PRIEST, "构造山脊·法经笼",
+                Vec3.atCenterOf(groundedOrigin), peakAnchor, tetherOrigin,
+                22, net.minecraft.world.BossEvent.BossBarColor.YELLOW, 0xFF9933,
+                cores, 0L,
+                (lvl, ctx, broken, remaining, caster) -> {
+                    if (CombatDomainContext.ROLE_MAIN_PILLAR.equals(broken.role())) {
+                        ApexArtsManager.dispelCasterPhenomena(lvl, domain.casterId);
+                        beginRestore(lvl, domain, lvl.getGameTime());
+                        syncPlayers(lvl, true);
+                    } else if (remaining <= 0) {
+                        beginRestore(lvl, domain, lvl.getGameTime());
+                        syncPlayers(lvl, true);
+                    }
+                });
         level.playSound(null, groundedOrigin, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.3f, 0.45f);
         setDirty();
         syncPlayers(level, true);
@@ -445,6 +478,7 @@ public final class EncounterDomainManager extends SavedData {
         d.restoreStarted = now;
         d.pending.clear();
         d.restoreQueue.clear();
+        CombatDomainContext.onDomainEnding(level, d.id);
         Vec3 anchorVec = Vec3.atCenterOf(d.anchor);
         for (var chunkMap : leasesByChunk.values()) {
             for (var entry : chunkMap.entrySet()) {
@@ -466,6 +500,7 @@ public final class EncounterDomainManager extends SavedData {
     public static void tick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
             get(level).advance(level);
+            CombatDomainContext.tick(level);
         }
     }
 
@@ -512,16 +547,58 @@ public final class EncounterDomainManager extends SavedData {
                     dirtyColumns = true;
                     setDirty();
                 }
-            } else if (d.kind.equals(KIND_OTHINUS)) {
-                budget = stepOthinus(level, d, age, budget);
-            } else if (d.kind.equals(KIND_PRIEST)) {
-                budget = stepPriest(level, d, age, budget);
+            } else {
+                ensureDomainContext(level, d);
+                if (d.kind.equals(KIND_OTHINUS)) {
+                    budget = stepOthinus(level, d, age, budget);
+                } else if (d.kind.equals(KIND_PRIEST)) {
+                    budget = stepPriest(level, d, age, budget);
+                }
             }
         }
 
         if ((dirtyColumns && now % 2 == 0) || now % 8 == 0) {
             dirtyColumns = false;
             syncPlayers(level, false);
+        }
+    }
+
+    private void ensureDomainContext(ServerLevel level, DomainInstance d) {
+        if (d.restoring || d.casterId == null || CombatDomainContext.getByDomainId(level, d.id) != null) return;
+        if (KIND_OTHINUS.equals(d.kind)) {
+            Vec3 stageAnchor = new Vec3(d.anchor.getX() + 0.5, d.anchor.getY() + 2.5, d.anchor.getZ() + 0.5);
+            Vec3 tetherOrigin = Vec3.atCenterOf(d.crosswalk).add(0, 1.5, 0);
+            var cores = CombatDomainContext.buildOthinusCores(level, d.anchor, d.crosswalk, d.dirX, d.dirZ);
+            CombatDomainContext.registerDomain(
+                    level, d.id, d.casterId, KIND_OTHINUS, "相位断裂街区",
+                    Vec3.atCenterOf(d.origin), stageAnchor, tetherOrigin,
+                    d.radius, net.minecraft.world.BossEvent.BossBarColor.PURPLE, 0xAA55FF,
+                    cores, 0L,
+                    (lvl, ctx, broken, remaining, caster) -> {
+                        if (remaining <= 0) {
+                            beginRestore(lvl, d, lvl.getGameTime());
+                            syncPlayers(lvl, true);
+                        }
+                    });
+        } else if (KIND_PRIEST.equals(d.kind)) {
+            var field = new TectonicRidgeField(d.origin.getX() + 0.5, d.origin.getY(), d.origin.getZ() + 0.5, d.dirX, d.dirZ);
+            Vec3 peakAnchor = new Vec3(field.peakWorldX(), field.peakWorldTopY(Math.max(0.2, d.waveProgress)) + 0.5, field.peakWorldZ());
+            Vec3 tetherOrigin = new Vec3(field.peakWorldX(), d.origin.getY() + 2.0, field.peakWorldZ());
+            var cores = CombatDomainContext.buildPriestCores(level, d.origin, d.dirX, d.dirZ);
+            CombatDomainContext.registerDomain(
+                    level, d.id, d.casterId, KIND_PRIEST, "构造山脊·法经笼",
+                    Vec3.atCenterOf(d.origin), peakAnchor, tetherOrigin,
+                    d.radius, net.minecraft.world.BossEvent.BossBarColor.YELLOW, 0xFF9933,
+                    cores, 0L,
+                    (lvl, ctx, broken, remaining, caster) -> {
+                        if (CombatDomainContext.ROLE_MAIN_PILLAR.equals(broken.role()) || remaining <= 0) {
+                            if (CombatDomainContext.ROLE_MAIN_PILLAR.equals(broken.role())) {
+                                ApexArtsManager.dispelCasterPhenomena(lvl, d.casterId);
+                            }
+                            beginRestore(lvl, d, lvl.getGameTime());
+                            syncPlayers(lvl, true);
+                        }
+                    });
         }
     }
 
@@ -811,6 +888,11 @@ public final class EncounterDomainManager extends SavedData {
         if (Math.abs(nextWave - d.waveProgress) > 0.015f) {
             d.waveProgress = nextWave;
             dirtyColumns = true;
+        }
+        CombatDomainContext ctx = CombatDomainContext.getByDomainId(level, d.id);
+        if (ctx != null && progress > 0.1) {
+            var field = new TectonicRidgeField(d.origin.getX() + 0.5, d.origin.getY(), d.origin.getZ() + 0.5, d.dirX, d.dirZ);
+            ctx.updateStageAnchor(new Vec3(field.peakWorldX(), field.peakWorldTopY(progress) + 0.5, field.peakWorldZ()));
         }
         if (!touchedCols.isEmpty()) {
             for (int ck : touchedCols) recomputeColumnCell(level, d, keyDx(ck), keyDz(ck));

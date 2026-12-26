@@ -6,27 +6,42 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import static cn.academy.biohum.Payloads.Cue.*;
 
 /** Resolve weapon contact and pose from the same motion curves used by the renderer. */
 public final class CloseCombat {
+    public static final double MIN_CAPSULE_RADIUS = 0.45;
+    public static final double FALLBACK_REACH_MARGIN = 0.45;
+    public static final double HAND_TOLERANCE_UP = 1.25;
+    public static final double HAND_TOLERANCE_DOWN = 1.10;
+    public static final double LOW_OBSTACLE_MAX_HEIGHT = 0.6;
+    private static final String NBT_PUSHBACK_READY = "BioHumPushbackReadyAt";
+    private static final int PUSHBACK_COOLDOWN_TICKS = 90;
+
+    public record ObstacleHit(Vec3 position, BlockPos block, Direction face) {}
+
     enum Reach {
-        FIST(0, .19, 1.18), SHORT(-7, .16, 1.55), SWORD(-12, .13, 1.9),
-        LONG_SWORD(-23, .12, 2.75), SPEAR(-15, .11, 2.12), MACE(-10, .22, 1.83);
+        FIST(0, .50, 1.18, .36), SHORT(-7, .48, 1.55, .32), SWORD(-12, .50, 1.9, .42),
+        LONG_SWORD(-23, .54, 2.75, .55), SPEAR(-15, .45, 2.12, .50), MACE(-10, .60, 1.83, .30);
 
         final float depth;
-        final double thickness, distance;
-        Reach(float depth, double thickness, double distance) {
+        final double thickness, distance, lungeStep;
+        Reach(float depth, double thickness, double distance, double lungeStep) {
             this.depth=depth;
             this.thickness=thickness;
             this.distance=distance;
+            this.lungeStep=lungeStep;
         }
     }
 
@@ -53,6 +68,108 @@ public final class CloseCombat {
                 ||skill.id().equals("imagine_breaker");
     }
 
+    /** Stage 1: micro-step and live tracking before the lunge tick. */
+    public static boolean isMicroStepPhase(long age, int windup) {
+        return age >= 0 && age < Math.max(0, windup - 2);
+    }
+
+    /** Stage 2: single tick that injects the short forward lunge impulse and locks swing yaw/pitch. */
+    public static boolean isLungeTick(long age, int windup) {
+        return age == Math.max(0, windup - 2);
+    }
+
+    /** Stage 3: 5-tick active hit window (windup .. windup + 4). */
+    public static boolean isActiveHitWindow(long age, int windup) {
+        return age >= windup && age <= windup + 4;
+    }
+
+    /** Stage 4: recovery cancel window allowing early move or combo follow-up. */
+    public static boolean isCancelWindow(long age, int windup, int recovery) {
+        return age >= windup + recovery * 0.65;
+    }
+
+    /** Terrain ray query that ignores low debris/slabs/carpets/lower stair steps (&lt; 0.6 blocks tall). */
+    public static boolean isLowObstacle(ServerLevel world, BlockPos pos, VoxelShape shape, Vec3 hitPos) {
+        if (shape.isEmpty()) return true;
+        if (shape.bounds().getYsize() < LOW_OBSTACLE_MAX_HEIGHT) return true;
+        return world.getBlockState(pos).is(BlockTags.STAIRS)
+                && (hitPos == null || hitPos.y - pos.getY() < LOW_OBSTACLE_MAX_HEIGHT);
+    }
+
+    public static ObstacleHit terrainSurface(ServerLevel level, Vec3 from, Vec3 end) {
+        return BlockGetter.traverseBlocks(from, end, level, (world, pos) -> {
+            if (!WorldEffects.inWorld(world, pos)) {
+                return new ObstacleHit(new AABB(pos).clip(from, end).orElse(from), null, null);
+            }
+            var shape = world.getBlockState(pos).getCollisionShape(world, pos);
+            if (shape.isEmpty()) return null;
+            var collision = shape.clip(from, end, pos);
+            if (collision == null || isLowObstacle(world, pos, shape, collision.getLocation())) return null;
+            return new ObstacleHit(collision.getLocation(), pos.immutable(), collision.getDirection());
+        }, world -> new ObstacleHit(end, null, null));
+    }
+
+    public static boolean hasClearMeleeSight(HumNpc npc, LivingEntity target) {
+        if (npc == null || target == null) return false;
+        if (npc.hasLineOfSight(target)) return true;
+        return npc.level() instanceof ServerLevel sl
+                && terrainSurface(sl, npc.getEyePosition(), target.getEyePosition()).block() == null;
+    }
+
+    /** Short physical forward lunge impulse (0.28-0.55 block equiv, clamped &lt;= 1.1) for close engagement. */
+    public static boolean applyLungeImpulse(HumNpc npc, LivingEntity target, Skills.Skill move) {
+        if (npc == null || target == null || move == null || !isAttack(move)
+                || npc.suspended() || !npc.validTarget(target)
+                || !(npc.level() instanceof ServerLevel level)) return false;
+        Vec3 delta = target.position().subtract(npc.position()).multiply(1, 0, 1);
+        double dist = delta.length();
+        double reachDist = reach(npc, move).distance * npc.phaseScale();
+        if (dist <= 1.1 || dist > reachDist + 1.4) return false;
+        Vec3 dir = delta.scale(1.0 / dist);
+        double step = Math.min(1.1, Math.min(reach(npc, move).lungeStep, Math.max(0.0, dist - 1.05)));
+        if (step <= 0.05) return false;
+        if (!level.noCollision(npc, npc.getBoundingBox().move(dir.scale(Math.min(0.45, step)).add(0, 0.1, 0)))) {
+            return false;
+        }
+        double impulse = Math.min(0.55, step * 0.50);
+        Vec3 dm = npc.getDeltaMovement();
+        npc.setDeltaMovement(dm.x * 0.25 + dir.x * impulse, dm.y, dm.z * 0.25 + dir.z * impulse);
+        npc.hurtMarked = true;
+        npc.faceCast(aim(npc, target));
+        return true;
+    }
+
+    /** Non-martial Tier &gt;= T3 close-range pushback/burst counter when target closes under 3.25 blocks. */
+    public static boolean tryPushbackCounter(HumNpc npc, LivingEntity target) {
+        if (npc == null || target == null || npc.suspended() || CombatSkills.divineSuppressed(npc)
+                || !(npc.level() instanceof ServerLevel level) || !npc.validTarget(target)) return false;
+        if (allowsCloseStrike(npc)) return false;
+        if (target.distanceTo(npc) >= 3.25 || !hasClearMeleeSight(npc, target)) return false;
+        long now = level.getGameTime();
+        if (npc.getPersistentData().getLong(NBT_PUSHBACK_READY) > now || !npc.technique().isEmpty()) return false;
+        npc.getPersistentData().putLong(NBT_PUSHBACK_READY, now + PUSHBACK_COOLDOWN_TICKS);
+        npc.getNavigation().stop();
+        npc.expression(2);
+        npc.faceCast(aim(npc, target));
+        CombatSkills.shove(target, npc.position(), 0.80);
+        target.hurtMarked = true;
+        Vec3 away = npc.position().subtract(target.position()).multiply(1, 0, 1);
+        if (away.lengthSqr() < 1e-4) away = Vec3.directionFromRotation(0, npc.castYaw()).scale(-1);
+        else away = away.normalize();
+        double hopScale = 0.52;
+        if (level.noCollision(npc, npc.getBoundingBox().move(away.scale(hopScale).add(0, 0.25, 0)))) {
+            Vec3 dm = npc.getDeltaMovement();
+            npc.setDeltaMovement(away.x * hopScale, Math.max(dm.y, 0.28), away.z * hopScale);
+            npc.hurtMarked = true;
+        }
+        String reactId = "close_" + npc.characterId + "_react";
+        if (Skills.get(reactId) != null) {
+            Vec3 at = npc.position().add(0, npc.getBbHeight() * 0.62, 0);
+            Payloads.cue(npc, reactId, FIELD, at, at, 3.0f);
+        }
+        return true;
+    }
+
     static Reach reach(HumNpc npc, Skills.Skill skill) {
         if(skill.id().equals("imagine_breaker")||skill.id().equals("punch"))return Reach.FIST;
         return switch(npc.characterId) {
@@ -77,15 +194,16 @@ public final class CloseCombat {
     }
 
     static boolean canReach(HumNpc npc, LivingEntity target, Skills.Skill move) {
-        if(target==null||!npc.validTarget(target)||!npc.hasLineOfSight(target))return false;
+        if(target==null||!npc.validTarget(target)||!hasClearMeleeSight(npc,target))return false;
         // Kanzaki's Yuisen unleashes a 36m Saint Cross-Stigmata Canyon Sword-Pressure Wave!
         if(move.id().equals("yuisen")) {
             return npc.distanceToSqr(target) <= move.range() * move.range();
         }
         var goal=target.getBoundingBox();
+        var scale=npc.phaseScale();
         var handHeight=npc.getY()+npc.getBbHeight()*.69;
-        return goal.minY<=handHeight+.85*npc.phaseScale()&&goal.maxY>=handHeight-.75*npc.phaseScale()
-                &&npc.distanceTo(target)<=reach(npc,move).distance*npc.phaseScale()+target.getBbWidth()*.42;
+        return goal.minY<=handHeight+HAND_TOLERANCE_UP*scale&&goal.maxY>=handHeight-HAND_TOLERANCE_DOWN*scale
+                &&npc.distanceTo(target)<=reach(npc,move).distance*scale+target.getBbWidth()*.42;
     }
 
     private static final java.util.Set<String> MARTIAL_MELEE_ACTORS = java.util.Set.of(
@@ -124,9 +242,12 @@ public final class CloseCombat {
     public static boolean react(HumNpc npc, LivingEntity target) {
         String id="close_"+npc.characterId;
         var strike=Skills.get(id+"_strike");
-        boolean danger=target.distanceTo(npc)<3.25&&npc.hasLineOfSight(target);
+        boolean danger=target.distanceTo(npc)<3.25&&hasClearMeleeSight(npc,target);
         if(!danger)return false;
-        if(strike==null||!allowsCloseStrike(npc))return begin(npc,Skills.get(id+"_react"),target);
+        if(strike==null||!allowsCloseStrike(npc)){
+            if(tryPushbackCounter(npc,target))return true;
+            return begin(npc,Skills.get(id+"_react"),target);
+        }
         boolean incoming=target instanceof HumNpc other&&incoming(npc,other);
         if(incoming&&npc.hurtTime>0)return false;
         if(npc.characterId.equals("kanzaki")&&npc.riposteUntil>npc.level().getGameTime()
@@ -161,8 +282,10 @@ public final class CloseCombat {
         var move=swing.skill;
         long age=npc.signatureAge();
         LivingEntity target=swing.target!=null&&level.getEntity(swing.target) instanceof LivingEntity l?l:null;
-        if(age<move.windup()&&target!=null&&npc.validTarget(target))npc.faceCast(aim(npc,target));
-        if(!isAttack(move)){
+        boolean attackMove=isAttack(move);
+        if((attackMove?age<=Math.max(0,move.windup()-2):age<move.windup())&&target!=null&&npc.validTarget(target))
+            npc.faceCast(aim(npc,target));
+        if(!attackMove){
             if(age==move.windup()){
                 if(move.prop().contains("guard")){
                     var at=npc.position().add(0,npc.getBbHeight()*.65,0);
@@ -177,11 +300,12 @@ public final class CloseCombat {
             return;
         }
 
-        if(age<move.windup()-1||age>move.windup()+3)return;
+        if(age<move.windup()-1||age>move.windup()+4)return;
         var current=weapon(npc,move,age);
         var before=swing.previous;
         swing.previous=current;
         if(age==move.windup()) {
+            if(before==null)before=current;
             Payloads.cue(npc,move.id(),RELEASE,current.grip,current.tip,1);
             if(move.id().equals("imagine_breaker")){
                 npc.guardUntil=level.getGameTime()+22;
@@ -193,9 +317,10 @@ public final class CloseCombat {
                 emitYuisenCanyonWave(npc,level,move,target,current.grip,swing.waveHits);
             }
         }
-        if(age<move.windup()||before==null)return;
+        if(!isActiveHitWindow(age,move.windup())||before==null)return;
 
         Reach reach=reach(npc,move);
+        double capsuleRadius=Math.max(MIN_CAPSULE_RADIUS,reach.thickness);
         boolean armed=reach!=Reach.FIST;
         if(!swing.contacted&&armed&&!move.id().equals("yuisen"))
             Payloads.cue(npc,move.id(),BEAM,before.tip,current.tip,reach==Reach.LONG_SWORD?.24f:.17f);
@@ -204,18 +329,24 @@ public final class CloseCombat {
             var path=new ArrayList<Vec3>(List.of(from,before.grip,before.tip,current.tip));
             AABB area=new AABB(path.getFirst(),path.getLast());
             for(var point:path)area=area.minmax(new AABB(point,point));
-            var candidates=level.getEntitiesOfClass(LivingEntity.class,area.inflate(reach.thickness+.1),
+            double fallbackSpan=reach.distance*npc.phaseScale()+FALLBACK_REACH_MARGIN+1.0;
+            area=area.inflate(capsuleRadius+.1).minmax(npc.getBoundingBox().inflate(fallbackSpan,HAND_TOLERANCE_UP*npc.phaseScale()+.5,fallbackSpan));
+            var candidates=level.getEntitiesOfClass(LivingEntity.class,area,
                     other->other!=npc&&(other==target||(armed&&npc.validTarget(other))));
             Contact hit=null;
             for(int i=0;i<=4;i++) {
                 Vec3 grip=before.grip.lerp(current.grip,i*.25),tip=before.tip.lerp(current.tip,i*.25);
                 if(!armed)tip=tip.add(0,-.04,0);
-                hit=earlier(hit,contact(level,npc,grip,tip,reach.thickness,candidates,i));
+                hit=earlier(hit,contact(level,npc,grip,tip,capsuleRadius,candidates,i));
             }
-            hit=earlier(hit,contact(level,npc,before.tip,current.tip,reach.thickness,candidates,4));
+            hit=earlier(hit,contact(level,npc,before.tip,current.tip,capsuleRadius,candidates,4));
+            if(hit==null||hit.wall) {
+                Contact fallback=fallbackContact(level,npc,reach,capsuleRadius,candidates);
+                if(fallback!=null)hit=fallback;
+            }
             if(hit!=null)apply(npc,level,swing,hit);
         }
-        if(age==move.windup()+3){
+        if(age==move.windup()+4){
             if(!swing.contacted&&target!=null&&!move.id().equals("yuisen"))Payloads.cue(npc,move.id(),WHIFF,before.tip,current.tip,1);
             else if(target==null||move.id().equals("yuisen"))npc.resolved(move.id());
             Payloads.cue(npc,move.id(),RECOVER,current.grip,current.grip,1);
@@ -308,20 +439,51 @@ public final class CloseCombat {
 
     private static Contact contact(ServerLevel level,HumNpc npc,Vec3 from,Vec3 to,double radius,
                                    List<LivingEntity> candidates,int step) {
-        var wall=SkillTrajectory.surface(level,from,to);
+        var wall=terrainSurface(level,from,to);
         double order=from.distanceTo(wall.position());
         Contact first=wall.block()!=null?new Contact(null,wall.position(),Vec3.atLowerCornerOf(wall.face().getNormal()),true,step*4+order):null;
+        Vec3 chest=npc.position().add(0,npc.getBbHeight()*.68,0);
         for(var victim:candidates) {
             if(!npc.validTarget(victim))continue;
             var box=victim.getBoundingBox().inflate(radius);
             Vec3 hit=box.contains(from)?from:box.clip(from,to).orElse(null);
             if(hit!=null&&from.distanceTo(hit)<order+.000001
-                    &&SkillTrajectory.surface(level,npc.position().add(0,npc.getBbHeight()*.68,0),hit).block()==null) {
+                    &&terrainSurface(level,chest,hit).block()==null) {
                 order=from.distanceTo(hit);
                 first=new Contact(victim,hit,to.subtract(from).normalize(),false,step*4+order);
             }
         }
         return first;
+    }
+
+    private static Contact fallbackContact(ServerLevel level, HumNpc npc, Reach reach, double capsuleRadius,
+                                           List<LivingEntity> candidates) {
+        double scale=npc.phaseScale();
+        double baseReach=reach.distance*scale;
+        Vec3 handOrigin=npc.position().add(0,npc.getBbHeight()*.69,0);
+        Vec3 chest=npc.position().add(0,npc.getBbHeight()*.68,0);
+        float pitch=Mth.clamp(npc.castPitch(),-50f,50f);
+        Vec3 fwd3d=Vec3.directionFromRotation(pitch,npc.castYaw()).normalize();
+        Vec3 segEnd=handOrigin.add(fwd3d.scale(baseReach+FALLBACK_REACH_MARGIN));
+        Contact best=null;
+        for(var victim:candidates) {
+            if(!npc.validTarget(victim))continue;
+            double maxDist=baseReach+victim.getBbWidth()*.42+FALLBACK_REACH_MARGIN;
+            double dist=npc.distanceTo(victim);
+            if(dist>maxDist)continue;
+            AABB box=victim.getBoundingBox();
+            boolean inCapsule=ObbSweep.intersectsCapsule(box,handOrigin,segEnd,capsuleRadius);
+            boolean inSector=ObbSweep.intersectsForwardSector(handOrigin,npc.castYaw(),maxDist,capsuleRadius,
+                    52.0,HAND_TOLERANCE_UP*scale,HAND_TOLERANCE_DOWN*scale,box);
+            if(!inCapsule&&!inSector)continue;
+            Vec3 hit=ObbSweep.closestPointOnAabb(box,handOrigin);
+            if(terrainSurface(level,chest,hit).block()!=null)continue;
+            Vec3 dir=hit.subtract(handOrigin);
+            dir=dir.lengthSqr()<1e-6?fwd3d:dir.normalize();
+            Contact candidate=new Contact(victim,hit,dir,false,dist);
+            if(best==null||candidate.order<best.order)best=candidate;
+        }
+        return best;
     }
 
     private static void apply(HumNpc npc,ServerLevel level,Swing swing,Contact hit) {
@@ -357,6 +519,9 @@ public final class CloseCombat {
 
         float dmg = RosterBalance.skillPower(npc, move);
         if(victim.hurt(npc.damageSources().mobAttack(npc), dmg)) {
+            Vec3 dm=npc.getDeltaMovement();
+            npc.setDeltaMovement(dm.x*.2,dm.y,dm.z*.2);
+            npc.hurtMarked=true;
             npc.resolved(move.id());
             npc.getPersistentData().putLong("BioHumCloseHitAt",level.getGameTime());
             Payloads.cue(npc,move.id(),IMPACT,source,hit.at,npc.characterId.equals("acqua")?1.4f:.74f);

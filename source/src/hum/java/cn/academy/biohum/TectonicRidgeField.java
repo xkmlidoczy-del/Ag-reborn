@@ -76,6 +76,18 @@ public final class TectonicRidgeField {
         return originZ + dirZ * s + rightZ * l;
     }
 
+    public double peakLocalS() { return 3.6; }
+
+    public double peakLocalL() { return 2.05 * Math.sin(0.24 * 3.6) + 0.72 * Math.cos(0.11 * 3.6); }
+
+    public double peakWorldX() { return toWorldX(peakLocalS(), peakLocalL()); }
+
+    public double peakWorldZ() { return toWorldZ(peakLocalS(), peakLocalL()); }
+
+    public double peakWorldTopY(double progress) {
+        return originY + heightLocal(peakLocalS(), peakLocalL(), progress);
+    }
+
     /**
      * Evaluates the continuous tectonic elevation at local (s, l) for growth progress in [0, 1].
      * Combines 1 main S-curved spine (2 peaks + 1 saddle, varying head/mid/tail widths & skews),
@@ -131,6 +143,14 @@ public final class TectonicRidgeField {
 
         // Smooth-max union so branching ridges interlock with realistic geological crease valleys
         double combined = smoothMax(hMain, smoothMax(hSpurA, hSpurB, 0.65), 0.75);
+        // Two wide walkable front slope ramps approaching Peak 1 so melee players can charge the summit
+        double peakL = peakLocalL();
+        double rampProgress = smoothstep(-3.6, 3.6, s);
+        double rampHeight = (peak1 * 0.90) * rampProgress;
+        double frontEnv = smoothstep(-4.2, -3.2, s) * (1.0 - smoothstep(3.2, 5.2, s));
+        double leftSlope = frontEnv * Math.exp(-Math.pow((l - (peakL - 3.6)) / 2.25, 2)) * rampHeight;
+        double rightSlope = frontEnv * Math.exp(-Math.pow((l - (peakL + 3.6)) / 2.25, 2)) * rampHeight;
+        combined = smoothMax(combined, Math.max(leftSlope, rightSlope), 0.85);
         if (combined <= 0.05) return 0.0;
 
         // Deterministic rock strata terracing & ridge micro-relief (breaks any smooth-blob look)

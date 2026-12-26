@@ -54,7 +54,7 @@ public final class WorldEffects extends SavedData {
         BlockPos last;
         TerrainSample(BlockPos pos){first=pos;last=pos;}
     }
-    private record Lease(BlockState original, BlockState applied, long until) {}
+    private record Lease(BlockState original, BlockState applied, long until, UUID owner) {}
     private record Sky(long oldTime, long newTime, long started, long until, boolean wasRaining,
                        boolean wasThundering) {}
     private record Region(Vec3 center, double radius, RegionKind kind, UUID owner, long until) {
@@ -181,8 +181,8 @@ public final class WorldEffects extends SavedData {
                 return false;
             }
             if(temporary){
-                lease(from,moving,Blocks.AIR.defaultBlockState(),level.getGameTime()+duration);
-                lease(to,air,moving,level.getGameTime()+duration);
+                lease(from,moving,Blocks.AIR.defaultBlockState(),level.getGameTime()+duration,source.actor);
+                lease(to,air,moving,level.getGameTime()+duration,source.actor);
             }else{
                 leases.remove(from);
                 leases.remove(to);
@@ -208,15 +208,15 @@ public final class WorldEffects extends SavedData {
         var effect = leases.get(pos);
         if (effect == null || !effect.original.equals(domainSurface) || !effect.applied.equals(actual)) return false;
         if (effect.applied.equals(street)) leases.remove(pos);
-        else leases.put(pos, new Lease(street, effect.applied, effect.until));
+        else leases.put(pos, new Lease(street, effect.applied, effect.until, effect.owner));
         setDirty();
         return true;
     }
 
-    private void lease(BlockPos pos,BlockState old,BlockState next,long until) {
+    private void lease(BlockPos pos,BlockState old,BlockState next,long until,UUID owner) {
         var previous=leases.get(pos);
         var original=previous!=null&&old.equals(previous.applied)?previous.original:old;
-        leases.put(pos.immutable(),new Lease(original,next,until));
+        leases.put(pos.immutable(),new Lease(original,next,until,owner));
     }
 
     public static void area(ServerLevel level, Source source, Vec3 center, double radius, double height,
@@ -238,6 +238,53 @@ public final class WorldEffects extends SavedData {
             Vec3 tower=center.add(direction.getStepX()*(radius-2),0,direction.getStepZ()*(radius-2));
             fortressSection(level,source,center,radius,tower,3,5,2,strength,duration);
         }
+        if (source.actor == null) return;
+        int effectiveDur = duration == 0 ? DEFAULT_RESTORE_TICKS : duration;
+        Vec3 front = new Vec3(0, 0, 1);
+        if (level.getEntity(source.actor) instanceof HumNpc caster && caster.getTarget() != null) {
+            Vec3 dir = caster.getTarget().position().subtract(center).multiply(1, 0, 1);
+            if (dir.lengthSqr() > 1e-4) front = dir.normalize();
+        }
+        Vec3 stageAnchor = center.add(front.scale(Math.max(4.0, radius * 0.65))).add(0, 1.0, 0);
+        var cores = CombatDomainContext.buildFiammaCores(level, center, radius, front);
+        UUID domainId = UUID.nameUUIDFromBytes(("fiamma_fortress:" + source.actor).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        CombatDomainContext.registerDomain(
+                level, domainId, source.actor, CombatDomainContext.KIND_FIAMMA, "伯利恒之星·浮空要塞",
+                center, stageAnchor, center,
+                Math.max(12, (int) Math.ceil(radius + 4)),
+                net.minecraft.world.BossEvent.BossBarColor.YELLOW, 0xFFD740,
+                cores, level.getGameTime() + effectiveDur,
+                (lvl, ctx, broken, remaining, caster) -> {
+                    get(lvl).collapseOwnerLeases(lvl, ctx.casterId());
+                    if (remaining <= 0) {
+                        CombatDomainContext.onDomainEnding(lvl, ctx.domainId());
+                    }
+                });
+    }
+
+    /** Accelerates rollback of all temporary block leases owned by the given actor (e.g. fortress collapse). */
+    void collapseOwnerLeases(ServerLevel level, UUID actorId) {
+        if (actorId == null) return;
+        long now = level.getGameTime();
+        jobs.removeIf(area -> actorId.equals(area.source.actor));
+        boolean changed = false;
+        var it = leases.entrySet().iterator();
+        int instant = 0;
+        while (it.hasNext()) {
+            var entry = it.next();
+            var lease = entry.getValue();
+            if (!actorId.equals(lease.owner)) continue;
+            if (instant < WORK_PER_TICK && inWorld(level, entry.getKey())
+                    && level.getBlockState(entry.getKey()).equals(lease.applied)) {
+                level.setBlock(entry.getKey(), lease.original, Block.UPDATE_ALL);
+                it.remove();
+                instant++;
+            } else {
+                entry.setValue(new Lease(lease.original, lease.applied, Math.min(lease.until, now), lease.owner));
+            }
+            changed = true;
+        }
+        if (changed) setDirty();
     }
 
     private static void fortressSection(ServerLevel level, Source source, Vec3 center, double radius,
@@ -297,8 +344,39 @@ public final class WorldEffects extends SavedData {
     static void region(ServerLevel level, Vec3 at, double radius, RegionKind kind, UUID owner, int duration) {
         var data = get(level);
         data.regions.removeIf(region -> region.owner.equals(owner) && region.kind == kind);
-        data.regions.add(new Region(at, radius, kind, owner, level.getGameTime() + duration));
+        long until = level.getGameTime() + duration;
+        data.regions.add(new Region(at, radius, kind, owner, until));
         data.setDirty();
+        if (radius >= 12.0 && owner != null && level.getEntity(owner) instanceof HumNpc caster && caster.isAlive()) {
+            CombatDomainContext existing = CombatDomainContext.getByCaster(level, owner);
+            if (existing == null || CombatDomainContext.KIND_GENERIC.equals(existing.kind())) {
+                double groundY = CombatDomainContext.findGroundY(level, Mth.floor(at.x), Mth.floor(at.z), Mth.floor(at.y) + 1);
+                Vec3 stageAnchor = new Vec3(at.x, groundY, at.z);
+                String domainLabel = switch (kind) {
+                    case WONDERLAND -> "童话领域·共鸣结界";
+                    case SHADOW -> "暗影领域·共鸣结界";
+                    case CROSS -> "圣十字领域·共鸣结界";
+                    case MANIFEST -> "显界领域·共鸣结界";
+                    default -> "展开领域·共鸣结界";
+                };
+                var cores = CombatDomainContext.buildGenericCores(level, at, radius);
+                UUID domainId = UUID.nameUUIDFromBytes(("generic_domain:" + owner).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                CombatDomainContext.registerDomain(
+                        level, domainId, owner, CombatDomainContext.KIND_GENERIC, domainLabel,
+                        at, stageAnchor, at.add(0, 2.5, 0),
+                        (int) Math.ceil(radius),
+                        net.minecraft.world.BossEvent.BossBarColor.PINK, 0xCC66FF,
+                        cores, until,
+                        (lvl, ctx, broken, remaining, npc) -> {
+                            if (remaining <= 0) {
+                                get(lvl).regions.removeIf(r -> r.owner.equals(ctx.casterId()));
+                                get(lvl).collapseOwnerLeases(lvl, ctx.casterId());
+                                get(lvl).setDirty();
+                                CombatDomainContext.onDomainEnding(lvl, ctx.domainId());
+                            }
+                        });
+            }
+        }
     }
 
     static boolean inside(ServerLevel level, Vec3 at, RegionKind kind) {
@@ -308,7 +386,12 @@ public final class WorldEffects extends SavedData {
 
     static void endRegion(ServerLevel level,UUID owner,RegionKind kind) {
         var data=get(level);
-        if(data.regions.removeIf(region->region.owner.equals(owner)&&region.kind==kind))data.setDirty();
+        if(data.regions.removeIf(region->region.owner.equals(owner)&&region.kind==kind)){
+            data.setDirty();
+            if(data.regions.stream().noneMatch(r->r.owner.equals(owner)&&r.radius>=12.0)){
+                CombatDomainContext.onCasterGenericDomainEnding(level,owner);
+            }
+        }
     }
 
     static void sky(ServerLevel level, long time, boolean storm, int duration) {
@@ -370,7 +453,7 @@ public final class WorldEffects extends SavedData {
                 return false;
             }
             if (temporaryEdit) {
-                lease(pos,old,next,level.getGameTime()+duration);
+                lease(pos,old,next,level.getGameTime()+duration,source.actor);
             } else leases.remove(pos);
             setDirty();
             return true;
@@ -507,7 +590,9 @@ public final class WorldEffects extends SavedData {
             var row = (CompoundTag) element;
             result.leases.put(BlockPos.of(row.getLong("Pos")), new Lease(
                     NbtUtils.readBlockState(blocks, row.getCompound("Original")),
-                    NbtUtils.readBlockState(blocks, row.getCompound("Applied")), row.getLong("Until")));
+                    NbtUtils.readBlockState(blocks, row.getCompound("Applied")),
+                    row.getLong("Until"),
+                    row.hasUUID("Owner") ? row.getUUID("Owner") : null));
         }
         for (var element : tag.getList("Areas", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag) element;
@@ -543,6 +628,7 @@ public final class WorldEffects extends SavedData {
             row.put("Original", NbtUtils.writeBlockState(lease.original));
             row.put("Applied", NbtUtils.writeBlockState(lease.applied));
             row.putLong("Until", lease.until);
+            if (lease.owner != null) row.putUUID("Owner", lease.owner);
             saved.add(row);
         });
         tag.put("Leases", saved);

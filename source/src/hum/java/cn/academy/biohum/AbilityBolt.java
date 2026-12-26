@@ -2,6 +2,7 @@ package cn.academy.biohum;
 
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.projectile.*;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +12,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,7 +42,9 @@ public final class AbilityBolt extends Projectile {
   delta=endpoint.subtract(position());
   if(delta.lengthSqr()<1.0e-8){discard();return;}
   setDeltaMovement(delta);
-  var hit=ProjectileUtil.getHitResultOnMoveVector(this,e->canHitEntity(e)&&!(getOwner() instanceof HumNpc n&&n.ally(e)));traveled+=delta.length();
+  Vec3 from=position();
+  var hit=findHit((ServerLevel)level(),from,from.add(delta));
+  traveled+=delta.length();
   if(hit instanceof EntityHitResult eh&&eh.getEntity() instanceof LivingEntity t){
    if(t instanceof HumNpc a&&CombatSkills.reflects(a)&&reflectable()){
     if(!reflectedBy.add(a.getUUID())){discard();return;}
@@ -61,6 +65,36 @@ public final class AbilityBolt extends Projectile {
    if(kind.equals("fire"))t.igniteForSeconds(3);discard();
   }else if(hit.getType()==HitResult.Type.BLOCK){cue(Payloads.Cue.WALL,hit.getLocation());Abilities.particles((ServerLevel)level(),hit.getLocation(),ParticleTypes.CRIT,5);discard();}
   else {setPos(position().add(delta));Abilities.particles((ServerLevel)level(),position(),kind.equals("electric")?ParticleTypes.ELECTRIC_SPARK:kind.equals("fire")?ParticleTypes.FLAME:kind.equals("magic")?ParticleTypes.WITCH:ParticleTypes.CRIT,2);}
+ }
+ private boolean isLargeBolt(){
+  if(power>=12f||kind.equals("electric")||kind.equals("vector"))return true;
+  String id=skill();
+  return id.contains("orb")||id.contains("sphere")||id.contains("plasma")
+   ||id.contains("railgun")||id.contains("meltdowner")||id.contains("nova")
+   ||id.contains("lightning")||id.contains("thunder")||id.contains("moon");
+ }
+ private HitResult findHit(ServerLevel level,Vec3 from,Vec3 to){
+  // Keep block collision strictly narrow so bolts don't catch wall edges.
+  BlockHitResult blockHit=level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
+  Vec3 entityEnd=blockHit.getType()!=HitResult.Type.MISS?blockHit.getLocation():to;
+  double inflate=isLargeBolt()?0.45:0.35;
+  AABB sweep=new AABB(from,entityEnd).inflate(inflate+0.5);
+  Entity best=null;
+  Vec3 bestPos=null;
+  double bestDistSq=Double.MAX_VALUE;
+  for(Entity e:level.getEntities(this,sweep,
+    candidate->canHitEntity(candidate)&&!(getOwner() instanceof HumNpc n&&n.ally(candidate)))){
+   AABB box=e.getBoundingBox().inflate(inflate);
+   Optional<Vec3> clip=box.contains(from)?Optional.of(from):box.clip(from,entityEnd);
+   if(clip.isEmpty())continue;
+   double distSq=from.distanceToSqr(clip.get());
+   if(distSq<bestDistSq){
+    bestDistSq=distSq;
+    best=e;
+    bestPos=clip.get();
+   }
+  }
+  return best!=null?new EntityHitResult(best,bestPos):blockHit;
  }
  private void cue(Payloads.Cue type,Vec3 point){
   if(!skill().isEmpty()&&level() instanceof ServerLevel server&&getOwner() instanceof HumNpc npc)

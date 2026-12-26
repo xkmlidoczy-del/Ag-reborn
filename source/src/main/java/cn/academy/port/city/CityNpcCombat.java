@@ -33,7 +33,7 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
     private Mode mode=Mode.DAILY;
     private LivingEntity enemy;
     private UUID duel;
-    private long duelUntil,lastThreat,nextDecision;
+    private long duelUntil,lastThreat,nextDecision,nextMeleeStrike;
     private String identity="";
     private boolean fleeOnly;
     private CityNpcEntity.Activity previousActivity=CityNpcEntity.Activity.STAND;
@@ -159,7 +159,7 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
             }if(npc.distanceToSqr(Vec3.atBottomCenterOf(home))<16)data.supplyAtHome();}
             return;
         }
-        if(now<nextDecision)return;nextDecision=now+8;
+        if(now<nextDecision)return;nextDecision=now+(mode==Mode.ALERT?3:4);
         if(mode==Mode.RETURNING) {
             if(npc.distanceToSqr(Vec3.atBottomCenterOf(home))>6&&now-lastThreat<600) {
                 npc.getNavigation().moveTo(home.getX()+.5,home.getY(),home.getZ()+.5,.9);return;
@@ -183,12 +183,39 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
         var attack=options.stream().filter(d -> (d.kind()==EntityAbilityRuntime.Kind.ATTACK||d.kind()==EntityAbilityRuntime.Kind.CONTROL)&&runtime.canStart(d,enemy,false))
                 .max(Comparator.<EntityAbilityRuntime.Definition>comparingInt(EntityAbilityRuntime.Definition::level).thenComparingDouble(d -> runtime.cost(d).damage())).orElse(null);
         if(attack!=null&&cast(attack))return;
-        if(distance<3) {
+        if(distance<=3) {
             var movement=options.stream().filter(d -> d.kind()==EntityAbilityRuntime.Kind.MOBILITY&&runtime.canStart(d,enemy,false)).findFirst().orElse(null);
             if(movement!=null&&cast(movement))return;
+            if(!runtime.busy()&&npc.hasLineOfSight(enemy)&&now>=nextMeleeStrike&&meleeStrike(enemy,now))return;
+            retreat(enemy);
+            return;
         }
-        if(distance>3&&npc.hasLineOfSight(enemy))npc.getNavigation().moveTo(enemy,.95);
+        if(npc.hasLineOfSight(enemy))npc.getNavigation().moveTo(enemy,.95);
         else retreat(enemy);
+    }
+    private boolean meleeStrike(LivingEntity target, long now) {
+        if(!mayAttack(target))return false;
+        double dmg=Math.max(1.0,npc.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE));
+        if(target instanceof Player player&&dueling(player)
+                &&!cn.academy.port.highpower.HighPowerCombat.enabled(player)) {
+            float floor=Math.max(2f,player.getMaxHealth()*.15f);
+            dmg=Math.min(dmg,Math.max(0f,player.getHealth()-floor));
+        }
+        boolean hit=dmg>0&&target.hurt(npc.damageSources().mobAttack(npc),(float)dmg);
+        if(hit) {
+            npc.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            Vec3 push=target.position().subtract(npc.position()).multiply(1,0,1);
+            if(push.lengthSqr()>1e-4) {
+                push=push.normalize().scale(0.32);
+                target.push(push.x,0.12,push.z);
+                target.hurtMarked=true;
+            }
+            npc.perform(CityNpcEntity.Activity.STAND,CityNpcEntity.Expression.FOCUS);
+            nextMeleeStrike=now+14;
+            return true;
+        }
+        nextMeleeStrike=now+6;
+        return false;
     }
     private boolean cast(EntityAbilityRuntime.Definition d) {
         if(!runtime.begin(d,enemy,false))return false;

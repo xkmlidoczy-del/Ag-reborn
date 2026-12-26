@@ -111,21 +111,189 @@ public final class Abilities {
  public static void finish(HumNpc a,String id,LivingEntity t,Vec3 point,UUID issuer){
   var skill=Skills.get(id);
   if(skill!=null&&skill.action()!=Skills.Action.LEGACY){
-   CombatSkills.finish(a,skill,t,point,issuer);
+   finishCombatSkill(a,skill,t,point,issuer);
    return;
   }
   var signature=NpcMove.find(id);
   if(signature!=null){
-   if(!signature.finish(a,t))a.cancelTechnique();
-   else {a.resolved(id);cue(a,skill,t);}
+   if(!signature.finish(a,t)){
+    if(skill!=null)refundCooldown(a,skill);
+    a.cancelTechnique();
+   } else {a.resolved(id);cue(a,skill,t);}
    return;
   }
+  boolean legacyOk=true;
   switch(id){
-   case "rose_spell" -> {if(target(a,t,36)&&a.validTarget(t))bolt(a,t,"magic",8,1);}
-   case "yuisen" -> {if(target(a,t,36)&&a.validTarget(t)){a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);flash(a,t,RosterBalance.skillPower(a,24));}}
-   case "rune_summon" -> {if(!summon(a,t)){a.clearSignature();return;}}
+   case "rose_spell" -> {
+    if(target(a,t,36)&&a.validTarget(t))bolt(a,t,"magic",8,1);
+    else if(slightlyOutOrLowCover(a,t,36)){
+     Vec3 fallback=lockedAimPoint(a,skill,t,point,36);
+     fireDegradedBolt(a,skill,fallback,"magic",8,1);
+    } else legacyOk=false;
+   }
+   case "yuisen" -> {
+    if(target(a,t,36)&&a.validTarget(t)){
+     a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+     flash(a,t,RosterBalance.skillPower(a,24));
+    } else if(slightlyOutOrLowCover(a,t,36)){
+     a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+     Vec3 fallback=lockedAimPoint(a,skill,t,point,36);
+     Vec3 origin=CastMotion.release(a,skill,a.castYaw());
+     Payloads.cue(a,id,Payloads.Cue.BEAM,origin,fallback,1.0f);
+    } else legacyOk=false;
+   }
+   case "rune_summon" -> {
+    if(!summon(a,t)){
+     if(skill!=null)refundCooldown(a,skill);
+     a.clearSignature();
+     return;
+    }
+   }
+  }
+  if(!legacyOk){
+   if(skill!=null){
+    refundCooldown(a,skill);
+    Vec3 origin=CastMotion.release(a,skill,a.castYaw());
+    Payloads.cue(a,skill.id(),Payloads.Cue.CANCEL,origin,origin,1f);
+   }
+   a.cancelTechnique();
+   return;
   }
   if(skill!=null){a.resolved(id);cue(a,skill,t);}
+ }
+ private static void finishCombatSkill(HumNpc a,Skills.Skill skill,LivingEntity t,Vec3 point,UUID issuer){
+  boolean needsTarget=skill.target()==Skills.Target.ENEMY||skill.target()==Skills.Target.LIVING;
+  boolean protectedSkill=skill.action()==Skills.Action.PHASE_WORLD
+    ||skill.action()==Skills.Action.RELOAD
+    ||skill.action()==Skills.Action.SUPPLY
+    ||skill.action()==Skills.Action.RETURN
+    ||skill.action()==Skills.Action.BANISH
+    ||skill.action()==Skills.Action.DEVICE;
+  if(needsTarget){
+   boolean trulyLost=t==null||!t.isAlive()||t.level()!=a.level()
+     ||(skill.target()==Skills.Target.ENEMY&&!a.validTarget(t))
+     ||a.distanceTo(t)>skill.range()+3.0;
+   if(trulyLost){
+    cancelWithRefund(a,skill);
+    return;
+   }
+   // Target moved slightly past max range (<= 3 blocks): fire degraded release before CombatSkills.finish emits CANCEL.
+   if(a.distanceTo(t)>skill.range()&&!protectedSkill){
+    if(!degradedRelease(a,skill,t,point,issuer))cancelWithRefund(a,skill);
+    return;
+   }
+  }
+  if(skill.action()==Skills.Action.ARS_MAGNA&&a.windDisrupted()){
+   cancelWithRefund(a,skill);
+   return;
+  }
+  // Check prerequisites BEFORE CombatSkills.finish() so we never emit CANCEL+CAST_ABORT followed by RELEASE,
+  // and never refund cooldown for attacks that actually executed and returned false (e.g. missed PRECEDENCE/SEAL).
+  if(issuer==null&&!protectedSkill&&!CombatSkills.available(a,skill,t,point)){
+   if(needsTarget&&slightlyOutOrLowCover(a,t,skill.range())&&degradedRelease(a,skill,t,point,issuer))return;
+   cancelWithRefund(a,skill);
+   return;
+  }
+  if(issuer!=null&&needsTarget&&!protectedSkill&&!a.hasLineOfSight(t)
+    &&(skill.action()==Skills.Action.BLADE||skill.action()==Skills.Action.WIRE
+       ||skill.action()==Skills.Action.STRIKE||skill.action()==Skills.Action.FEINT
+       ||skill.action()==Skills.Action.GRAPPLE||skill.action()==Skills.Action.SEAL)){
+   if(!degradedRelease(a,skill,t,point,issuer))cancelWithRefund(a,skill);
+   return;
+  }
+  CombatSkills.finish(a,skill,t,point,issuer);
+ }
+ private static void cancelWithRefund(HumNpc a,Skills.Skill skill){
+  refundCooldown(a,skill);
+  Vec3 origin=CastMotion.release(a,skill,a.castYaw());
+  Payloads.cue(a,skill.id(),Payloads.Cue.CANCEL,origin,origin,1f);
+  a.cancelTechnique();
+ }
+ private static boolean slightlyOutOrLowCover(HumNpc a,LivingEntity t,double maxRange){
+  if(t==null||!t.isAlive()||t.level()!=a.level()||!a.validTarget(t))return false;
+  return a.distanceTo(t)<=maxRange+3.0;
+ }
+ private static void refundCooldown(HumNpc npc,Skills.Skill skill){
+  long now=npc.level().getGameTime();
+  long ready=npc.readyAt(skill.id());
+  if(ready<=now)return;
+  long refund=Math.round(skill.cooldown()*0.70);
+  npc.setReady(skill.id(),Math.max(now,ready-refund));
+ }
+ private static Vec3 lockedAimPoint(HumNpc a,Skills.Skill skill,LivingEntity t,Vec3 point,double maxRange){
+  Vec3 origin=skill!=null?CastMotion.release(a,skill,a.castYaw()):a.getEyePosition();
+  Vec3 goal=point;
+  if(goal==null&&t!=null&&t.isAlive()&&t.level()==a.level())goal=t.getBoundingBox().getCenter();
+  if(goal==null){
+   Vec3 dir=Vec3.directionFromRotation(a.castPitch(),a.castYaw());
+   goal=origin.add(dir.scale(Math.max(4.0,maxRange)));
+  }
+  Vec3 delta=goal.subtract(origin);
+  if(delta.lengthSqr()<1e-6){
+   delta=Vec3.directionFromRotation(a.castPitch(),a.castYaw());
+   goal=origin.add(delta.scale(Math.max(4.0,maxRange)));
+  } else if(maxRange>0&&delta.length()>maxRange){
+   goal=origin.add(delta.normalize().scale(maxRange));
+  }
+  return goal;
+ }
+ private static boolean degradedRelease(HumNpc a,Skills.Skill skill,LivingEntity t,Vec3 point,UUID issuer){
+  if(!(a.level() instanceof ServerLevel level)||!skill.combat())return false;
+  Vec3 origin=CastMotion.release(a,skill,a.castYaw());
+  Vec3 aim=lockedAimPoint(a,skill,t,point,skill.range());
+  float power=RosterBalance.skillPower(a,skill)*0.75f;
+  switch(skill.action()){
+   case RAIL,RAY,PLASMA,BLADE,SHOT,ELECTRIC,PRECEDENCE,REFRACT -> {
+    SkillTrajectory.directed(a,skill,origin,aim,Math.max(2.0,skill.range()),power,issuer,
+      skill.action()==Skills.Action.RAIL||skill.action()==Skills.Action.RAY,
+      null,skill.action()!=Skills.Action.SHOT);
+    a.resolved(skill.id());
+    Payloads.cue(a,skill.id(),Payloads.Cue.RELEASE,origin,aim,1f);
+    return true;
+   }
+   case COLD,SHADE,PRESSURE,UPHEAVE,WONDERLAND,RITUAL,REWRITE,GUNGNIR,HOLY_RIGHT,SLICE -> {
+    double rad=Math.max(2.0,skill.radius());
+    Vec3 lifted=aim.add(0,0.4,0);
+    for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(aim,aim).inflate(rad),a::validTarget)){
+     double d=e.getBoundingBox().getCenter().distanceTo(lifted);
+     if(d<=rad){
+      float dmg=power*(float)(1.0-0.55*d/Math.max(0.01,rad));
+      e.hurt(a.damageSources().indirectMagic(a,a),dmg);
+      CombatSkills.shove(e,aim,0.45);
+     }
+    }
+    a.resolved(skill.id());
+    Payloads.cue(a,skill.id(),Payloads.Cue.FIELD,aim,aim,(float)rad);
+    Payloads.cue(a,skill.id(),Payloads.Cue.RELEASE,origin,aim,1f);
+    return true;
+   }
+   default -> {
+    if(skill.shape()==Skills.Shape.BEAM){
+     SkillTrajectory.directed(a,skill,origin,aim,Math.max(2.0,skill.range()),power,issuer,false,null,true);
+     a.resolved(skill.id());
+     Payloads.cue(a,skill.id(),Payloads.Cue.RELEASE,origin,aim,1f);
+     return true;
+    }
+    return false;
+   }
+  }
+ }
+ private static AbilityBolt fireDegradedBolt(HumNpc npc,Skills.Skill skill,Vec3 aimPoint,String kind,float power,double speed){
+  var bolt=BioHum.BOLT.get().create(npc.level());
+  bolt.setOwner(npc);
+  bolt.kind=kind;
+  bolt.power=RosterBalance.skillPower(npc,power)*0.8f;
+  Vec3 from=skill!=null?CastMotion.release(npc,skill,npc.castYaw()):npc.position().add(0,npc.getBbHeight()*.65,0);
+  if(skill!=null){
+   bolt.skill(skill.id(),skill.range());
+   bolt.castStarted(skill.id().equals(npc.technique())?npc.techniqueStarted():npc.level().getGameTime(),npc.visualTier(skill.id()));
+  }
+  Vec3 dir=aimPoint.subtract(from);
+  if(dir.lengthSqr()<1e-6)dir=Vec3.directionFromRotation(npc.castPitch(),npc.castYaw());
+  bolt.setPos(from);
+  bolt.setDeltaMovement(dir.normalize().scale(speed));
+  npc.level().addFreshEntity(bolt);
+  return bolt;
  }
  private static void cue(HumNpc npc,Skills.Skill skill,LivingEntity target){
   if(skill==null)return;
@@ -148,8 +316,21 @@ public final class Abilities {
    bolt.skill(skill.id(),skill.range());
    bolt.castStarted(skill.id().equals(npc.technique())?npc.techniqueStarted():npc.level().getGameTime(),npc.visualTier(skill.id()));
   }
+  // First-order velocity lead: t = clamp(dist/speed, 0, 14), leadFactor = 0.52, horizontal lead <= 2.5 blocks.
+  Vec3 vel=target.getDeltaMovement();
+  if(vel.horizontalDistanceSqr()<1e-6)vel=target.getKnownMovement();
+  double dist=from.distanceTo(hit);
+  double t=Math.clamp(speed>1e-4?dist/speed:0.0,0.0,14.0);
+  double leadFactor=0.52;
+  Vec3 hLead=new Vec3(vel.x*t*leadFactor,0.0,vel.z*t*leadFactor);
+  if(hLead.lengthSqr()>2.5*2.5)hLead=hLead.normalize().scale(2.5);
+  double vLead=Math.clamp(vel.y*t*leadFactor*0.5,-1.0,1.0);
+  Vec3 aimPoint=hit.add(hLead).add(0.0,vLead,0.0);
+  Vec3 dir=aimPoint.subtract(from);
+  if(dir.lengthSqr()<1e-6)dir=hit.subtract(from);
+  if(dir.lengthSqr()<1e-6)dir=npc.getLookAngle();
   bolt.setPos(from);
-  bolt.setDeltaMovement(hit.subtract(from).normalize().scale(speed));
+  bolt.setDeltaMovement(dir.normalize().scale(speed));
   npc.level().addFreshEntity(bolt);
   return bolt;
  }
@@ -282,12 +463,17 @@ public final class Abilities {
     }
    }
    if(ApexShieldPhenomenon.interceptIncoming(e))return;
+   // Domain core-break vulnerable stagger window (+25% damage taken).
+   float vulnMult=CombatDomainContext.vulnerableDamageMultiplier(defender);
+   if(vulnMult>1.0f)e.setAmount(e.getAmount()*vulnMult);
   }
  }
  public static void damaged(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event){
   if(!(event.getEntity() instanceof HumNpc npc)||!(npc.level() instanceof ServerLevel level)
           ||event.getNewDamage()<=0||npc.suspended()||!npc.isAlive())return;
-  npc.lastHurtGameTime=level.getGameTime();
+  long now=level.getGameTime();
+  long idleTicks=now-npc.lastHurtGameTime;
+  npc.lastHurtGameTime=now;
   if(npc.balanceStats().tier()==RosterBalance.Tier.T0&&event.getSource().getEntity() instanceof LivingEntity aggressor){
    for(var guardian:level.getEntitiesOfClass(HumNpc.class,npc.getBoundingBox().inflate(28.0),
            g->g!=npc&&g.isAlive()&&g.ally(npc)&&g.balanceStats().tier().rank>=2&&g.validTarget(aggressor))){
@@ -295,11 +481,40 @@ public final class Abilities {
    }
   }
   if(npc.shield()>0f&&npc.balanceStats().shieldSuperArmor())return;
-  if(!npc.technique().isEmpty())return;
+  float dmg=event.getNewDamage();
+  var source=event.getSource().getSourcePosition();
+  var at=npc.getBoundingBox().getCenter();
+  var direction=source==null?npc.getLookAngle().reverse():at.subtract(source).normalize();
+  if(direction.lengthSqr()<1e-5)direction=npc.getLookAngle().reverse();
+  // Regenerate poise if the NPC hasn't taken damage recently.
+  float maxPoise=npc.maxPoise();
+  if(npc.poise<=0f||idleTicks>=40L)npc.poise=maxPoise;
+  npc.poise=Math.max(0f,npc.poise-dmg);
+  boolean guardBreak=npc.getPersistentData().getLong(HumNpc.NBT_SHIELD_BROKEN_UNTIL)>=now+150L
+    ||event.getSource().is(RosterMove.FEINT)
+    ||(event.getSource().getDirectEntity() instanceof HumNpc atk&&atk.characterId.equals("touma"));
+  boolean highDamage=dmg>=npc.getMaxHealth()*0.16f;
+  boolean antiStunlock=now<npc.staggerArmorUntil;
+  if(antiStunlock||(!highDamage&&!guardBreak&&npc.poise>0f)){
+   // Light hit or anti-stunlock super-armor: slight knockback only, do not interrupt or force flinch.
+   Vec3 hPush=new Vec3(direction.x,0,direction.z);
+   if(hPush.lengthSqr()>1e-5){
+    hPush=hPush.normalize().scale(antiStunlock?0.08:0.14);
+    npc.push(hPush.x,0.04,hPush.z);
+   }
+   return;
+  }
+  if(!npc.technique().isEmpty()&&!guardBreak)return;
+  if(guardBreak&&!npc.technique().isEmpty()){
+   if(npc.technique().startsWith("close_")&&npc.technique().endsWith("_flinch"))return;
+   npc.interrupt();
+   npc.clearSignature();
+  }
   if(CloseCombat.begin(npc,Skills.get("close_"+npc.characterId+"_flinch"),null)){
-   var at=npc.getBoundingBox().getCenter();
-   var source=event.getSource().getSourcePosition();
-   var direction=source==null?npc.getLookAngle().reverse():at.subtract(source).normalize();
+   // Reset poise, compress flinch to 7 ticks, and grant 18 ticks of anti-stunlock super-armor after flinch.
+   npc.poise=maxPoise;
+   npc.staggerArmorUntil=now+25L;
+   npc.flinchUntil=now+7L;
    npc.hitSide(direction);
    var contact=at.subtract(direction.scale(npc.getBbWidth()*.42));
    Payloads.cue(npc,npc.technique(),Payloads.Cue.IMPACT,contact.subtract(direction.scale(.15)),contact,.45f);

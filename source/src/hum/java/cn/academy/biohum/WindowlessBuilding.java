@@ -42,6 +42,7 @@ public final class WindowlessBuilding extends SavedData {
     private static final Site ACADEMY_SITE = new Site(AcademyTowerChamber.SEAT, 3);
     private static final UUID ACADEMY_ALEISTER = UUID.nameUUIDFromBytes(
             "academy:story_city_map/windowless/aleister".getBytes(StandardCharsets.UTF_8));
+    private final Map<BlockPos, Long> nodeCooldowns = new java.util.HashMap<>();
     private Site site;
     private boolean academyAleisterSpawned;
 
@@ -86,8 +87,18 @@ public final class WindowlessBuilding extends SavedData {
 
     static void tickAcademyChamber(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)
-                || !level.dimension().equals(AcademyTowerChamber.CITY)
-                || level.getGameTime() % 20 != 0
+                || level.getGameTime() % 20 != 0) return;
+
+        var data = get(level);
+        // Maintain external magic supply node boss context for Aleister's windowless building (Academy or manual)
+        if (level.dimension().equals(AcademyTowerChamber.CITY) && data.academyAleisterSpawned) {
+            maintainAleisterBossContext(level, ACADEMY_SITE);
+        }
+        if (data.site != null && (!level.dimension().equals(AcademyTowerChamber.CITY) || !data.site.origin.equals(ACADEMY_SITE.origin))) {
+            maintainAleisterBossContext(level, data.site);
+        }
+
+        if (!level.dimension().equals(AcademyTowerChamber.CITY)
                 || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
         var chunk = AcademyTowerChamber.CHUNK;
         if (level.players().stream().noneMatch(player -> !player.isSpectator()
@@ -95,7 +106,6 @@ public final class WindowlessBuilding extends SavedData {
                 || level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null
                 || !level.areEntitiesLoaded(chunk.toLong())) return;
 
-        var data = get(level);
         if (data.academyAleisterSpawned) return;
         // A stable UUID also covers a saved entity with an older or missing SavedData file.
         if (level.getEntity(ACADEMY_ALEISTER) instanceof HumNpc existing && existing.characterId.equals("aleister")) {
@@ -110,6 +120,55 @@ public final class WindowlessBuilding extends SavedData {
         npc.mountChamber(AcademyTowerChamber.SEAT);
         npc.setMode(2, null);
         if (level.noCollision(npc) && level.addFreshEntity(npc)) data.rememberAcademySpawn();
+    }
+
+    private static void maintainAleisterBossContext(ServerLevel level, Site site) {
+        if (!level.hasChunkAt(site.origin)) return;
+        if (get(level).nodeCooldowns.getOrDefault(site.origin, 0L) > level.getGameTime()) return;
+        HumNpc aleister = occupant(level, site);
+        if (aleister == null) {
+            var searchBox = new AABB(Vec3.atCenterOf(site.origin), Vec3.atCenterOf(site.origin)).inflate(48, 56, 48);
+            aleister = level.getEntitiesOfClass(HumNpc.class, searchBox,
+                    n -> n.isAlive() && "aleister".equals(n.characterId)).stream().findFirst().orElse(null);
+        }
+        if (aleister == null || !aleister.isAlive()) return;
+        boolean playerNearby = level.players().stream().anyMatch(p -> !p.isSpectator()
+                && p.position().distanceToSqr(Vec3.atCenterOf(site.origin)) <= 44 * 44);
+        boolean inCombat = aleister.getTarget() != null && aleister.getTarget().isAlive();
+        if (!inCombat && !playerNearby) return;
+
+        UUID domainId = UUID.nameUUIDFromBytes(("aleister_windowless:" + site.origin.asLong()).getBytes(StandardCharsets.UTF_8));
+        if (CombatDomainContext.getByDomainId(level, domainId) != null) return;
+        Vec3 tetherOrigin = Vec3.atCenterOf(site.seat());
+        double rimY = CombatDomainContext.findGroundY(level, site.rim().getX(), site.rim().getZ(), site.rim().getY() + 2);
+        Vec3 stageAnchor = new Vec3(site.rim().getX() + 0.5, rimY, site.rim().getZ() + 0.5);
+        var cores = CombatDomainContext.buildAleisterCores(level, site.origin, HALF);
+        CombatDomainContext.registerDomain(
+                level, domainId, aleister.getUUID(), CombatDomainContext.KIND_ALEISTER, "没有窗户的大楼",
+                Vec3.atCenterOf(site.origin), stageAnchor, tetherOrigin,
+                28, net.minecraft.world.BossEvent.BossBarColor.BLUE, 0x33D6FF,
+                cores, 0L,
+                (lvl, ctx, broken, remaining, caster) -> onAleisterNodeBroken(lvl, site, ctx, broken.position(), remaining, caster));
+    }
+
+    static void onAleisterNodeBroken(ServerLevel level, Site site, CombatDomainContext ctx,
+                                     Vec3 brokenPos, int remainingNodes, HumNpc aleister) {
+        Vec3 chamber = Vec3.atCenterOf(site.seat());
+        CombatDomainContext.emitBeamParticles(level, brokenPos.add(0, 1.5, 0), chamber,
+                net.minecraft.core.particles.ParticleTypes.END_ROD, 18);
+        if (remainingNodes <= 0) {
+            get(level).nodeCooldowns.put(site.origin.immutable(), level.getGameTime() + 1200L);
+            // All 3 supply nodes destroyed: release barrier suppression & project Aleister to ground street!
+            if (aleister != null && aleister.isAlive() && aleister.suspended()) {
+                aleister.selectPhase("nt18_outside");
+                Vec3 drop = CombatDomainContext.findGroundNear(level, ctx.stageAnchor(), aleister);
+                aleister.moveTo(drop.x, drop.y, drop.z, 0f, 0f);
+                aleister.setDeltaMovement(Vec3.ZERO);
+                aleister.resetFallDistance();
+                level.playSound(null, BlockPos.containing(drop), SoundEvents.END_PORTAL_SPAWN, SoundSource.HOSTILE, 1.4f, 0.9f);
+            }
+            CombatDomainContext.onDomainEnding(level, ctx.domainId());
+        }
     }
 
     private void rememberAcademySpawn() {

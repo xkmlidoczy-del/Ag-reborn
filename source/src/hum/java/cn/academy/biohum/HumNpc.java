@@ -10,8 +10,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.*;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
@@ -47,11 +51,17 @@ public class HumNpc extends PathfinderMob {
  private UUID pendingIssuer;
  private float pendingHealth;
  private String pending="";private UUID pendingTarget;private long pendingAt;private int wirePulses;
+ private boolean liveAimActive,liveAimGround,liveAimLocked;
+ private UUID liveAimTarget;
+ private int liveAimLockTicks;
  long wireStarted;
  int wireTier;
  CloseCombat.Swing closeSwing;
  long parryUntil;
  long riposteUntil;
+ float poise=-1f;
+ long staggerArmorUntil;
+ long flinchUntil;
  UUID unreachableTarget;
  long unreachableUntil;
  net.minecraft.core.BlockPos retreatTo;
@@ -81,6 +91,28 @@ public class HumNpc extends PathfinderMob {
  }
 
  public RosterBalance.EffectiveStats balanceStats(){return RosterBalance.resolve(characterId,phaseId());}
+ public float maxPoise(){
+  return switch(balanceStats().tier().rank){
+   case 0,1 -> 14f;
+   case 2 -> 22f;
+   case 3 -> 34f;
+   case 4 -> 48f;
+   case 5 -> 64f;
+   default -> 85f;
+  };
+ }
+ void enableLiveAim(UUID targetId,boolean groundMode){
+  if(pending.isEmpty()||targetId==null)return;
+  liveAimActive=true;
+  liveAimGround=groundMode;
+  liveAimLocked=false;
+  liveAimTarget=targetId;
+  int w=Math.max(1,castWindup());
+  liveAimLockTicks=w>=8?Math.clamp(w/3,4,6):Math.max(1,w/2);
+ }
+ private void clearLiveAim(){
+  liveAimActive=false;liveAimGround=false;liveAimLocked=false;liveAimTarget=null;liveAimLockTicks=0;
+ }
  public float shield(){return entityData.get(SHIELD);}
  public float maxShield(){return entityData.get(MAX_SHIELD);}
  public void setShield(float value){entityData.set(SHIELD,Math.max(0f,Math.min(maxShield()*1.35f,value)));}
@@ -232,9 +264,24 @@ public class HumNpc extends PathfinderMob {
   var delta=point.subtract(position().add(0,getBbHeight()*.74,0));
   float pitch=(float)Math.toDegrees(Math.atan2(-delta.y,Math.max(.25,delta.horizontalDistance())));
   var skill=Skills.get(technique());
-  float pitchLimit=skill!=null&&CloseCombat.isAttack(skill)?30:73;
-  entityData.set(CAST_PITCH,net.minecraft.util.Mth.clamp(pitch,-pitchLimit,pitchLimit));
+  float pitchLimit=skill!=null&&CloseCombat.isAttack(skill)?50:73;
+  entityData.set(CAST_PITCH,Mth.clamp(pitch,-pitchLimit,pitchLimit));
   entityData.set(CAST_YAW,yaw);
+ }
+ void faceCastSmooth(Vec3 point,float maxDegPerTick){
+  if(point==null)return;
+  float targetYaw=CastMotion.yaw(position(),point,castYaw());
+  var delta=point.subtract(position().add(0,getBbHeight()*.74,0));
+  float targetPitch=(float)Math.toDegrees(Math.atan2(-delta.y,Math.max(.25,delta.horizontalDistance())));
+  var skill=Skills.get(technique());
+  float pitchLimit=skill!=null&&CloseCombat.isAttack(skill)?50:73;
+  targetPitch=Mth.clamp(targetPitch,-pitchLimit,pitchLimit);
+  float curYaw=castYaw();
+  float dYaw=Mth.clamp(Mth.wrapDegrees(targetYaw-curYaw),-maxDegPerTick,maxDegPerTick);
+  float curPitch=castPitch();
+  float dPitch=Mth.clamp(targetPitch-curPitch,-maxDegPerTick,maxDegPerTick);
+  entityData.set(CAST_YAW,curYaw+dYaw);
+  entityData.set(CAST_PITCH,Mth.clamp(curPitch+dPitch,-pitchLimit,pitchLimit));
  }
  public float castYaw(){return entityData.get(CAST_YAW);}
  public float castPitch(){return entityData.get(CAST_PITCH);}
@@ -243,7 +290,7 @@ public class HumNpc extends PathfinderMob {
  public void cancelTechnique(){
   if(!technique().isEmpty()&&entityData.get(CAST_ABORT)<0)entityData.set(CAST_ABORT,level().getGameTime());
  }
- void clearSignature(){entityData.set(SIGNATURE,"");closeSwing=null;parryUntil=0;}
+ void clearSignature(){entityData.set(SIGNATURE,"");closeSwing=null;parryUntil=0;flinchUntil=0;}
  public String wings(){return entityData.get(WINGS);}
  void spreadWings(String id,int duration){
   entityData.set(WINGS,id);getPersistentData().putLong("BioHumWings",level().getGameTime()+duration);
@@ -280,6 +327,7 @@ public class HumNpc extends PathfinderMob {
  }
  @Override public boolean isAlliedTo(Entity e){return ally(e);}
  public boolean validTarget(LivingEntity t){return t!=null&&t.level()==level()&&t.isAlive()&&!ally(t)
+         &&!CombatDomainContext.isCoreEntity(t)
          &&OthinusRewrite.allowsPursuitTarget(this,t)&&!OthinusRewrite.hidden(t)
          &&!(t instanceof Player p&&(p.isCreative()||p.isSpectator()));}
  public void setMode(int mode,Player p){entityData.set(MODE,mode);if(p!=null)follower=p.getUUID();getNavigation().stop();setTarget(null);}
@@ -370,7 +418,7 @@ public class HumNpc extends PathfinderMob {
  void aimPending(Vec3 point,ServerPlayer player){pendingPoint=point;pendingIssuer=player==null?null:player.getUUID();}
  boolean windDisrupted(){return getHealth()<pendingHealth||hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);}
  private void clearPending(){
-  pending="";pendingTarget=null;pendingPoint=null;pendingIssuer=null;entityData.set(CAST,"");
+  pending="";pendingTarget=null;pendingPoint=null;pendingIssuer=null;clearLiveAim();entityData.set(CAST,"");
  }
  public boolean interrupt(){
   if(pending.isEmpty()&&closeSwing==null)return false;
@@ -395,6 +443,38 @@ public class HumNpc extends PathfinderMob {
    return CastMotion.world(this,move,CastMotion.aimed(this,move,motionTick(signatureAge())),castYaw());
   var f=Vec3.directionFromRotation(0,getYRot());var r=new Vec3(-f.z,0,f.x);
   return position().add(0,getBbHeight()*.60,0).add(f.scale(.42*phaseScale())).add(r.scale(.25*phaseScale()));
+ }
+ private void emitLockWarning(ServerLevel level,Skills.Skill move,Vec3 lockedPoint,boolean groundMode,boolean initial){
+  if(groundMode){
+   double r=Math.clamp(move.radius(),1.8,8.0);
+   int pts=initial?Math.clamp((int)Math.round(r*2.4),10,24):Math.clamp((int)Math.round(r*1.5),6,14);
+   var pType=initial?ParticleTypes.FLAME:ParticleTypes.CRIT;
+   for(int i=0;i<pts;i++){
+    double a=i*Math.PI*2.0/pts;
+    level.sendParticles(pType,lockedPoint.x+Math.cos(a)*r,lockedPoint.y+0.25,lockedPoint.z+Math.sin(a)*r,
+      1,0.04,0.04,0.04,0.01);
+   }
+   if(initial){
+    level.playSound(null,lockedPoint.x,lockedPoint.y,lockedPoint.z,
+      SoundEvents.BEACON_ACTIVATE,SoundSource.HOSTILE,1.0f,1.5f);
+    Payloads.cue(this,move.id(),Payloads.Cue.FIELD,lockedPoint,lockedPoint,(float)r);
+   }
+  }else{
+   Vec3 origin=CastMotion.release(this,move,castYaw());
+   Vec3 stop=SkillTrajectory.surface(level,origin,lockedPoint).position();
+   double dist=origin.distanceTo(stop);
+   int steps=initial?Math.clamp((int)Math.ceil(dist*1.1),6,28):Math.clamp((int)Math.ceil(dist*0.65),4,16);
+   var pType=initial?ParticleTypes.END_ROD:ParticleTypes.ELECTRIC_SPARK;
+   for(int i=0;i<=steps;i++){
+    Vec3 p=origin.lerp(stop,(double)i/steps);
+    level.sendParticles(pType,p.x,p.y,p.z,1,0.02,0.02,0.02,0.005);
+   }
+   if(initial){
+    level.playSound(null,getX(),getY(),getZ(),
+      SoundEvents.RESPAWN_ANCHOR_CHARGE,SoundSource.HOSTILE,1.0f,1.65f);
+    Payloads.cue(this,move.id(),Payloads.Cue.WINDUP,origin,stop,1.25f);
+   }
+  }
  }
  @Override public void tick(){
   if(suspended()){
@@ -438,8 +518,33 @@ public class HumNpc extends PathfinderMob {
   }
   var move=Skills.get(technique());
   if(move!=null){
-   if((abortAge()>=8||abortAge()<0&&signatureAge()>=castWindup()+move.recovery())&&pending.isEmpty())clearSignature();
-   else if(pendingTarget!=null&&level.getEntity(pendingTarget) instanceof LivingEntity target&&target.isAlive()){
+   if(flinchUntil>0L&&now>=flinchUntil&&technique().startsWith("close_")&&technique().endsWith("_flinch")){
+    clearSignature();
+   }else if((abortAge()>=8||abortAge()<0&&signatureAge()>=castWindup()+move.recovery())&&pending.isEmpty())clearSignature();
+   else if(liveAimActive&&!pending.isEmpty()){
+    long age=signatureAge();
+    int windup=Math.max(1,castWindup());
+    int lockAt=Math.max(0,windup-liveAimLockTicks);
+    LivingEntity liveTarget=liveAimTarget!=null&&level.getEntity(liveAimTarget) instanceof LivingEntity lt&&lt.isAlive()?lt:null;
+    if(age<lockAt){
+     if(liveTarget!=null){
+      Vec3 aim=liveAimGround?liveTarget.position():liveTarget.getBoundingBox().getCenter();
+      pendingPoint=aim;
+      getLookControl().setLookAt(aim.x,aim.y,aim.z,45,45);
+      faceCastSmooth(aim,22f);
+     }
+    }else if(!liveAimLocked){
+     if(liveTarget!=null){
+      pendingPoint=liveAimGround?liveTarget.position():liveTarget.getBoundingBox().getCenter();
+      getLookControl().setLookAt(pendingPoint.x,pendingPoint.y,pendingPoint.z,45,45);
+      faceCastSmooth(pendingPoint,25f);
+     }
+     liveAimLocked=true;
+     if(pendingPoint!=null)emitLockWarning(level,move,pendingPoint,liveAimGround,true);
+    }else if(pendingPoint!=null&&now%2==0){
+     emitLockWarning(level,move,pendingPoint,liveAimGround,false);
+    }
+   }else if(pendingTarget!=null&&level.getEntity(pendingTarget) instanceof LivingEntity target&&target.isAlive()){
     Vec3 aim=pendingIssuer==null&&pendingPoint!=null&&CombatSkills.acceptsBeamLead(move)
       ?pendingPoint:target.getBoundingBox().getCenter();
     getLookControl().setLookAt(aim.x,aim.y,aim.z,45,45);
@@ -525,6 +630,7 @@ public class HumNpc extends PathfinderMob {
  }
  private final class CombatGoal extends Goal {
   private int delay,repath;
+  private long lastLungeStarted=-1L;
   private final CombatTactics.Movement movement=new CombatTactics.Movement();
   CombatGoal(){setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));}
   @Override public boolean canUse(){
@@ -536,7 +642,7 @@ public class HumNpc extends PathfinderMob {
   }
   @Override public boolean canContinueToUse(){return canUse();}
   @Override public boolean requiresUpdateEveryTick(){return true;}
-  @Override public void start(){delay=0;repath=0;movement.reset();}
+  @Override public void start(){delay=0;repath=0;lastLungeStarted=-1L;movement.reset();}
   @Override public void stop(){
    getNavigation().stop();
    if(retreatTo!=null){
@@ -553,18 +659,61 @@ public class HumNpc extends PathfinderMob {
    if(active!=null&&active.id().startsWith("close_")&&active.id().endsWith("_flinch")
            &&signatureAge()>=4&&t instanceof HumNpc other&&CloseCombat.incoming(HumNpc.this,other))
     clearSignature();
-   if(!technique().isEmpty()||!casting().isEmpty())return;
+
+   // 4-stage melee window while executing a close-combat attack swing.
+   var swing=closeSwing;
+   if(swing!=null&&CloseCombat.isAttack(swing.skill)&&casting().isEmpty()){
+    long age=signatureAge();
+    int windup=castWindup()>0?castWindup():swing.skill.windup();
+    int recovery=swing.skill.recovery();
+    if(CloseCombat.isMicroStepPhase(age,windup)){
+     faceCast(t.getBoundingBox().getCenter());
+     if(!suspended()&&distanceTo(t)>1.35&&--repath<=0){
+      repath=2;
+      getNavigation().moveTo(t,0.38);
+     }
+     return;
+    }
+    if(CloseCombat.isLungeTick(age,windup)){
+     if(lastLungeStarted!=techniqueStarted()){
+      lastLungeStarted=techniqueStarted();
+      getNavigation().stop();
+      CloseCombat.applyLungeImpulse(HumNpc.this,t,swing.skill);
+     }
+     return;
+    }
+    if(CloseCombat.isActiveHitWindow(age,windup)){
+     // Direction is locked during the active hit frames.
+     return;
+    }
+    if(CloseCombat.isCancelWindow(age,windup,recovery)){
+     // Allow movement / combo cancel during the tail of recovery.
+     clearSignature();
+    }else{
+     return;
+    }
+   }else if(!technique().isEmpty()||!casting().isEmpty()){
+    return;
+   }
+
+   if(!suspended()&&!hasLineOfSight(t)
+       &&CombatDomainContext.occludedTicks(HumNpc.this)>=CombatDomainContext.OCCLUDED_REPOSITION_THRESHOLD
+       &&CombatDomainContext.forceRepositionIfOccluded(HumNpc.this)){
+    delay=2;repath=0;return;
+   }
    if(t instanceof HumNpc other&&CloseCombat.incoming(HumNpc.this,other)
        &&CloseCombat.canReach(other,HumNpc.this,other.closeSwing.skill)
        &&CloseCombat.guard(HumNpc.this,t))return;
    if(--delay<=0){
-    if(CombatTactics.choose(HumNpc.this,t)){delay=8;repath=0;return;}
-    if(!suspended()&&CloseCombat.react(HumNpc.this,t)){delay=5;repath=0;return;}
-    delay=4+(getId()&3);
+    if(CombatTactics.choose(HumNpc.this,t)){delay=3;repath=0;return;}
+    if(!suspended()&&CloseCombat.tryPushbackCounter(HumNpc.this,t)){delay=2;repath=0;return;}
+    if(!suspended()&&CloseCombat.react(HumNpc.this,t)){delay=2;repath=0;return;}
+    delay=2+(getId()&1);
    }
    movement.progress(HumNpc.this,t);
    if(--repath<=0){
-    repath=11+(getId()&3);
+    boolean closeChase=CloseCombat.hasAttack(HumNpc.this)&&distanceTo(t)<=6.5;
+    repath=closeChase?4+(getId()&1):7+(getId()&1);
     movement.move(HumNpc.this,t);
    }
   }

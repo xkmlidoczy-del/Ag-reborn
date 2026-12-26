@@ -90,6 +90,69 @@ public final class ObbSweep {
             double proj = Math.clamp(point.subtract(center).dot(forward), -halfForward, halfForward);
             return center.add(forward.scale(proj));
         }
+
+        public static Box3D capsuleBox(Vec3 start, Vec3 end, double radius) {
+            Vec3 delta = end.subtract(start);
+            double len = delta.length();
+            Vec3 fwd = len < 1e-5 ? new Vec3(0, 0, 1) : delta.scale(1.0 / len);
+            Vec3 r = fwd.cross(new Vec3(0, 1, 0));
+            if (r.lengthSqr() < 1e-5) r = new Vec3(1, 0, 0);
+            else r = r.normalize();
+            Vec3 u = r.cross(fwd).normalize();
+            return new Box3D(start.lerp(end, 0.5), fwd, r, u, len * 0.5 + radius, radius, radius);
+        }
+    }
+
+    public static Vec3 closestPointOnSegment(Vec3 point, Vec3 a, Vec3 b) {
+        Vec3 ab = b.subtract(a);
+        double lenSq = ab.lengthSqr();
+        if (lenSq < 1e-9) return a;
+        double t = Math.clamp(point.subtract(a).dot(ab) / lenSq, 0.0, 1.0);
+        return a.add(ab.scale(t));
+    }
+
+    public static double distanceToSegmentSqr(Vec3 point, Vec3 a, Vec3 b) {
+        return point.distanceToSqr(closestPointOnSegment(point, a, b));
+    }
+
+    public static Vec3 closestPointOnAabb(AABB aabb, Vec3 point) {
+        return new Vec3(
+                Math.clamp(point.x, aabb.minX, aabb.maxX),
+                Math.clamp(point.y, aabb.minY, aabb.maxY),
+                Math.clamp(point.z, aabb.minZ, aabb.maxZ));
+    }
+
+    public static double distanceToSegmentAabbSqr(AABB aabb, Vec3 a, Vec3 b) {
+        if (aabb.contains(a) || aabb.contains(b) || aabb.clip(a, b).isPresent()) return 0.0;
+        double best = Double.MAX_VALUE;
+        Vec3 midSeed = closestPointOnSegment(aabb.getCenter(), a, b);
+        for (Vec3 seed : new Vec3[]{a, b, midSeed}) {
+            Vec3 pSeg = seed;
+            Vec3 pBox = closestPointOnAabb(aabb, pSeg);
+            for (int i = 0; i < 3; i++) {
+                pSeg = closestPointOnSegment(pBox, a, b);
+                pBox = closestPointOnAabb(aabb, pSeg);
+            }
+            best = Math.min(best, pSeg.distanceToSqr(pBox));
+        }
+        return best;
+    }
+
+    public static boolean intersectsCapsule(AABB aabb, Vec3 start, Vec3 end, double radius) {
+        return distanceToSegmentAabbSqr(aabb, start, end) <= radius * radius;
+    }
+
+    public static boolean intersectsForwardSector(Vec3 origin, float yawDeg, double reach, double radius,
+                                                  double halfAngleDeg, double verticalUp, double verticalDown,
+                                                  AABB targetBox) {
+        if (targetBox.minY > origin.y + verticalUp || targetBox.maxY < origin.y - verticalDown) return false;
+        Vec3 closest = closestPointOnAabb(targetBox, origin);
+        Vec3 delta = closest.subtract(origin).multiply(1, 0, 1);
+        double horizDist = delta.length();
+        if (horizDist > reach + radius) return false;
+        if (horizDist <= Math.max(0.55, radius)) return true;
+        Vec3 fwd = Vec3.directionFromRotation(0, yawDeg).multiply(1, 0, 1).normalize();
+        return fwd.dot(delta.scale(1.0 / horizDist)) >= Math.cos(Math.toRadians(halfAngleDeg));
     }
 
     public static <T extends Entity> List<T> collect(Level level, Class<T> type, Box3D obb, Predicate<T> filter) {
@@ -101,6 +164,20 @@ public final class ObbSweep {
             }
         }
         Vec3 start = obb.center.subtract(obb.forward.scale(obb.halfForward));
+        hits.sort(Comparator.comparingDouble(e -> e.getBoundingBox().getCenter().distanceToSqr(start)));
+        return hits;
+    }
+
+    public static <T extends Entity> List<T> collectCapsule(Level level, Class<T> type, Vec3 start, Vec3 end,
+                                                            double radius, Predicate<T> filter) {
+        Box3D obb = Box3D.capsuleBox(start, end, radius);
+        var candidates = level.getEntitiesOfClass(type, obb.enclosingAabb(), filter);
+        var hits = new ArrayList<T>(candidates.size());
+        for (var e : candidates) {
+            if (intersectsCapsule(e.getBoundingBox(), start, end, radius)) {
+                hits.add(e);
+            }
+        }
         hits.sort(Comparator.comparingDouble(e -> e.getBoundingBox().getCenter().distanceToSqr(start)));
         return hits;
     }

@@ -149,8 +149,8 @@ public final class CombatSkills {
             case CROSS -> crossReady(npc,world);
             case IRON_COLOSSUS -> npc.getOffhandItem().is(Items.IRON_NUGGET)&&npc.getOffhandItem().getCount()>=8;
             case SKY_STRIKE -> present&&world.canSeeSky(target.blockPosition().above(2));
-            case PRESSURE -> !skill.id().equals("amazing_punch") || npc.hasLineOfSight(target);
-            case WIRE, BLADE, STRIKE, FEINT, GRAPPLE, SEAL -> target != null && npc.hasLineOfSight(target);
+            case PRESSURE -> !skill.id().equals("amazing_punch") || CloseCombat.hasClearMeleeSight(npc, target);
+            case WIRE, BLADE, STRIKE, FEINT, GRAPPLE, SEAL -> target != null && CloseCombat.hasClearMeleeSight(npc, target);
             default -> true;
         };
     }
@@ -1256,11 +1256,14 @@ public final class CombatSkills {
 
     private static void burst(HumNpc npc, Skills.Skill skill, Vec3 center, boolean harm, double force) {
         var world = (ServerLevel) npc.level();
+        Vec3 lifted = center.add(0, 0.4, 0);
+        BlockPos liftedPos = BlockPos.containing(lifted);
+        Vec3 sampleCenter = world.getBlockState(liftedPos).getCollisionShape(world, liftedPos).isEmpty() ? lifted : center;
         for (var e : world.getEntitiesOfClass(LivingEntity.class,
                 new AABB(center, center).inflate(skill.radius()), npc::validTarget)) {
             double distance = e.getBoundingBox().getCenter().distanceTo(center);
             if (distance > skill.radius()) continue;
-            if (SkillTrajectory.surface(world, center, e.getBoundingBox().getCenter()).block() != null) continue;
+            if (CloseCombat.terrainSurface(world, sampleCenter, e.getBoundingBox().getCenter()).block() != null) continue;
             if (harm) {
                 double damage = RosterBalance.skillPower(npc, skill) * (1 - .55 * distance / Math.max(.01, skill.radius()));
                 e.hurt(npc.damageSources().indirectMagic(npc, npc), (float) damage);

@@ -210,6 +210,14 @@ final class CombatTactics {
             return true;
         }
 
+        int occludedTicks = CombatDomainContext.occludedTicks(npc);
+        boolean antiWallCamp = !rawSight && occludedTicks >= CombatDomainContext.OCCLUDED_REPOSITION_THRESHOLD;
+        if (antiWallCamp && CombatDomainContext.forceRepositionIfOccluded(npc)) {
+            npc.getPersistentData().putString("BioHumAiSkill", "domain_reposition");
+            npc.getPersistentData().putLong("BioHumAiSkillAt", now);
+            return true;
+        }
+
         // Ransuu Neuro-Hallucination Phantom Offset: confused NPCs aim at displaced phantom coordinates!
         boolean hallucinating = npc.hasEffect(net.minecraft.world.effect.MobEffects.CONFUSION);
 
@@ -219,6 +227,7 @@ final class CombatTactics {
             if (skill == null || npc.readyAt(id) > now) continue;
             if (npc.suspended() && !id.equals("aleister_interlock") && !id.equals("archetype_suppress_pulse") && !id.equals("blasting_rod")) continue;
             if (!skill.combat() && !UTILITY.contains(id) && !supportAction(skill)) continue;
+            if (antiWallCamp && !isRepositionSkill(skill)) continue;
             if (s.air() && requiresGround(skill)) continue;
             if (CloseCombat.isAttack(skill) && !id.equals("imagine_breaker") && !CloseCombat.canReach(npc, enemy, skill)) continue;
 
@@ -234,7 +243,7 @@ final class CombatTactics {
 
             Vec3 point = hallucinating ? enemy.position().add(3.8, 0, -3.4) : breakPoint;
             if (skill.target() == Skills.Target.POINT) {
-                if (!s.sight && skill.action() != Skills.Action.ROUTE && npc.balanceStats().tier().rank < 6) continue;
+                if (!s.sight && skill.action() != Skills.Action.ROUTE && (antiWallCamp || npc.balanceStats().tier().rank < 6)) continue;
                 if (skill.action() != Skills.Action.ROUTE && s.range > skill.range()) continue;
                 point = skill.action() == Skills.Action.ROUTE ? evacuation(npc, enemy) : enemy.position();
                 if (point == null) continue;
@@ -246,16 +255,12 @@ final class CombatTactics {
             if (target != null && target != support && target != npc && s.range > skill.range()
                     && !ALLOW_DEFENSIVE_RANGE.contains(id)) continue;
             boolean beam = target == enemy && CombatSkills.acceptsBeamLead(skill);
-            boolean ground = skill.combat() && skill.target() == Skills.Target.POINT && skill.windup() >= 8
-                    && switch (skill.action()) {
-                        case COLD, SHADE, IRON_COLOSSUS, VECTOR_THROW -> true;
-                        default -> false;
-                    };
+            boolean ground = isLiveGroundSkill(skill);
             if (!hallucinating && (beam || ground)) {
                 Vec3 center = enemy.getBoundingBox().getCenter();
                 if (!s.sight || !clearRay(level, npc.getEyePosition(), center)) continue;
-                Vec3 lead = aimLead(s, skill, center, beam);
-                if (lead.lengthSqr() > 0) point = (beam ? center : point).add(lead);
+                // Do not freeze a static aim point at cast start; HumNpc tracks live until the final 4-6 tick lock window.
+                if (beam) point = null;
             }
             if (TERRAIN.contains(id) && !clearFriendlies(s, skill, point)) continue;
             if (skill.action() != Skills.Action.LEGACY && skill.action() != Skills.Action.CLOSE
@@ -267,12 +272,37 @@ final class CombatTactics {
         choices.sort(Comparator.comparingDouble(Choice::score).reversed().thenComparing(choice -> choice.skill.id()));
         for (var c : choices) {
             if (Abilities.cast(npc, c.skill.id(), c.target, c.point, null)) {
+                boolean liveBeam = !hallucinating && c.target == enemy && CombatSkills.acceptsBeamLead(c.skill);
+                boolean liveGround = !hallucinating && isLiveGroundSkill(c.skill);
+                if ((liveBeam || liveGround) && !npc.casting().isEmpty()) {
+                    npc.enableLiveAim(enemy.getUUID(), liveGround);
+                }
                 npc.getPersistentData().putString("BioHumAiSkill", c.skill.id());
                 npc.getPersistentData().putLong("BioHumAiSkillAt", now);
                 return true;
             }
         }
         return false;
+    }
+
+    static boolean isLiveGroundSkill(Skills.Skill skill) {
+        if (skill == null || !skill.combat() || skill.target() != Skills.Target.POINT || skill.windup() < 8) return false;
+        return switch (skill.action()) {
+            case COLD, SHADE, IRON_COLOSSUS, VECTOR_THROW, UPHEAVE, WONDERLAND -> true;
+            default -> skill.id().equals("sutra_pillar_cage") || skill.id().equals("tectonic_clap_convergence");
+        };
+    }
+
+    private static boolean isRepositionSkill(Skills.Skill skill) {
+        if (skill == null) return false;
+        return skill.action() == Skills.Action.BLINK || skill.action() == Skills.Action.FLY
+                || skill.action() == Skills.Action.ROUTE
+                || switch (skill.id()) {
+                    case "teleport_self", "shadow_step_approach", "electro_magnetic_dash",
+                         "alice_door_bridge", "hlidskjalf_step", "coordinate_shift",
+                         "ib_precog_weave", "white_wing_flight", "flight_gear_step" -> true;
+                    default -> false;
+                };
     }
 
     private static boolean supportAction(Skills.Skill skill) {
@@ -295,22 +325,6 @@ final class CombatTactics {
             score -= Math.min(22.0, skill.windup() * .85);
         }
         return score;
-    }
-
-    private static Vec3 aimLead(Situation s, Skills.Skill skill, Vec3 center, boolean beam) {
-        // A last observed horizontal sample is useful over a few ticks, not over the entire windup.
-        double ticks = Math.clamp(skill.windup() * .4, 4, 7);
-        Vec3 drift = s.enemy.getKnownMovement().multiply(ticks, 0, ticks);
-        if (drift.lengthSqr() < .04) return Vec3.ZERO;
-        double limit = beam ? 1.6 : Math.clamp(skill.radius() * .55, 1.1, 2.2);
-        if (drift.lengthSqr() > limit * limit) drift = drift.normalize().scale(limit);
-        Vec3 projected = center.add(drift);
-        Vec3 origin = s.npc.getEyePosition();
-        if (origin.distanceToSqr(projected) > skill.range() * skill.range()
-                || s.npc.position().distanceToSqr(s.enemy.position().add(drift)) > skill.range() * skill.range()
-                || !s.world.noCollision(s.enemy, s.enemy.getBoundingBox().move(drift))
-                || !clearRay(s.world, center, projected) || !clearRay(s.world, origin, projected)) return Vec3.ZERO;
-        return drift;
     }
 
     private static boolean clearRay(ServerLevel world, Vec3 from, Vec3 to) {
@@ -621,6 +635,13 @@ final class CombatTactics {
             }
 
             boolean sight = npc.hasLineOfSight(enemy) && !ApexArtsManager.isSightOccluded(level, npc, enemy);
+            Vec3 stageAnchor = CombatDomainContext.stageAnchor(npc);
+            if (stageAnchor != null && !sight
+                    && CombatDomainContext.occludedTicks(npc) >= CombatDomainContext.OCCLUDED_REPOSITION_THRESHOLD
+                    && CombatDomainContext.forceRepositionIfOccluded(npc)) {
+                pursuing = false;
+                return;
+            }
             boolean airborne = !enemy.onGround() && enemy.getBoundingBox().minY > npc.getY() + 1.65 * npc.phaseScale();
             boolean civilian = npc.balanceStats().tier() == RosterBalance.Tier.T0
                     || (!CloseCombat.hasAttack(npc) && npc.skills().stream().map(Skills::get)
@@ -633,32 +654,55 @@ final class CombatTactics {
                 retreat = range < 6 && sight;
                 pursue = false;
             }
-            if (!retreat && !pursue) {
-                pursuing = false;
-                npc.getNavigation().stop();
-                return;
+            Vec3 front = enemy.position().subtract(npc.position()).multiply(1, 0, 1).normalize();
+            if (front.lengthSqr() < 0.01) front = Vec3.directionFromRotation(0, npc.getYRot());
+            Vec3 side = new Vec3(-front.z, 0, front.x);
+            Vec3 center;
+            if (stageAnchor != null && !civilian) {
+                // Anchor on stageAnchor and its open sightline ring rather than retreating behind own architecture.
+                Vec3 toEnemy = enemy.position().subtract(stageAnchor).multiply(1, 0, 1);
+                Vec3 ringDir = toEnemy.lengthSqr() > 1e-4 ? toEnemy.normalize() : front;
+                double ringDist = retreat ? 1.5 : Math.clamp(preferred * 0.45, 2.0, 5.5);
+                center = !sight ? stageAnchor : stageAnchor.add(ringDir.scale(ringDist));
+                retreat = false;
+                pursue = npc.position().distanceToSqr(center) > 2.25 * 2.25 || !sight;
+                if (!pursue) {
+                    pursuing = false;
+                    npc.getNavigation().stop();
+                    return;
+                }
+            } else {
+                if (!retreat && !pursue) {
+                    pursuing = false;
+                    npc.getNavigation().stop();
+                    return;
+                }
+                center = retreat
+                        ? npc.position().subtract(front.scale(civilian ? 5.8 : 4.0))
+                        : enemy.position().subtract(front.scale(preferred));
             }
             if (!pursuing) { pursuing = true; lastProgress = now; }
             long stalled = now - lastProgress;
             if (stalled >= 60) {
-                var stay = npc.owner() != null && npc.mode() != 2 ? npc.owner().position() : origin;
+                if (stageAnchor != null && CombatDomainContext.forceRepositionIfOccluded(npc)) {
+                    pursuing = false;
+                    return;
+                }
+                var stay = stageAnchor != null ? stageAnchor
+                        : (npc.owner() != null && npc.mode() != 2 ? npc.owner().position() : origin);
                 var safe = stand(npc, stay);
                 npc.getNavigation().stop();
-                npc.unreachableTarget = enemy.getUUID();
-                npc.unreachableUntil = now + 70;
-                npc.setTarget(null);
+                if (stageAnchor == null) {
+                    npc.unreachableTarget = enemy.getUUID();
+                    npc.unreachableUntil = now + 70;
+                    npc.setTarget(null);
+                }
                 npc.retreatTo = safe;
                 npc.getPersistentData().putLong("BioHumUnreachableAt", now);
                 pursuing = false;
                 return;
             }
             if (stalled < 20 && !npc.getNavigation().isDone()) return;
-            Vec3 front = enemy.position().subtract(npc.position()).multiply(1, 0, 1).normalize();
-            if (front.lengthSqr() < 0.01) front = Vec3.directionFromRotation(0, npc.getYRot());
-            Vec3 side = new Vec3(-front.z, 0, front.x);
-            Vec3 center = retreat
-                    ? npc.position().subtract(front.scale(civilian ? 5.8 : 4.0))
-                    : enemy.position().subtract(front.scale(preferred));
             if (airborne) center = new Vec3(center.x, npc.getY(), center.z);
             Vec3 doorShortcut = ApexArtsManager.findAliceShortcut(level, npc, center);
             if (doorShortcut != null) {
