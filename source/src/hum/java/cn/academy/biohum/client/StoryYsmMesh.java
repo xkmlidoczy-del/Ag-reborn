@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Authored YSM cubes and UVs driven by ACA's six core joints plus lightweight
- * secondary inertia sway (hair, skirts, capes, ribbons) and controlled v20 emissive channels.
+ * Authored Story YSM v36 boutique cubes and UVs driven by ACA's six core joints plus lightweight
+ * secondary inertia sway (hair, skirts, capes, ribbons, coat hems) and expression projection.
  */
 final class StoryYsmMesh {
     private static final float PLAYER_FOOT = 24f / 16f;
@@ -72,10 +72,9 @@ final class StoryYsmMesh {
             this.emissive = emissive;
         }
 
-        static Detail of(String role, String bone, Detail inherited, boolean legacyFormat) {
+        static Detail of(String role, String bone, Detail inherited) {
             if (bone.startsWith("Emote")) return HIDDEN;
             if (bone.startsWith("ysmGlow")) {
-                if (legacyFormat) return HIDDEN;
                 if (inherited == EYES_OPEN || bone.startsWith("ysmGlowEye")) return GLOW_EYES_OPEN;
                 if (bone.startsWith("ysmGlowActive") || bone.startsWith("ysmGlowSkill")
                         || bone.startsWith("ysmGlowCombat") || bone.equals("ysmGlowHero")) {
@@ -96,10 +95,11 @@ final class StoryYsmMesh {
             };
         }
 
-        boolean visible(NpcModel model) {
+        boolean visible(NpcModel model, boolean hasEyelidsClosed, boolean hasSmileLid) {
             return switch (this) {
                 case BODY -> true;
-                case EYES_OPEN -> !model.storyEyesClosed();
+                case EYES_OPEN -> !(model.storyEyesClosed() && hasEyelidsClosed)
+                        && !(model.storyExpression() == 1 && hasSmileLid);
                 case EYES_CLOSED -> model.storyEyesClosed();
                 case SMILE_LID -> model.storyExpression() == 1 && !model.storyEyesClosed();
                 case MOUTH_REST -> model.storyExpression() == 0;
@@ -107,7 +107,9 @@ final class StoryYsmMesh {
                 case MOUTH_ANGRY -> model.storyExpression() == 2;
                 case BACK_SWORD -> !model.storyUsesAcaSword();
                 case GLOW -> model.storyGlowEnabled();
-                case GLOW_EYES_OPEN -> model.storyGlowEnabled() && !model.storyEyesClosed();
+                case GLOW_EYES_OPEN -> model.storyGlowEnabled()
+                        && !(model.storyEyesClosed() && hasEyelidsClosed)
+                        && !(model.storyExpression() == 1 && hasSmileLid);
                 case GLOW_ACTIVE -> model.storyGlowEnabled() && model.storyActiveGlow();
                 case HIDDEN -> false;
             };
@@ -134,18 +136,23 @@ final class StoryYsmMesh {
                     case "HairFront", "front_h1" -> HAIR_FRONT;
                     case "HairSideL", "HairSideLeft", "LeftSideHair" -> HAIR_SIDE_L;
                     case "HairSideR", "HairSideRight", "RightSideHair" -> HAIR_SIDE_R;
-                    case "HairBack1", "Ponytail1", "FLongHair", "HairWingL1", "HairWingR1" -> HAIR_BACK;
-                    case "Ahoge" -> AHOGE;
+                    case "HairBack", "HairBack1", "Ponytail1", "FLongHair",
+                         "HairWingL1", "HairWingR1", "HairTail", "TwinTailL", "TwinTailR",
+                         "SideTailL", "HairVeil", "VeilBack" -> HAIR_BACK;
+                    case "Ahoge", "HairAhoge" -> AHOGE;
                     default -> null;
                 };
             }
             if (joint == Joint.BODY) {
                 return switch (bone) {
                     case "SkirtFront", "FrontSkirt", "RobeFront" -> SKIRT_FRONT;
-                    case "SkirtBack", "BackSkirt", "RobeBack", "CoatHemBack" -> SKIRT_BACK;
-                    case "SkirtLeft", "LeftSkirt", "RobeSideL", "LeftCoat" -> SKIRT_LEFT;
-                    case "SkirtRight", "RightSkirt", "RobeSideR", "RightCoat" -> SKIRT_RIGHT;
-                    case "CapeBack", "CapeWingL", "CapeWingR" -> CAPE_BACK;
+                    case "SkirtBack", "BackSkirt", "RobeBack", "CoatHemBack",
+                         "CoatBack", "BowTail", "Tail", "TailBack" -> SKIRT_BACK;
+                    case "SkirtLeft", "LeftSkirt", "RobeSideL", "LeftCoat",
+                         "CoatLeft", "CapeLeft" -> SKIRT_LEFT;
+                    case "SkirtRight", "RightSkirt", "RobeSideR", "RightCoat",
+                         "CoatRight", "CapeRight" -> SKIRT_RIGHT;
+                    case "CapeBack", "CapeWingL", "CapeWingR", "RibbonBack" -> CAPE_BACK;
                     case "RibbonTailL" -> RIBBON_L;
                     case "RibbonTailR" -> RIBBON_R;
                     default -> null;
@@ -252,35 +259,38 @@ final class StoryYsmMesh {
     }
 
     private record SecondaryPart(SwayKind sway, Vector3f relPivot, Map<Detail, List<Face>> faces) {
-        void draw(NpcModel model, PoseStack poses, VertexConsumer out, int light, int overlay, int color) {
+        void draw(NpcModel model, PoseStack poses, VertexConsumer out, int light, int overlay, int color,
+                  boolean hasEyelidsClosed, boolean hasSmileLid) {
             if (model.storySwayEnabled() && !model.storySuspended()) {
                 poses.pushPose();
                 poses.translate(relPivot.x, relPivot.y, relPivot.z);
                 poses.mulPose(sway.rotation(model));
                 poses.translate(-relPivot.x, -relPivot.y, -relPivot.z);
-                emitBatches(faces, model, poses.last(), out, light, overlay, color);
+                emitBatches(faces, model, poses.last(), out, light, overlay, color, hasEyelidsClosed, hasSmileLid);
                 poses.popPose();
             } else {
-                emitBatches(faces, model, poses.last(), out, light, overlay, color);
+                emitBatches(faces, model, poses.last(), out, light, overlay, color, hasEyelidsClosed, hasSmileLid);
             }
         }
     }
 
     private record Part(Joint joint, Vector3f pivot, Vector3f grip, Map<Detail, List<Face>> faces,
                         List<SecondaryPart> secondaries) {
-        void drawFaces(NpcModel model, PoseStack poses, VertexConsumer out, int light, int overlay, int color) {
-            emitBatches(faces, model, poses.last(), out, light, overlay, color);
+        void drawFaces(NpcModel model, PoseStack poses, VertexConsumer out, int light, int overlay, int color,
+                       boolean hasEyelidsClosed, boolean hasSmileLid) {
+            emitBatches(faces, model, poses.last(), out, light, overlay, color, hasEyelidsClosed, hasSmileLid);
             for (var sec : secondaries) {
-                sec.draw(model, poses, out, light, overlay, color);
+                sec.draw(model, poses, out, light, overlay, color, hasEyelidsClosed, hasSmileLid);
             }
         }
     }
 
     private static void emitBatches(Map<Detail, List<Face>> batches, NpcModel model, PoseStack.Pose pose,
-                                    VertexConsumer out, int light, int overlay, int color) {
+                                    VertexConsumer out, int light, int overlay, int color,
+                                    boolean hasEyelidsClosed, boolean hasSmileLid) {
         for (var batch : batches.entrySet()) {
             Detail detail = batch.getKey();
-            if (!detail.visible(model)) continue;
+            if (!detail.visible(model, hasEyelidsClosed, hasSmileLid)) continue;
             int batchLight = detail.emissive ? EMISSIVE_LIGHT : light;
             for (var face : batch.getValue()) {
                 face.emit(pose, out, batchLight, overlay, color);
@@ -301,19 +311,17 @@ final class StoryYsmMesh {
 
     private final Map<Joint, Part> parts;
     private final Vector3f sheath;
-    private final boolean legacyFormat;
+    private final boolean hasEyelidsClosed;
+    private final boolean hasSmileLid;
 
-    private StoryYsmMesh(Map<Joint, Part> parts, Vector3f sheath, boolean legacyFormat) {
+    private StoryYsmMesh(Map<Joint, Part> parts, Vector3f sheath, boolean hasEyelidsClosed, boolean hasSmileLid) {
         this.parts = parts;
         this.sheath = sheath;
-        this.legacyFormat = legacyFormat;
+        this.hasEyelidsClosed = hasEyelidsClosed;
+        this.hasSmileLid = hasSmileLid;
     }
 
     static StoryYsmMesh bake(String role, String geometry) {
-        return bake(role, geometry, false);
-    }
-
-    static StoryYsmMesh bake(String role, String geometry, boolean legacyFormat) {
         var raw = KeyFramesAdapter.GEO_GSON.fromJson(geometry, Model.class);
         var baked = BakedModelFactory.DEFAULT_FACTORY.constructGeoModel(GeometryTree.fromModel(raw));
         var anchors = new HashMap<String, Vector3f>();
@@ -332,9 +340,10 @@ final class StoryYsmMesh {
             }
             parts.put(joint, new Part(joint, pivot, grip, new EnumMap<>(Detail.class), new ArrayList<>()));
         }
+        boolean[] flags = new boolean[2]; // [0]=hasEyelidsClosed, [1]=hasSmileLid
         for (var root : baked.topLevelBones()) {
             collect(role, root, new PoseStack(), parts.get(Joint.BODY), null, Detail.BODY,
-                    parts, anchors, scale, legacyFormat);
+                    parts, anchors, scale, flags);
         }
         // The original scabbard and hilt share a pivot. Move both to the
         // model's own belt instead of leaving them beside the wider vanilla hip.
@@ -342,7 +351,7 @@ final class StoryYsmMesh {
         var sheath = waistAnchor != null
                 ? project(waistAnchor, scale).sub(parts.get(Joint.BODY).pivot())
                 : new Vector3f(SHEATH_X, SHEATH_Y, 0f);
-        return new StoryYsmMesh(parts, sheath, legacyFormat);
+        return new StoryYsmMesh(parts, sheath, flags[0], flags[1]);
     }
 
     private static Vector3f requiredPivot(Map<String, Vector3f> pivots, String bone) {
@@ -368,9 +377,9 @@ final class StoryYsmMesh {
     private static void collect(String role, GeoBone bone, PoseStack stack, Part parentJoint,
                                 SecondaryPart activeSecondary, Detail inherited,
                                 Map<Joint, Part> parts, Map<String, Vector3f> anchors,
-                                float scale, boolean legacyFormat) {
+                                float scale, boolean[] flags) {
         if (bone.isHidden() || Boolean.TRUE.equals(bone.shouldNeverRender())) return;
-        var detail = Detail.of(role, bone.getName(), inherited, legacyFormat);
+        var detail = Detail.of(role, bone.getName(), inherited);
         if (detail == Detail.HIDDEN) return;
 
         var targetJoint = parentJoint;
@@ -397,6 +406,24 @@ final class StoryYsmMesh {
         stack.pushPose();
         RenderUtil.prepMatrixForBone(stack, bone);
         if (!bone.getCubes().isEmpty()) {
+            // Project recessed v36 expression bones forward by the exact extra.animation.json shifts
+            // in Head-local space (-0.52 lids, -0.50 smile mouth) so tilted heads stay perfectly aligned.
+            float forwardShift = switch (detail) {
+                case EYES_CLOSED -> {
+                    flags[0] = true;
+                    yield -0.52f / 16f;
+                }
+                case SMILE_LID -> {
+                    flags[1] = true;
+                    yield -0.52f / 16f;
+                }
+                case MOUTH_SMILE -> -0.50f / 16f;
+                default -> 0f;
+            };
+            if (forwardShift != 0f) {
+                stack.pushPose();
+                stack.translate(0f, 0f, forwardShift);
+            }
             var faceMap = targetSecondary != null ? targetSecondary.faces() : targetJoint.faces();
             var faces = faceMap.computeIfAbsent(detail, key -> new ArrayList<>());
             for (var cube : bone.getCubes()) {
@@ -414,10 +441,6 @@ final class StoryYsmMesh {
                     for (var vertex : quad.vertices()) {
                         var position = transform.pose().transformPosition(vertex.position(), new Vector3f());
                         var local = project(position, scale).sub(targetJoint.pivot());
-                        if (legacyFormat) {
-                            if (detail == Detail.EYES_CLOSED) local.z -= .315f / 16 * scale;
-                            if (detail == Detail.SMILE_LID) local.z -= .32f / 16 * scale;
-                        }
                         vertices[i++] = local.x;
                         vertices[i++] = local.y;
                         vertices[i++] = local.z;
@@ -428,9 +451,12 @@ final class StoryYsmMesh {
                 }
                 stack.popPose();
             }
+            if (forwardShift != 0f) {
+                stack.popPose();
+            }
         }
         for (var child : bone.getChildBones()) {
-            collect(role, child, stack, targetJoint, targetSecondary, detail, parts, anchors, scale, legacyFormat);
+            collect(role, child, stack, targetJoint, targetSecondary, detail, parts, anchors, scale, flags);
         }
         stack.popPose();
     }
@@ -446,13 +472,8 @@ final class StoryYsmMesh {
             new Quaternionf().rotationZYX(model.body.zRot, model.body.yRot, model.body.xRot).transform(offset);
         }
         var position = new Vector3f(base).add(offset);
-        float zRot = joint.zRot;
-        if (!legacyFormat && (part.joint() == Joint.RIGHT_ARM || part.joint() == Joint.LEFT_ARM)) {
-            // Natural anime A-stance clearance (~7.5 deg outward) so v20 sculpted sleeves/hands rest cleanly outside 3D skirts/robes.
-            float aStance = 0.13f * (1f - Mth.clamp(model.storyCastPower(), 0f, 1f));
-            zRot += Math.copySign(aStance, -part.pivot().x);
-        }
-        var rotation = new Quaternionf().rotationZYX(zRot, joint.yRot, joint.xRot);
+        // v36 models already carry sculpted ±13.5 deg Z A-stance rest rotations in bind pose.
+        var rotation = new Quaternionf().rotationZYX(joint.zRot, joint.yRot, joint.xRot);
         if (part.grip() != null) {
             float weight = model.storyGripWeight(part.joint() == Joint.RIGHT_ARM);
             if (weight > 0) {
@@ -496,8 +517,18 @@ final class StoryYsmMesh {
             if (!part.joint().part(model).visible) continue;
             poses.pushPose();
             poseFor(model, part).apply(poses);
-            part.drawFaces(model, poses, out, light, overlay, color);
+            part.drawFaces(model, poses, out, light, overlay, color, hasEyelidsClosed, hasSmileLid);
             poses.popPose();
         }
     }
+
+    int secondaryCount() {
+        int total = 0;
+        for (var part : parts.values()) total += part.secondaries().size();
+        return total;
+    }
+
+    boolean hasEyelidsClosed() { return hasEyelidsClosed; }
+    boolean hasSmileLid() { return hasSmileLid; }
+    Vector3f headPivot() { return new Vector3f(parts.get(Joint.HEAD).pivot()); }
 }

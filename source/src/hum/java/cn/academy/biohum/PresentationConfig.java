@@ -46,7 +46,7 @@ public final class PresentationConfig {
                 .define("postBloom", true);
         SCREEN_REFRACTION = builder.comment("Enable true screen-space spatial refraction when Iris is inactive and quality != LOW.")
                 .define("screenRefraction", true);
-        STORY_YSM_GLOW = builder.comment("Enable controlled self-emissive ysmGlow channels on v20 Story YSM appearances.")
+        STORY_YSM_GLOW = builder.comment("Enable controlled self-emissive ysmGlow channels on Story YSM v36 appearances.")
                 .define("storyYsmGlow", true);
         STORY_YSM_SECONDARY_SWAY = builder.comment("Enable lightweight secondary inertia sway for hair, skirts, ribbons and capes on Story YSM appearances.")
                 .define("storyYsmSecondarySway", true);

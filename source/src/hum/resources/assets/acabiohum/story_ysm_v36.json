@@ -1,0 +1,407 @@
+{
+  "version": "v36",
+  "bundle": "story_ysm_v36.zip",
+  "bundleSha256": "c8c9d1db0dfc8539febb2619ebee10a487868de7f333b183cf583b85f9ec7b2f",
+  "models": {
+    "accelerator": {
+      "model": "e13fc1b8bfb6a16617b80b6f53d6a4f72da5e4ff55e68aacbd95c2d47a197d82",
+      "texture": "670d979b1879fa4dca67599b8a0ae87729d75280cf3b1ba81b494febd389ba11"
+    },
+    "acqua": {
+      "model": "a0650c9ee63bbd6427316c0af08b959cb0ca71736dc441bbd6307bd3e92cf4a0",
+      "texture": "7153ab6a2ea3784669d57cdb6d83278f57235bfe36c858238079d99b501707eb"
+    },
+    "agnese": {
+      "model": "6a023d60a03cfcadd2a65dd72ae88adf3fb250a26494b702142197a3053f8583",
+      "texture": "fa4adab13ae1b8a287fce8fd27312530735f79c4de43b7ad398d6a2a0cbe1d96"
+    },
+    "aiwass": {
+      "model": "f2b4e650154ab7bd99b0bfc0758ea50cc20b6a0dbeb7386e2d479b21b2379fcd",
+      "texture": "96fe42bf18909c347b5a32084ea95fc23e895655720c8106c21a4ad1136169e6"
+    },
+    "aleister": {
+      "model": "d24141164c286657449a7a4c9e2fd0e890a41501b35f7d803209a2f9847549d0",
+      "texture": "86cebe79593c1aa912b7ee5005511ede46358fc0842fcd4b15b9a25a128ef373"
+    },
+    "alice": {
+      "model": "29cfa33f004c47427b481037a764203b752a43f5aa9660affc541bebb6aefd5e",
+      "texture": "0340886d8c211a996a204d6fc5b7390d4b87913722b5549d0baea1996b091616"
+    },
+    "angelene": {
+      "model": "4f0e658515f7637586e16b86d22e529a82c2744a5a21b97c83400650c0a5d5b4",
+      "texture": "d7a0d65da85449d8396c66843e79a1b49220126e675221f75999314add83bd23"
+    },
+    "anna": {
+      "model": "58ba746afdf57ec8545b1275f0706b67fed38fd0c7a5af2bfa763528a3aba69c",
+      "texture": "8ffd1c7351d46c8708c38a701d695f57faa6ee6a81575c4469477d1995eed5f5"
+    },
+    "anna_kingsford": {
+      "model": "9c7a3a3d58f414bae30e1c95ac1d21edc3790b9246eb75da5b00e2ec68d1f3ac",
+      "texture": "d8b16290ec4a7cce8a0138bc94fa3e04d28137ae8ca6760b616190cc7f77aef3"
+    },
+    "aogami": {
+      "model": "dd22899131fdf0e04450195d7ad46113e0ea1453fdea4e8479d9d8cf955000c4",
+      "texture": "6e1973c258f5b34e38a691cf91b53c17d7a5d4615d805ac3440955500c9cf5b0"
+    },
+    "aradia": {
+      "model": "c20ca01dfe28b2bcea8bf05992015f7e007be2a29316108a92a0961fc114d7ce",
+      "texture": "77dcb230309345e2a0f462d8d615eb88a02c1d9464cb56612930f070bc85b4d7"
+    },
+    "aureolus": {
+      "model": "121df9e59b0cd409119b8e19fa86b7df7fa9da1395552d105b890ee682d311c6",
+      "texture": "cabd91ecd9be18b1e4d3b5bf1c5ee41cc79b456adbd9b989a82c3b7adfdcaa10"
+    },
+    "bayloupe": {
+      "model": "78d0de4536fc65338910ddd1fb5a3deed89517ba447f356b5fe1b44ef1c0d0f7",
+      "texture": "e06d4ddb5acc5bd1d585ccd46599adc6de2250f71e40b14f1d7c5b77c4202dc5"
+    },
+    "bologna": {
+      "model": "61c64e8923f659bdfb00b6a00a836b3eaff76a51228be1fb5b570ba781d3cab7",
+      "texture": "fff7e4e77967b64683144414700fb0096c383ce088076b516d690e60fe84bcc6"
+    },
+    "brunhild": {
+      "model": "206aa3ec1d06886918380006b566c8225797578d7f9ed181cb968328fe7ce110",
+      "texture": "4683b2127f30dd1015f2fbc238292a5343abce0a3d213b33c52baf948819c633"
+    },
+    "carissa": {
+      "model": "ca1d502919dc71ce751242768b82bf9621f90ceb22cb4d75d4470c67dda99501",
+      "texture": "62bab5dd0e05094c898a811d4e5dff36806a33e3f3db215955e1ce133f301da0"
+    },
+    "crc": {
+      "model": "39a80af57536d06b16ee7ffb3101b324b029f621f7b3cf0678be3f5768178d41",
+      "texture": "a98aee79d8d159d5203bdd1b1e7b8af2cde046803e5ddf6404641e91891c1c33"
+    },
+    "elizard": {
+      "model": "6032abde44729f136056432d2b4c7e4788ca9bcf69463668202f8c3cf313daaf",
+      "texture": "3122dbb910576a5d40edf0c139d1aceb88af0d223ae597fb519c4ae167bfbf28"
+    },
+    "etzali": {
+      "model": "372e6a6806d9a17475009bc259d5598fdf8b7ff86593bb82cbc50e3643a080bb",
+      "texture": "3bf93268bc6ce769514ff35c5ac5dfb2ca4dd717a0907e17dc94f41b7345908f"
+    },
+    "fiamma": {
+      "model": "c47f82669f41244b68c5815b9c497db0f4caa8615ff52289485bd7ab6a14d411",
+      "texture": "f566abeabac6de77578b55ebecd806dabd1254e53732046ecd74ebef90f1fa66"
+    },
+    "floris": {
+      "model": "63c17597d1c561102374c4e705fd4f37fe7d8ccb473f44ddcdedc47b1b17fcdc",
+      "texture": "e5db563c87c214508889d1608a1f5e954d9fa3cb0716170dac0aeb7ff4491621"
+    },
+    "fraulein": {
+      "model": "5dcb605c8ea4b86e11c7b919ec8280a58f944a153d4e21477e59bcc64d22af98",
+      "texture": "2c6ed7a8b05cb85d70382d5c39ca8566fe8aefe1e3c3f3875135454151d5388a"
+    },
+    "fremea": {
+      "model": "776d75ff8a58dc7cbf8e7ab4e91b75db559ec4cb913cbfaf2b0b155c93f8ff50",
+      "texture": "b4f320c474c19bfb3aec75e7eb3460f2d32f4320c1274ab3d03e7b1ae412e5eb"
+    },
+    "frenda": {
+      "model": "61900776bd0b37c6f9a88529bb98a4628b07d0ec3a1288c47b025aa2fe25a2bf",
+      "texture": "816f563e0a7aacbd2daef62c244b761ae8656f527e05016475b371ee35c9c931"
+    },
+    "fukiyose": {
+      "model": "603982b9fc02956cb76a6dbe8e203749099c59bfa6640cbe5aa1ccf960d2245e",
+      "texture": "d612158eed190d96fa5e972dcf1437df5b93b64740d94b99627b509a007b6dab"
+    },
+    "good_old_mary": {
+      "model": "7d234028580c4578f39420071aa51933bc4a2977a134b93e95dc4c5a3a9c950d",
+      "texture": "c7735d29f4dda2ecf749230ff0188877e475c53da93c029f9df747b61b2f4f81"
+    },
+    "hamazura": {
+      "model": "888645b36e9884060caa088567c682d0d47bece2c40222afd2de363b0a56f4b2",
+      "texture": "1d8e367ea48512608bf334add3753ee65f7ff6a488870c8299dbee0558a2c8fb"
+    },
+    "heaven_canceller": {
+      "model": "ea669c9ca20df95c89a0e4e43e59f760bd4bf0046669c6d35060fa69224fc027",
+      "texture": "98cdcdf59f87c157dd65c40509c4d7364dbcd48a88366d161822b4c09755f988"
+    },
+    "high_priest": {
+      "model": "c3c36ea3d0b132cb248c40abf05eec0a38d5b18d2657affc8782fdbe3c5ddf5d",
+      "texture": "c1a3b9e321bde83c34a6359c606894775f7a1b8d9dce1245027c2931ef522e34"
+    },
+    "himegami": {
+      "model": "903a0aa967751f7c5d112abef196c5ea1691e9fc8ab842157ab4b3f7f529225b",
+      "texture": "cc083ecabc321a27b35c28331a9e2f2890d2dd3712d22926af0fed9a76c4a8a7"
+    },
+    "ht_trismegistus": {
+      "model": "298c9003faae470ff1397d8dd56392767ae50a659a2f7167791f1bea896634b8",
+      "texture": "4dd0d562a691b320daa249aa2a063d49245449ccd244bd6a0eea92f6317bd1cb"
+    },
+    "index": {
+      "model": "cf1fd2bf022b44ff8517edabbfb30d031fc63e6328b2ca16864979046ce174c6",
+      "texture": "c81b5f023aaec39a61eb02dd3dd9f7118c35995f9211b9b1ee98998233ef9634"
+    },
+    "itsuwa": {
+      "model": "11b5595caaf4e6095894488d6f1bf1f79cd82dc3eaebe5020beb734185976be1",
+      "texture": "2ecb69730b1c4088364006fd264660a65caf292378fda4c6bd51f2cb35cf385c"
+    },
+    "kakine": {
+      "model": "73307b2b698b910881ec34afe648882d3b85ba0aa4686bb7b1bec13a990ad86c",
+      "texture": "b99bfae921218bf40337fef5f84adab30600463964a464adfcd51efe0f0c13de"
+    },
+    "kamijou_shiina": {
+      "model": "864bd012b299781f5b2d5fe1f56c47814fdf87fc578f92ff64a869434f67b977",
+      "texture": "4dc9e1cde9eb2a772c46eb316aac34b532096840004f9095218fcdeca33f970d"
+    },
+    "kamijou_touya": {
+      "model": "fde5239a754f12c1849e574ea4d1166571b33b512ec51ad018738b2d112bb6e8",
+      "texture": "757f5a60898ee67c54521c321fb9205ccdca24976c1faed4e8cb280f61ac994c"
+    },
+    "kamizato": {
+      "model": "9f0394b64adaf8426f90d94f04a0a046b9d3c8efd8359aaa23e60bc477f40332",
+      "texture": "3a0d90bac4da87ae492d021acf21d0c532140a995153061929ca5af6f3114af1"
+    },
+    "kanzaki": {
+      "model": "f59c112a6065c9011afc09f0bb117f646eef1f25ac204042a75eab3647a88ae5",
+      "texture": "313d3f2fce9e8fe61d832e78dcc50a6f6db5109706ed59dcf8fe0d49f62483b3"
+    },
+    "kazakiri": {
+      "model": "19de359a42e8e1a85f83e35078bc5af849f4620f71467be6c2b77efc755c6672",
+      "texture": "c9bfdb81a78c871f6c9b2fc5ad146eea0ed5043fa9a1e3399b500d53b13c8662"
+    },
+    "kihara_amata": {
+      "model": "f25af893558079413691be2f2f7462d22714e83c2ac53b266de944eb617d0c04",
+      "texture": "5b8963f64ddf7265945a1f0692a7f9d6d9d804474c2162173ac44e2703589ffb"
+    },
+    "kihara_byouri": {
+      "model": "d18951e918f2624e5fd0df06cb5d11d3c2a925e627b4f2f1b20e7b524772187f",
+      "texture": "d034e517338d6419a6f58ee4d0acc90bf95e745608854a3c3016f9a372b54497"
+    },
+    "kihara_enshuu": {
+      "model": "9489aba77291c65801447d02621497314315e9b5bb3143a7265d30de46c4dff3",
+      "texture": "37db748d7c1cd15377e73a6f43128f867ee2591674ffabed5fb956264f55ba9f"
+    },
+    "kihara_kagun": {
+      "model": "08fef9d373f104b1a9fc2184ae37c6df869a4da3b8af6a72657a9a668a632ccc",
+      "texture": "77222d3abe710883f78c799fe5d8957f6117ba06b56c43a4995981adb6834f77"
+    },
+    "kihara_ransuu": {
+      "model": "02a7a2b8ee3bcbb4d0976fac7d5d7b881b4a80fa41ecd6ad26eb548aa3af21b0",
+      "texture": "92fe9f9894671c9bf41bc27001416e78deeb88d7f57b6af9dacfba13baa4d19a"
+    },
+    "kihara_yuiitsu": {
+      "model": "81d11a1b29b8dfcaeb82ed780fb5f7d5b98a0d9324199ecfe1e25692e07d203b",
+      "texture": "5563c824b5b67ea2bce308a986b7b765d0ba42320196ecaa205d7eb8b65138ce"
+    },
+    "kinuhata": {
+      "model": "0ebdd185c81ae6102129835d7c27ff1b2a03f6123e2eb7f4d4ad481555920108",
+      "texture": "7aae0b8e1efb653cf0af2e9239dc822792d670c94a1a855d9ba1d8b7f86291df"
+    },
+    "knight_leader": {
+      "model": "9554665edd9efc1c2ae4489e56bd6a2b19111145eda9ef7f8745291e60a0b168",
+      "texture": "dc18f1d76007009bfae7d054e3c7c4ed3d083c879a16a4ce79d75cb1be2fb56f"
+    },
+    "komoe": {
+      "model": "b4fb8c7928a3453d9377a6a6fbba2dccdb774aa9245ea50667e62793425e7ab3",
+      "texture": "23391d2b404457956ebd326821c6d71f2d62e5789b63b4c8dc0fbdd6af1e461d"
+    },
+    "kumokawa_maria": {
+      "model": "39bc5edf921cd8a4be997fe6fb2b4774c0d4c35344c8b34f4584e13443b4b03c",
+      "texture": "c6a5bdcb15acc4c7a10a8ff57e683346ae47e70d6f4a612053143b79c8e7681f"
+    },
+    "kumokawa_seria": {
+      "model": "5e5cdb4a337eb4f3d5a9a25ef6d997632a43fdf2c86ebb0644ccfc1f61905481",
+      "texture": "b550db9d0d10027e7d3df900cdcc84c22203c0100488b095c202c002c40467bd"
+    },
+    "kuroko": {
+      "model": "c95c7c553704448fdd0673bb897bed2a950a47546975dd8d19f7ef7d44bf45e9",
+      "texture": "784a449bcaa520443d723a5b8dffeddb2c43afd4c6d3bb89ffe527b5b6e56cf5"
+    },
+    "kuroyoru": {
+      "model": "d05f52d32f397b72f41ab02186ef91ba34adddcefd3a252acfb23eb39187e9ed",
+      "texture": "951e34452d4a9c2f826705441ba7813a2827b796e63b194f8d7f96ccf4a5e48c"
+    },
+    "lancs": {
+      "model": "9fddf72dc37ebc443fc7b88ea68e8982ab282225d3177622e3f4abca7b67a2a8",
+      "texture": "567b3d0f71a9d3daf37e3baf02aeedfccefcafeefb7ec18b0d3907468d989065"
+    },
+    "last_order": {
+      "model": "9c44c4b7d4c2b77e7780af839b4d972508efc52db44935c20a0945ee2310428a",
+      "texture": "25933f7d82a7ab7303b0dcd9abda105c1c7ff8036a7ac833cb567434fa2cf6f1"
+    },
+    "laura_coronzon": {
+      "model": "4791bc00b668499f293f44c28b21b4afab576d80c9ed5ad0c328db0e729c3ae8",
+      "texture": "a2bc7da301b0733c252715b07009a0b1342230ee359c4825fcb81c38f007e8b4"
+    },
+    "leivinia": {
+      "model": "4c4552eb1a21253643ecccafe1efb990063c7280568fadeed75fbf45486da0fd",
+      "texture": "e0063a999f862a3e183266ee36781752822cd8f8cabacc11d2ff02425f49a507"
+    },
+    "lessar": {
+      "model": "bf0dffd17153fa3ad3cdca05f39468f0ffd01b0f3a525538296398383a88ec7c",
+      "texture": "5b337091575c73fa1f3bf5dea62d037b7ade122a25ca6d0d3ddbcc6c25e1adb5"
+    },
+    "lidvia": {
+      "model": "cf73a63370efdc6c39a9c81ca09b26984a60dfa34271dfa8823ccf987cdbb08b",
+      "texture": "658c64aac0c78dbc7bce0614bf85ad0f91d456f8e6852fdf22783980ca91c399"
+    },
+    "lucia": {
+      "model": "940374d8f3b10678e84b38e1c09ffd4d8e463fb1364991480175d4ed801fd283",
+      "texture": "ea5c8fbd6c88780c8c4df5b7dec90d1e18a348b669b9afc44f2c23cca4ede2ca"
+    },
+    "maika": {
+      "model": "4b88966bd4c22d17be1a4aebf269ba64cd8d089da7758375804f5275bd0e041a",
+      "texture": "9f6587187a3fffccdc4cab44a096b561027422545d54a48e60c0e2fad76bcd37"
+    },
+    "marian": {
+      "model": "2b13cb642f3fafb2faac7af9da742d2fb8ec049f77d44494427ee135bd6bed02",
+      "texture": "ad3381550205301e02bf7a86ff2196c5aa3fb1a9471cc9243eaa2ded9129c5e1"
+    },
+    "matthai": {
+      "model": "f8f93db101f000403324e3b4453ba7cd20609a1d8780a0831f1f09358bfc8515",
+      "texture": "a9db8071f89b66476542ab90051a90156c5770bb161a52e4d0dac9014d9922df"
+    },
+    "measure_heart": {
+      "model": "a639fe6ace2ce6c89a9b5a1df8d51849f45761a4fa61843aafc49c9901883de5",
+      "texture": "ad98d12610472aeff29ab8b80b7070d5756f1b51a6efd5ee8e1f3924b6a288c1"
+    },
+    "mikoto": {
+      "model": "c45cc0c5b60e7155162e7d31f6484c64edca106c4944c0e0a5b4e020c3bdb177",
+      "texture": "70173d1ca53d7f2db2a62194419f0dd2839ce499a8c43238c514de587fbef2a0"
+    },
+    "misaka_10032": {
+      "model": "518a282f429805935b7efd06ef0ee3b9050dfa0a3fe7c7a6ae082f67852630c1",
+      "texture": "f7735a947ee3a099a41e7d9383c8bee7fd47d2d0c2f99092dbb0786ae86342f6"
+    },
+    "misaka_misuzu": {
+      "model": "4f256d1ba0f82d8c4f5014b22d48044baa457afbd40c12511f3142ae4c92b173",
+      "texture": "80f4af94ecbb970106c758c21514517c308ddd19769aed0402a04079cd39ac14"
+    },
+    "misaka_tabigake": {
+      "model": "8665adc0c1603f2bfe128a12c2e5078e4eb35e04ddd242aa2d1261b7fb9d803d",
+      "texture": "5dedceb81a6e2a3522fd10b4b9511ef8cc6bc2684a92a7478fe84091cc23cecd"
+    },
+    "misaka_worst": {
+      "model": "33e1f5df22d66cc724a3e6a15635e372accdbe0c55ebb1016d1a0d9ce044726c",
+      "texture": "46d7e2b8496a972ceef2ccbdb1658bff9b6ba8081c5e480149f3bc74dc18fed1"
+    },
+    "misaki": {
+      "model": "5f539481d094d131c31fc32b9f4abb37da7ff839efdbc219588899a68d5fc975",
+      "texture": "0a9eb01bcfe42d97313a99939f2900008fbc08c4bc934c2ddbb1f31bd0e3da5d"
+    },
+    "mitsuari": {
+      "model": "2e9ee6177a874d8f4fc096cb4e414da52e1053dd1e509bd0e3d221260279abae",
+      "texture": "3e5ebda712210a78cf4c9792d3199c4a33997bce40a7a1578209880b1d78fd57"
+    },
+    "mugino": {
+      "model": "b9893e48514df0aebbb1d610d630aac8d283b6b7ccc776a19a33a951f5b991cf",
+      "texture": "04ad8c42ec17f7bf6b59e13182b06359c90f7a3d3d3cc585c4791e60f101f288"
+    },
+    "musujime": {
+      "model": "ee620995e3d352891726050428e82880195573f8e8bc13fcdc0ab43bfa05c903",
+      "texture": "cf553693586ef6437192def26bc319446bf6c892dc818422c86ff71638b8d9ea"
+    },
+    "mut_thebes": {
+      "model": "78045d8bdaf47cc324be9b9115810692c30df13a093cf2b61464fa4baa82b4c8",
+      "texture": "9028318242f0f430967c08e39697b4922ce05bbc0af72b36406b68d7d223fdaf"
+    },
+    "nephthys": {
+      "model": "63251424efdaafcbe3eb9e1df223eca98885c158dfc6d8e0734997b4606b5bdf",
+      "texture": "8d91df253dbfcbbe59e0bc37103a81bf44f788fc3040320d14ee464dcecd2bbd"
+    },
+    "niang_niang": {
+      "model": "0b055b11da1432d7cace6ba39f37c6e7fb392763a3a2fabb8708fbc93a0bf6d7",
+      "texture": "e5ad73df833cdcad4542eb3e7de62ac28a3b81a8974f343ab281ffc9c301eca1"
+    },
+    "ollerus": {
+      "model": "3d004554d84d03dfe1080790df5246f82a92bc803dfa0c76d43cf6e4acbe3500",
+      "texture": "3b80cb08479e85413c757df27c6f5fd341c1ee61a3496a4a43a72a7175bd530c"
+    },
+    "oriana": {
+      "model": "0502e32ce5ebdf13d520cc41834b98fc044bada81e1ea24e4d7b9ae0ec66cd4a",
+      "texture": "cba1f4c70d2c2bb09b274cf8a3ffa63ad8cfa3a2f9d270ae3ffe67209214a151"
+    },
+    "orsola": {
+      "model": "d6e8265c50f0b06148d50478a25c0e906253e66642506b67b4b2f5b29b01648a",
+      "texture": "17398b1a3efcfe8bcdb3fdd43c092fc3530bcf74a30bb4978ec6fbdd5ced4e68"
+    },
+    "othinus": {
+      "model": "7239debbf8576133689a8e4c47120f8f50664e0aee7fb4db8e395aa05ffd0d53",
+      "texture": "3bf655dfb5bfc6d52cbe411ae4d65d2af1d365a5bac3d00330a0fb7d53ede528"
+    },
+    "rensa": {
+      "model": "47e4b56f1b1aa18cdb4d0a78a760928ea5fbd24f70473796249f1d069a698c02",
+      "texture": "1c49b1c3fd7b37de187e326165ea2442f058a4fe3eedc1c2094b06b685373000"
+    },
+    "rimea": {
+      "model": "3cefb0a93db5a6ff49587dd469310afc343e3952f07c47ec03e1967a6a84293d",
+      "texture": "4a18a18face3591eb99ed06ff0bd9a9489a5280b69b0b869730d4966668225a9"
+    },
+    "sasha": {
+      "model": "17c07c80b68daf2915560ccc1c677872789416bbaa9225173ed48c4a681d2d5c",
+      "texture": "d160834301bb3351a37527e0a6389d95f6c6fbb2c942ecc468d63dac74073bae"
+    },
+    "saten": {
+      "model": "7f12e12a49a9b88a34aa83b05ea6c749a4162045357c25259f615aa00d1e13cc",
+      "texture": "dbd12f3fb7dff91bc23e1608f84a73c40e325a93bd91136ebda81aec2ce5f406"
+    },
+    "sherry": {
+      "model": "cad18597c444b00f7944ee7fedaec2298ccbd1d612034d036988fb0586ccbadd",
+      "texture": "f76ef597282cb1b9c09545697d8da91373ae609ed9d10df84c79e89cb9a33892"
+    },
+    "silvia": {
+      "model": "7285638d795feb9cf7a981fa4a35c8ad84aec916d0c10371fc026979958f0cd0",
+      "texture": "14507b1e439ad3036c6d734a0541f3492bdb2b6595976e5b6a8e1d92be6b525f"
+    },
+    "sogiita": {
+      "model": "91d6bac708df105396903b5011bf41d159b5be243075a24b489d14a2d99b28b2",
+      "texture": "31945200143e8ff1629f35c5204f0b66242d2e090dd18da0b529a13b499c7256"
+    },
+    "st_germain": {
+      "model": "99187462fc5f715a9faf058b2329f8571f4ff8e571fd3881ab560bb137ab54f7",
+      "texture": "6ac35935a1549cb8a2c696dbf8f07c2cd9ad12c5b1cb2bb87cc1416de69176b8"
+    },
+    "stiyl": {
+      "model": "27970494327d90b7815dce545dab33c66e35bc6ca52a67370119c61520fd56b9",
+      "texture": "afe7051bb75ba776712d9c4df10c699469db8572a87578aed2bff5cb1c04ce7e"
+    },
+    "takitsubo": {
+      "model": "0815ad5bb122031572255c066cbe983ab702ecab478f17407943b46ec80e7f75",
+      "texture": "19dbde034c044045ab4350219524bcb9e605ab20a9b86350e86379d2679908fd"
+    },
+    "tatemiya": {
+      "model": "ff658022b82f0990000f71ac1afccafdccae39d81ec238bf4f1d40294c0df0a2",
+      "texture": "25395685d85675f485023f6ac289d761f6671e07c8394840b69cc3ad458d7195"
+    },
+    "terra": {
+      "model": "069943c5499b33074960dbb3c536003e503727845d89de1b5f226a12e431fa9c",
+      "texture": "8d415bb7a21752013c1288348d43916fa78f003b0cb0549d86e5c6949d406041"
+    },
+    "thor": {
+      "model": "3c38412d4189c4015cddfe2be07dd23d18ed2f9246eceb8f6a4fc4bf0f60292f",
+      "texture": "b9bbcbb8ad020fa5b74b9fcc0a0c86afab6c85e11051f22389d23c340b975129"
+    },
+    "touma": {
+      "model": "a87a73e1d88de35e9601457a2a1d6fa44966fb4ee97be5b465e78e2004940571",
+      "texture": "2824fd5a92ec2a96c5a93cbe76de73e6285e6e64d5e332f02e47e666a5c5319b"
+    },
+    "tsuchimikado": {
+      "model": "767b5b9c797ed33da816e702fae7accea10046c813a9089cdb0db429e98546dd",
+      "texture": "37efb3edca261c9341a59e3354f0b7e7f794f945962add8f09ace5e8843438c9"
+    },
+    "uiharu": {
+      "model": "603e18f29626b15e17a8be47d6baf2ba328325d09d6a96b62c12549c3bf2f8b7",
+      "texture": "383f6b351179b1e146edcae8c552f6257d24246255f2da7a7ef9b25293e1998e"
+    },
+    "vasilisa": {
+      "model": "158ccc0bee5adefc46edf8d2a72b3719824e4d54e5db837147d59c3deaab8df6",
+      "texture": "19b90e91886e66ee9dca2f871548f7b63e2b801e84f2d995b01c4099bb6f4b51"
+    },
+    "vento": {
+      "model": "3c7820e04cea448069efcef4b4e17cf0d0e5bb70e07e34ff92d6f5bea5d2361e",
+      "texture": "d6b0502de6b1fab4354312231db5297a859625cb4c395016ed1189c934d6a1ca"
+    },
+    "villlian": {
+      "model": "3e6537b776364cd59ea24869eecc32237580304a46746fa8017d7e5a375262d8",
+      "texture": "44e0d1c6a2d90b0917f33f8686e06bef9fc77277f4f96449ba856a1935a5a919"
+    },
+    "yomikawa": {
+      "model": "2478d4d014b73a714e352f4d7a7bc4e3deaf52b838d77c97505fc995909f4943",
+      "texture": "e5cd4144a7fadff17f5c0a3c10e5939722d4f2844ce4ea8cb446ee9d3b78744b"
+    },
+    "yoshikawa": {
+      "model": "a44be628540cdd78180d09379b72fa4d35ad82d799bb316d7c8dd1c4a9b9d2ca",
+      "texture": "119fd58869cb8036202a5439cfc2ef52db517eafa15fc0e7900f4f41e86d7b36"
+    }
+  }
+}

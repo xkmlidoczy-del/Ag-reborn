@@ -21,10 +21,7 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
  public static final Set<String> SEEN=new HashSet<>();public static long renderCalls,renderNanos;
  final Profiles.Profile profile;
  private StoryYsmAssets.Appearance storyAppearance;
- private static final RenderType FACE_ATLAS=RenderType.entityCutoutNoCull(
-   ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/entity/aleister_faces_090.png"));
- private static final RenderType PROFILE_ATLAS=RenderType.entityCutoutNoCull(
-   ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/entity/aleister_profiles.png"));
+ private static final ResourceLocation UNLOADED_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
  public NpcRenderer(EntityRendererProvider.Context context, Profiles.Profile profile) {
   super(context, new NpcModel(LayerDefinition.create(
       PlayerModel.createMesh(CubeDeformation.NONE, profile.slim()), 64, 64).bakeRoot(),
@@ -68,9 +65,8 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
   return (npc.tickCount + Math.floorMod(npc.getUUID().hashCode(), 127)) % 109 < 4;
  }
  @Override public ResourceLocation getTextureLocation(HumNpc a){
-  if(storyAppearance!=null)return storyAppearance.texture();
-  if(a.suspended())return ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/entity/aleister_normal.png");
-  String expression=isBlinking(a)?"blink":a.expression()==1?"friendly":a.expression()==2?"angry":"normal";return ResourceLocation.fromNamespaceAndPath(BioHum.ID,"textures/entity/"+profile.id()+"_"+expression+".png");}
+  return storyAppearance != null ? storyAppearance.texture() : UNLOADED_TEXTURE;
+ }
  @Override protected RenderType getRenderType(HumNpc npc,boolean visible,boolean translucent,boolean glowing){
   if(storyAppearance!=null&&visible&&!translucent)return RenderType.entityCutoutNoCull(storyAppearance.texture());
   return super.getRenderType(npc,visible,translucent,glowing);
@@ -84,7 +80,10 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
   npcModel.storyMesh = storyAppearance == null ? null : storyAppearance.mesh();
   try {
    if(capsule)LifeSupportRenderer.frame(a,partial,pose,buffers,light);
-   super.render(a,yaw,partial,pose,buffers,capsule?LightTexture.pack(13,3):light);
+   // Skip the brief initial async-bake frame rather than flashing a missing/legacy skin.
+   if(storyAppearance != null) {
+    super.render(a,yaw,partial,pose,buffers,capsule?LightTexture.pack(13,3):light);
+   }
    if(capsule)LifeSupportRenderer.liquid(a,partial,pose,buffers);
   } finally {
    storyAppearance = previous;
@@ -231,9 +230,7 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
      pose.popPose();
     }
    }
-   if(npc.suspended()) {
-    if(!story)face(npc,pose,buffers,overlay);
-   } else {
+   if(!npc.suspended()) {
     PresentationProps.draw(npc,model,heldItems,pose,buffers,light,partial);
     SkillFx.eyes(npc,getParentModel().head,pose,buffers,partial);
     SkillFx.ready(npc,(NpcModel)getParentModel(),pose,buffers,partial);
@@ -264,36 +261,6 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
    else model.body.translateAndRotate(pose);
    mesh.draw(pose,out,light,overlay,1);
    pose.popPose();
-  }
-
-  private void face(HumNpc npc,PoseStack stack,MultiBufferSource buffers,int overlay){
-   int t=Math.floorMod(npc.level().getGameTime()+npc.getUUID().hashCode(),400);
-   int profile=t/100*60+Math.max(0,t%100-40);
-   int cell=profile;
-   if(Math.floorMod(npc.level().getGameTime()+npc.getUUID().hashCode(),109)<4)cell+=240;
-   float u=(cell%16)/16f, v=(cell/16)/32f;
-   var out=buffers.getBuffer(FACE_ATLAS);
-   stack.pushPose();
-   getParentModel().head.translateAndRotate(stack);
-   var pose=stack.last();
-   var points=new float[][]{{-.25f,-.5f,u,v},{.25f,-.5f,u+.0625f,v},
-           {.25f,0,u+.0625f,v+.03125f},{-.25f,0,u,v+.03125f}};
-   for(var p:points)out.addVertex(pose,p[0],p[1],-.2509f).setColor(-1)
-       .setUv(p[2],p[3]).setOverlay(overlay).setLight(LightTexture.pack(14,2)).setNormal(pose,0,0,-1);
-   var sides=buffers.getBuffer(PROFILE_ATLAS);
-   for(int side=0;side<2;side++){
-    int tile=profile+side*240;
-    float left=(tile%16)/16f, top=(tile/16)/30f;
-    float x=side==0?-.2509f:.2509f;
-    float front=side==0?.25f:-.25f;
-    float[] zs={front,-front,-front,front};
-    for(int i=0;i<4;i++){
-     sides.addVertex(pose,x,i<2?-.5f:0,zs[i]).setColor(-1)
-       .setUv(left+(i==1||i==2?.0625f:0),top+(i>=2?1/30f:0)).setOverlay(overlay)
-       .setLight(LightTexture.pack(13,2)).setNormal(pose,side==0?-1:1,0,0);
-    }
-   }
-   stack.popPose();
   }
  }
 }

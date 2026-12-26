@@ -88,9 +88,7 @@ def is_protected_png(path: Path) -> bool:
     parts = set(path.parts)
     if parts & PROTECTED_DIR_PARTS:
         return True
-    # In acabiohum/textures/entity, *_normal.png are neutral facial-expression skins, NOT PBR normal maps.
-    if rel.startswith("src/hum/resources/assets/acabiohum/textures/entity/") and path.name.lower().endswith("_normal.png"):
-        return False
+    # In acabiohum/textures/entity, keep entity details & sprites under 256px (NPC skins are bundled in story_ysm_v36.zip).
     if PROTECTED_NAME_RE.search(path.name):
         return True
     return False
@@ -98,8 +96,6 @@ def is_protected_png(path: Path) -> bool:
 
 def max_dim_cap_for(path: Path, cur_max: int) -> int:
     rel = rel_posix(path)
-    if rel == "src/hum/resources/assets/acabiohum/textures/entity/aleister_faces_090.png":
-        return 1024
     if rel.startswith("src/hum/resources/assets/acabiohum/textures/entity/"):
         return 256
     if rel.startswith("src/hum/resources/assets/acabiohum/textures/skill/"):
