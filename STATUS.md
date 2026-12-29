@@ -1,6 +1,31 @@
 # 状态 / Status
 
 
+## 2026-12-29 V21.0 16 星域三环宇宙、红球 G1–G4、龙珠 Z 垂死那美克星与拉奥吞噬氪星渲染
+
+- **6 颗新增核心星球（10 → 16 颗，明确跳过非星球 `lly`/露露耶）与三环立体排布**：
+  - `UltraDimensions.java` 与 18 份 `data/aca_ultraman/{dimension,dimension_type,worldgen/biome}/*.json` 新增 `planet_namek`（`sea_level=62`）、`planet_krypton_doomsday`（`52`）、`planet_prism_xmas`（`62`）、`planet_empera_forge`（`62`）、`planet_l77`（`64`）、`planet_babel`（`63`）。
+  - `SpaceTravelManager.java`：`DEEP_SPACE_MAX_RADIUS = 7200.0`（直径 `14.4 km`）；重排太阳系内环（`1015–1717m`，地月 `330m`）、奥特中环（`2543–2735m`）与外环/破碎特殊星球（`3097–4267m`），120 对行星两两 `edge_gap > 0`（除地月外最小表面净距 `502.1m` / 捕获壳净距 `450.1m`）；`DEEP_SPACE_JUPITER_POS` 对齐欧罗巴双星（`429.4m`），新增 `DEEP_SPACE_RAO_POS = (3920, -185, -2790)` / `RADIUS = 310.0` 压顶氪星（`555.0m`）。
+- **超级红球 4 档推进、自动软减速与 MixinExtras 链式防回弹**：
+  - `SpaceTravelManager.java` / `UltraAttachments.java` / `UltraTransformManager.java` / `SpaceFlightController.java` / `UltraPlayerMorphRenderer.java`：深空升级为 **`G1=2.40` / `G2=12.00` / `G3=40.00` / `G4=95.00 b/t`（`1900 m/s`）**，行星 **`1.45 / 3.20 / 7.50 / 12.00 b/t`**；动态预热壳 `prewarmMargin = max(90.0, speed * 20.0)`；距最近星球捕获壳 `<= 350m` 时 G3/G4 自动软减速；FOV 硬 clamp `<= 1.52f`。
+  - 修复双 `@ModifyConstant(100.0f)` 启动崩溃：将 `AscalonFlightSpeedLimit.java` 与新增 `UltraFlightSpeedLimit.java`（注册于 `aca_ultraman.mixins.json` `"mixins"`）统一改为 MixinExtras **`@ModifyExpressionValue(at = @At(value = "CONSTANT", args = "floatValue=100.0F"))`** + `Math.max(original, 2000.0f / 12000.0f)` 链式叠加。
+- **地形、地标、重力生态与程序化贴图（`source/src/ultra/`）**：
+  - `SolarPlanetChunkGenerator.java` / `PlanetLandmarkPlacer.java` / `SolarEnvironmentManager.java`：实装 6 星特色地形、首都 `(0,0)` 露天降落坪与标志性地标（坎多蓝盾穹顶、那美克裂穹圣台、折射晶坛、安培拉黑铁王座、狮子座残垣、诺亚石碑），补齐 4 颗奥特星与 6 颗新星重力/生态（含氪星 `1.65g` + `90s` 周期日冕热浪风暴及坎多穹顶免疫、巴贝尔 `1.80g`）。
+  - 新增 14 张 `512×256` 索引色 PNG 星球/拉奥贴图（合计 `632.9 KB`）。
+- **破碎/特殊星球着色器、3D 无缝流带与 16 星域星图 UI**：
+  - `ultra_planet.{vsh,fsh,json}`：新增向下兼容 `ShatterParams`/`CoreColor`（零未用警告）、昼夜裂纹衰减与柔和肩部色调压缩（根治昼面过曝），360° 沸腾光球红巨星拉奥（消除黑环与 `0.86R` 亮内环）。
+  - **龙珠 Z 垂死那美克星**（`ShatterParams.z = 1.0f`）：深碧蓝翡翠海陆 + 宽大锯齿撕裂主断层与熔火创口（焦黑岩缘→暗红→炽橙→金白细芯）+ 扇形炸飞 7 边厚实 3D 翡翠岩块 + 4 道丝滑喷流弧。
+  - **破碎末日氪星 ↔ 红巨星拉奥**：`SpecialPlanetRenderer.java` 通过共享截面顶点 `emitContinuousRibbon` + 三层叠画 `emitTripleLayerPlasmaArc` 彻底根治梳齿缝隙；实装 **6 道巨型拱形磁力日珥（`1.32R–1.56R`）+ 3 条反扑火舌 + 7 条螺旋吞噬漏斗 + 撞击热斑 + 36 块厚实 3D 多面体吸积残骸**；氪星地表叠加三层焦炭余烬灼烧质感（背阳玄武岩与翠绿氪石晶脉 → 过渡带煤火余烬 → 向阳熔融橙红）。
+  - `SpaceMapScreen.java` / `UltraHudOverlay.java` / `UltraDimensionSkyEffects.java` / `lang/{zh_cn,en_us}.json`：升级 16 星域三环三列全息星图（修复背景模糊层压暗标题），HUD 支持 `G1–G4` 与 `[自动减速]` 提示。
+- **验证与正式产物（2026-12-29）**：
+  - `scripts/slim_assets.py --check`：`ASSET_BUDGET total=208.15 MB (limit=221.0 MB)` **`ASSET_BUDGET_PASS`**。
+  - 联合 GameTest（`academy_ultraman_integration,academy_kaiju_integration,academy_fauna_integration`，`-PesperLegacyTestBypass=false`）：**`9/9 PASS`（`986.3 ms`）**（`serverClassloadingTest` `2463` 类全过）。
+  - Metal GL 4.1 隐藏窗口实机验收：**`ERROR=0`、`FATAL=0`、`Mixin 冲突=0`、`ultra_planet: 0 warnings`**，目视复核 `qa29u_{krypton_rao,namek,namek_side,empera,prism}_space.png` 与 `qa29u_spacemap_16.png` 全部达标。
+  - 最新正式产物（`source/build/libs/`）：
+    - `academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar`：`133,476,060 B`（`127M`），SHA-256 `d211e89402c16b096a460a1f326a72ab2a429b4800553b91a8f2c8bb9d0df4f7`
+    - `aca-ultraman-neoforge-1.21.1-1.7.0-embedded.jar`：`7,204,788 B`（`6.9M`），SHA-256 `093037e6d3936feb75d209698aabd5d3822b1abf2c13679082f3156c59c87e50`
+    - `aca-omnitrix-neoforge-1.21.1-0.8.4-embedded.jar`：`3,605,084 B`（`3.4M`），SHA-256 `ef098e3672102435a563654b7aa08e6070da14ca57d56c50b90df0f87331c2f8`
+
 ## 2026-12-29 阿斯卡隆仅加速飞行 66× + YSM 按需门控 + 共鸣核误识别修复 + `AgriCatalogTest` 修复 + 文档补录
 
 - **阿斯卡隆（`aca_omnitrix 0.8.4`）仅加速飞行 66.0×（地面奔跑与普通飞行保持正常）**：

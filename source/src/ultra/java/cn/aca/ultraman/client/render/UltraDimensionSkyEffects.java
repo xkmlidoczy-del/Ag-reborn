@@ -33,6 +33,14 @@ public final class UltraDimensionSkyEffects {
         event.register(UltraDimensions.SOLAR_MARS.location(), new SkyEffect(UltraDimensions.SOLAR_MARS, 0xC65D36, false));
         event.register(UltraDimensions.SOLAR_EUROPA.location(), new SkyEffect(UltraDimensions.SOLAR_EUROPA, 0x0C223B, false));
         event.register(UltraDimensions.SOLAR_SATURN_TITAN.location(), new SkyEffect(UltraDimensions.SOLAR_SATURN_TITAN, 0xB86A20, false));
+
+        // 16 星域新增 6 颗核心特殊/破碎星球天幕与大气雾
+        event.register(UltraDimensions.PLANET_NAMEK.location(), new SkyEffect(UltraDimensions.PLANET_NAMEK, 0x268C68, false));
+        event.register(UltraDimensions.PLANET_KRYPTON_DOOMSDAY.location(), new SkyEffect(UltraDimensions.PLANET_KRYPTON_DOOMSDAY, 0x6E2018, false));
+        event.register(UltraDimensions.PLANET_PRISM_XMAS.location(), new SkyEffect(UltraDimensions.PLANET_PRISM_XMAS, 0x3D2E6E, false));
+        event.register(UltraDimensions.PLANET_EMPERA_FORGE.location(), new SkyEffect(UltraDimensions.PLANET_EMPERA_FORGE, 0x1A0A0E, false));
+        event.register(UltraDimensions.PLANET_L77.location(), new SkyEffect(UltraDimensions.PLANET_L77, 0x8C3A1E, false));
+        event.register(UltraDimensions.PLANET_BABEL.location(), new SkyEffect(UltraDimensions.PLANET_BABEL, 0xC4CBD6, false));
     }
 
     private static class SkyEffect extends DimensionSpecialEffects {

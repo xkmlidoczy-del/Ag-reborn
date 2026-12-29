@@ -59,6 +59,7 @@ public final class SolarEnvironmentManager {
     public static final double CAPITAL_DOME_SAFE_RADIUS = 20.0;
 
     private static volatile Boolean forceMartianDustStormOverride = null;
+    private static volatile Boolean forceKryptonFlareOverride = null;
 
     private SolarEnvironmentManager() {}
 
@@ -72,6 +73,16 @@ public final class SolarEnvironmentManager {
         if (dim.equals(UltraDimensions.SOLAR_MARS)) return 0.38f;
         if (dim.equals(UltraDimensions.SOLAR_EUROPA)) return 0.13f;
         if (dim.equals(UltraDimensions.SOLAR_SATURN_TITAN)) return 0.14f;
+        if (dim.equals(UltraDimensions.LAND_OF_LIGHT)) return 0.95f;
+        if (dim.equals(UltraDimensions.PLANET_U40)) return 1.00f;
+        if (dim.equals(UltraDimensions.PLANET_O50)) return 1.10f;
+        if (dim.equals(UltraDimensions.MONSTER_GRAVEYARD)) return 0.78f;
+        if (dim.equals(UltraDimensions.PLANET_NAMEK)) return 1.00f;
+        if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) return 1.65f;
+        if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) return 0.92f;
+        if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) return 1.22f;
+        if (dim.equals(UltraDimensions.PLANET_L77)) return 1.05f;
+        if (dim.equals(UltraDimensions.PLANET_BABEL)) return 1.80f;
         if (dim.equals(UltraDimensions.DEEP_SPACE)) return 0.05f;
         return 1.00f;
     }
@@ -152,6 +163,31 @@ public final class SolarEnvironmentManager {
     }
 
     /**
+     * 判断末日氪星当前是否处于 90s（1800 ticks）周期红巨星拉奥日冕热浪风暴预警或爆发阶段。
+     */
+    public static boolean isKryptonFlareWarning(Level level) {
+        if (forceKryptonFlareOverride != null || level == null || !level.dimension().equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            return false;
+        }
+        long phase = Math.floorMod(level.getGameTime(), 1800L);
+        return phase >= 1200L && phase < 1360L;
+    }
+
+    public static boolean isKryptonFlareActive(Level level) {
+        Boolean forced = forceKryptonFlareOverride;
+        if (forced != null) return forced;
+        if (level == null || !level.dimension().equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            return false;
+        }
+        long phase = Math.floorMod(level.getGameTime(), 1800L);
+        return phase >= 1360L && phase < 1620L;
+    }
+
+    public static void setForceKryptonFlareForTest(Boolean override) {
+        forceKryptonFlareOverride = override;
+    }
+
+    /**
      * 检查人类玩家是否携带 TPC 全域维生护目模块或佩戴潜水头盔。
      */
     public static boolean hasPersonalEnviroGear(Player player) {
@@ -223,11 +259,96 @@ public final class SolarEnvironmentManager {
 
         if (!(player.level() instanceof ServerLevel level)) return;
         ResourceKey<Level> dim = level.dimension();
-        if (!UltraDimensions.isSolarSystemDimension(dim)) return;
 
         var state = player.getData(UltraAttachments.PLAYER_STATE);
         boolean transformed = state.isTransformed();
         boolean creativeLike = player.isCreative() || player.isSpectator();
+
+        // 远星与既有奥特星生态处理（全程零玩家视角篡改）
+        if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            if (isKryptonFlareWarning(level) && player.tickCount % 40 == 0) {
+                player.displayClientMessage(Component.literal(
+                        "§c[红巨星拉奥耀斑预警] 日冕热浪即将席卷氪星！请进入坎多蓝盾穹顶或掩体"), true);
+            }
+            if (isKryptonFlareActive(level)) {
+                BlockPos eyePos = BlockPos.containing(player.getEyePosition());
+                boolean exposed = level.canSeeSky(eyePos)
+                        && !isInsideLifeSupportField(level, player.blockPosition())
+                        && !state.travelSphere();
+                if (exposed) {
+                    if (player.tickCount % 6 == 0) {
+                        level.sendParticles(ParticleTypes.FLAME,
+                                player.getX(), player.getY() + 1.5, player.getZ(),
+                                4, 2.0, 1.2, 2.0, 0.04);
+                    }
+                    if (!creativeLike && player.tickCount % 25 == 0) {
+                        if (transformed) {
+                            if (state.shieldTicks() <= 0 && !isFireResistantUltraForm(state) && state.energy() > 40) {
+                                state.setEnergy(state.energy() - 6);
+                                UltraNetwork.syncToTrackingAndSelf(player);
+                            }
+                        } else {
+                            player.hurt(level.damageSources().hotFloor(), 1.5f);
+                            player.displayClientMessage(Component.literal(
+                                    "§6[拉奥日冕热浪风暴] 1.65g 地表高温灼烧中！坎多水晶穹顶可完全免疫"), true);
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+            if (transformed && player.tickCount % 20 == 0 && state.energy() < UltraPlayerState.MAX_ENERGY) {
+                state.setEnergy(Math.min(UltraPlayerState.MAX_ENERGY, state.energy() + 3));
+                UltraNetwork.syncToTrackingAndSelf(player);
+            }
+            return;
+        }
+        if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) {
+            if (player.tickCount % 16 == 0) {
+                level.sendParticles(ParticleTypes.END_ROD,
+                        player.getX(), player.getY() + 1.6, player.getZ(),
+                        2, 3.0, 1.5, 3.0, 0.01);
+            }
+            if (transformed && player.tickCount % 30 == 0 && state.energy() < UltraPlayerState.MAX_ENERGY) {
+                state.setEnergy(Math.min(UltraPlayerState.MAX_ENERGY, state.energy() + 2));
+                UltraNetwork.syncToTrackingAndSelf(player);
+            }
+            return;
+        }
+        if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+            if (player.tickCount % 14 == 0) {
+                level.sendParticles(ParticleTypes.ASH,
+                        player.getX(), player.getY() + 1.8, player.getZ(),
+                        3, 3.0, 1.5, 3.0, 0.02);
+            }
+            if (!transformed && !creativeLike && !state.travelSphere()
+                    && !hasPersonalEnviroGear(player) && !isInsideLifeSupportField(level, player.blockPosition())) {
+                if (player.tickCount % 40 == 0) {
+                    player.hurt(level.damageSources().hotFloor(), 1.0f);
+                    player.displayClientMessage(Component.literal("§c[安培拉熔岩星灼热] 请保持移动或进入信标护盾"), true);
+                }
+            }
+            return;
+        }
+        if (dim.equals(UltraDimensions.PLANET_O50)) {
+            if (!transformed && !creativeLike && !state.travelSphere()
+                    && level.canSeeSky(BlockPos.containing(player.getEyePosition()))
+                    && !isInsideLifeSupportField(level, player.blockPosition())) {
+                player.setTicksFrozen(Math.min(player.getTicksRequiredToFreeze(), player.getTicksFrozen() + 1));
+            }
+            return;
+        }
+        if (dim.equals(UltraDimensions.MONSTER_GRAVEYARD)) {
+            if (player.tickCount % 18 == 0) {
+                level.sendParticles(ParticleTypes.ASH,
+                        player.getX(), player.getY() + 1.5, player.getZ(),
+                        3, 3.5, 1.5, 3.5, 0.01);
+            }
+            return;
+        }
+
+        if (!UltraDimensions.isSolarSystemDimension(dim)) return;
 
         // 1. EX-05 泰坦 1.45 atm 浓密氮气终端速度气动缓降（非超级红球俯冲时，任何下落自动受浓密大气托举缓冲）
         if (dim.equals(UltraDimensions.SOLAR_SATURN_TITAN) && !state.travelSphere() && !player.onGround()) {

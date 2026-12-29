@@ -660,7 +660,7 @@ public final class UltraTransformManager {
     public static void cycleSpaceSpeedGear(ServerPlayer player) {
         var state = player.getData(UltraAttachments.PLAYER_STATE);
         if (!state.isTransformed()) return;
-        int next = (state.spaceSpeedGear() % 3) + 1;
+        int next = (state.spaceSpeedGear() % 4) + 1;
         state.setSpaceSpeedGear(next);
         if (player.level().dimension().equals(UltraDimensions.DEEP_SPACE)) {
             state.setTravelSphere(true);
@@ -668,12 +668,15 @@ public final class UltraTransformManager {
         boolean inSpace = player.level().dimension().equals(UltraDimensions.DEEP_SPACE);
         String gearLabel = switch (next) {
             case 2 -> inSpace
-                    ? "§e2档 超音速红球推进 (7.20 b/t · 144m/s)"
+                    ? "§e2档 高速巡航红球 (12.00 b/t · 240m/s)"
                     : "§e2档 超音速红球推进 (3.20 b/t · 64m/s)";
             case 3 -> inSpace
-                    ? "§c★ 3档 跨宇宙超光速推进 (22.00 b/t · 440m/s)"
+                    ? "§63档 星际跃进红球 (40.00 b/t · 800m/s)"
                     : "§c★ 3档 大气破障极速红球 (7.50 b/t · 150m/s)";
-            default -> "§f1档 灵巧机动巡航 (2.4x)";
+            case 4 -> inSpace
+                    ? "§c★ 4档 跨星环折跃极速 (95.00 b/t · 1900m/s)"
+                    : "§c★ 4档 大气极限冲刺红球 (12.00 b/t · 240m/s)";
+            default -> "§f1档 灵巧机动巡航 (2.40 b/t · 48m/s)";
         };
         player.level().playSound(null, player.blockPosition(), ModSounds.RED_SPHERE_GEAR.get(), SoundSource.PLAYERS, 1.0f, 0.92f + next * 0.08f);
         player.displayClientMessage(Component.literal(gearLabel), true);

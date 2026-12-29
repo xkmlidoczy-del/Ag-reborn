@@ -1,0 +1,30 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.85,
+  "downfall": 0.35,
+  "effects": {
+    "fog_color": 4970400,
+    "sky_color": 3981480,
+    "water_color": 2348938,
+    "water_fog_color": 951112
+  },
+  "spawners": {
+    "monster": [
+      {
+        "type": "aca_ultraman:red_king",
+        "weight": 6,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "aca_ultraman:gomora",
+        "weight": 6,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

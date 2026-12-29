@@ -21,6 +21,14 @@ public final class UltraDimensions {
     public static final ResourceKey<Level> SOLAR_EUROPA = key("solar_europa");
     public static final ResourceKey<Level> SOLAR_SATURN_TITAN = key("solar_saturn_titan");
 
+    // V21.0 外环与破碎/特殊核心星球（6 颗，不含非星球 lly/露露耶）
+    public static final ResourceKey<Level> PLANET_NAMEK = key("planet_namek");
+    public static final ResourceKey<Level> PLANET_KRYPTON_DOOMSDAY = key("planet_krypton_doomsday");
+    public static final ResourceKey<Level> PLANET_PRISM_XMAS = key("planet_prism_xmas");
+    public static final ResourceKey<Level> PLANET_EMPERA_FORGE = key("planet_empera_forge");
+    public static final ResourceKey<Level> PLANET_L77 = key("planet_l77");
+    public static final ResourceKey<Level> PLANET_BABEL = key("planet_babel");
+
     public static final List<ResourceKey<Level>> SOLAR_SYSTEM_DIMENSIONS = List.of(
             SOLAR_MOON,
             SOLAR_VENUS,
@@ -29,10 +37,23 @@ public final class UltraDimensions {
             SOLAR_SATURN_TITAN
     );
 
+    public static final List<ResourceKey<Level>> ALL_NEW_COSMIC_DIMENSIONS = List.of(
+            PLANET_NAMEK,
+            PLANET_KRYPTON_DOOMSDAY,
+            PLANET_PRISM_XMAS,
+            PLANET_EMPERA_FORGE,
+            PLANET_L77,
+            PLANET_BABEL
+    );
+
     private UltraDimensions() {}
 
     public static boolean isSolarSystemDimension(ResourceKey<Level> dim) {
         return SOLAR_SYSTEM_DIMENSIONS.contains(dim);
+    }
+
+    public static boolean isNewCosmicDimension(ResourceKey<Level> dim) {
+        return ALL_NEW_COSMIC_DIMENSIONS.contains(dim);
     }
 
     private static ResourceKey<Level> key(String name) {

@@ -1,0 +1,12 @@
+{
+  "type": "aca_ultraman:planet_krypton_doomsday",
+  "generator": {
+    "type": "aca_ultraman:solar_planet",
+    "planet_kind": "krypton_doomsday",
+    "sea_level": 52,
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "aca_ultraman:krypton_doomsday_rift"
+    }
+  }
+}

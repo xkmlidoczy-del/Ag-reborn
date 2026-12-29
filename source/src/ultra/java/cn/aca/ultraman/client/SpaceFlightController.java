@@ -28,14 +28,23 @@ public final class SpaceFlightController {
     public static final double PLANET_RED_SPHERE_GEAR_1 = cn.aca.ultraman.world.SpaceTravelManager.PLANET_RED_SPHERE_GEAR_1;
     public static final double PLANET_RED_SPHERE_GEAR_2 = cn.aca.ultraman.world.SpaceTravelManager.PLANET_RED_SPHERE_GEAR_2;
     public static final double PLANET_RED_SPHERE_GEAR_3 = cn.aca.ultraman.world.SpaceTravelManager.PLANET_RED_SPHERE_GEAR_3;
+    public static final double PLANET_RED_SPHERE_GEAR_4 = cn.aca.ultraman.world.SpaceTravelManager.PLANET_RED_SPHERE_GEAR_4;
 
     public static final double SPACE_RED_SPHERE_GEAR_1 = cn.aca.ultraman.world.SpaceTravelManager.SPACE_RED_SPHERE_GEAR_1;
     public static final double SPACE_RED_SPHERE_GEAR_2 = cn.aca.ultraman.world.SpaceTravelManager.SPACE_RED_SPHERE_GEAR_2;
     public static final double SPACE_RED_SPHERE_GEAR_3 = cn.aca.ultraman.world.SpaceTravelManager.SPACE_RED_SPHERE_GEAR_3;
+    public static final double SPACE_RED_SPHERE_GEAR_4 = cn.aca.ultraman.world.SpaceTravelManager.SPACE_RED_SPHERE_GEAR_4;
+
+    public static final double APPROACH_DECEL_MARGIN = 350.0;
 
     private static boolean prevCtrlDown = false;
+    private static volatile boolean autoDecelerating = false;
 
     private SpaceFlightController() {}
+
+    public static boolean isAutoDecelerating() {
+        return autoDecelerating;
+    }
 
     public static double redSphereTargetSpeed(boolean inSpace, int gear) {
         return cn.aca.ultraman.world.SpaceTravelManager.redSphereTargetSpeed(inSpace, gear);
@@ -57,25 +66,42 @@ public final class SpaceFlightController {
         prevCtrlDown = ctrlDown;
 
         if (inSpace || redSphere) {
+            boolean brakingNearPlanet = false;
             if (mc.screen == null && mc.options.keyUp.isDown()) {
                 mc.player.getAbilities().flying = true;
                 int gear = state.spaceSpeedGear();
                 double speed = redSphereTargetSpeed(inSpace, gear);
+                if (inSpace && gear >= 3) {
+                    var nearest = cn.aca.ultraman.world.SpaceTravelManager.nearestPlanet(mc.player.position());
+                    if (nearest != null) {
+                        double edgeDist = mc.player.position().distanceTo(nearest.beaconPos()) - nearest.captureRadius();
+                        if (edgeDist <= APPROACH_DECEL_MARGIN) {
+                            double frac = Mth.clamp((edgeDist - 40.0) / (APPROACH_DECEL_MARGIN - 40.0), 0.25, 1.0);
+                            double softCap = Mth.lerp(frac, 12.0, speed);
+                            if (softCap < speed - 0.5) {
+                                speed = softCap;
+                                brakingNearPlanet = true;
+                            }
+                        }
+                    }
+                }
                 Vec3 look = mc.player.getLookAngle().normalize();
                 Vec3 targetVel = look.scale(speed);
-                double vertTrim = (gear >= 3) ? 0.65 : 0.38;
+                double vertTrim = (gear >= 4) ? 0.90 : (gear >= 3) ? 0.65 : 0.38;
                 if (mc.options.keyJump.isDown()) targetVel = targetVel.add(0, vertTrim, 0);
                 if (mc.options.keyShift.isDown()) targetVel = targetVel.subtract(0, vertTrim, 0);
-                double accelLerp = (gear >= 3) ? 0.42 : 0.36;
-                mc.player.setDeltaMovement(mc.player.getDeltaMovement().lerp(targetVel, accelLerp));
+                double accelLerp = (gear >= 4) ? 0.46 : (gear >= 3) ? 0.42 : 0.36;
+                mc.player.setDeltaMovement(mc.player.getDeltaMovement().lerp(targetVel, brakingNearPlanet ? 0.52 : accelLerp));
             } else if (mc.player.getAbilities().flying) {
                 Vec3 damped = mc.player.getDeltaMovement().scale(0.86);
                 if (mc.screen == null && mc.options.keyJump.isDown()) damped = damped.add(0, 0.18, 0);
                 if (mc.screen == null && mc.options.keyShift.isDown()) damped = damped.subtract(0, 0.18, 0);
                 mc.player.setDeltaMovement(damped);
             }
+            autoDecelerating = brakingNearPlanet;
             return;
         }
+        autoDecelerating = false;
 
         if (mc.player.getAbilities().flying && !mc.player.onGround() && mc.screen == null) {
             UltraHeroSpec.UltraFormSpec form = state.activeForm();
@@ -105,13 +131,15 @@ public final class SpaceFlightController {
         if (player.level().dimension().equals(UltraDimensions.DEEP_SPACE) || state.travelSphere()) {
             float boost = switch (state.spaceSpeedGear()) {
                 case 2 -> 1.20f;
-                case 3 -> 1.44f;
+                case 3 -> 1.36f;
+                case 4 -> 1.48f;
                 default -> 1.08f;
             };
             if (state.warpChargeTicks() > 0) {
                 boost += 0.14f * (state.warpChargeTicks() / (float) UltraAttachments.UltraPlayerState.WARP_CHARGE_TICKS_REQUIRED);
             }
-            event.setNewFovModifier(event.getFovModifier() * boost);
+            boost = Math.min(1.52f, boost);
+            event.setNewFovModifier(Math.min(1.52f, event.getFovModifier() * boost));
         } else if (player.isSprinting() && player.onGround()) {
             event.setNewFovModifier(event.getFovModifier() * 1.10f);
         } else if (player.getY() >= 180.0 && player.getAbilities().flying) {

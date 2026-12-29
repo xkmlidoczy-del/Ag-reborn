@@ -1,0 +1,12 @@
+{
+  "type": "aca_ultraman:planet_babel",
+  "generator": {
+    "type": "aca_ultraman:solar_planet",
+    "planet_kind": "babel",
+    "sea_level": 63,
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "aca_ultraman:babel_mirror_saltflat"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "aca_ultraman:planet_namek",
+  "generator": {
+    "type": "aca_ultraman:solar_planet",
+    "planet_kind": "namek",
+    "sea_level": 62,
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "aca_ultraman:namek_shattered_emerald"
+    }
+  }
+}

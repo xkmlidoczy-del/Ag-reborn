@@ -32,9 +32,46 @@ public final class CosmicTransitionMath {
     public static final double COSMIC_CYCLE_SECONDS = 86_400.0;
     public static final double HANDOFF_REL_HEIGHT_RATIO = 0.45;
 
-    /** 深空木卫二旁伴生巨行星「木星」的世界坐标与半径（与欧罗巴保持安全轨道间距，形成木星系双天体景观） */
-    public static final Vec3 DEEP_SPACE_JUPITER_POS = new Vec3(1040.0, -95.0, 840.0);
+    /** 深空木卫二旁伴生巨行星「木星」的世界坐标与半径（与新欧罗巴保持 ~429m 安全双星轨道间距） */
+    public static final Vec3 DEEP_SPACE_JUPITER_POS = new Vec3(1520.0, -110.0, 1180.0);
     public static final double DEEP_SPACE_JUPITER_RADIUS = 205.0;
+
+    /** 深空破碎末日氪星旁伴生红巨星「拉奥（Rao）」的世界坐标与半径（洛希极限压顶天幕） */
+    public static final Vec3 DEEP_SPACE_RAO_POS = new Vec3(3920.0, -185.0, -2790.0);
+    public static final double DEEP_SPACE_RAO_RADIUS = 310.0;
+
+    /**
+     * 破碎/裂壳星球共享渲染参数契约（供 SpecialPlanetRenderer 与 CosmicSkyRenderer 读取）。
+     */
+    public record ShatterSpec(
+            float shatterFactor,
+            float coreR,
+            float coreG,
+            float coreB,
+            int shardCount,
+            float ringGlowR,
+            float ringGlowG,
+            float ringGlowB
+    ) {
+        public static final ShatterSpec NONE = new ShatterSpec(0.0f, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0.0f);
+    }
+
+    public static ShatterSpec shatterSpecForPlanetId(String planetId) {
+        if (planetId == null) return ShatterSpec.NONE;
+        return switch (planetId) {
+            case "planet_krypton_doomsday" ->
+                    new ShatterSpec(0.85f, 1.00f, 0.42f, 0.14f, 30, 0.35f, 1.00f, 0.48f);
+            case "planet_namek" ->
+                    new ShatterSpec(0.65f, 0.96f, 0.88f, 0.32f, 22, 0.36f, 1.00f, 0.62f);
+            case "planet_empera_forge" ->
+                    new ShatterSpec(0.38f, 1.00f, 0.28f, 0.08f, 12, 1.00f, 0.72f, 0.22f);
+            case "monster_graveyard" ->
+                    new ShatterSpec(0.32f, 0.92f, 0.18f, 0.22f, 10, 0.95f, 0.30f, 0.24f);
+            case "planet_l77" ->
+                    new ShatterSpec(0.28f, 1.00f, 0.56f, 0.20f, 8, 1.00f, 0.70f, 0.30f);
+            default -> ShatterSpec.NONE;
+        };
+    }
 
     private static final Vector3f UNIVERSAL_SUN_DIR = new Vector3f(0.62f, 0.46f, -0.635f).normalize();
 
@@ -117,6 +154,53 @@ public final class CosmicTransitionMath {
                     0.28f, 0.04f, 0xFFF5C878, 1.25f)
     );
 
+    private static final List<CompanionCelestialSpec> KRYPTON_COMPANIONS = List.of(
+            new CompanionCelestialSpec(
+                    "companion_rao", "红巨星 · 拉奥（洛希极限压顶）",
+                    new Vector3f(0.32f, 0.906f, -0.28f).normalize(),
+                    210.0f, 64.0f, 8.0f, RingStyle.NONE,
+                    0.18f, 0.0f, 0xFFFF4A24, 0.85f)
+    );
+
+    private static final List<CompanionCelestialSpec> NAMEK_COMPANIONS = List.of(
+            new CompanionCelestialSpec(
+                    "companion_io", "那美克恒星 · 曜一",
+                    new Vector3f(0.45f, 0.82f, -0.35f).normalize(),
+                    235.0f, 12.0f, 0.0f, RingStyle.NONE,
+                    0.05f, 0.0f, 0xFFFFF0A0, 1.1f),
+            new CompanionCelestialSpec(
+                    "companion_io", "那美克恒星 · 曜二",
+                    new Vector3f(-0.62f, 0.61f, 0.49f).normalize(),
+                    245.0f, 9.5f, 0.0f, RingStyle.NONE,
+                    0.05f, 0.0f, 0xFFDFFFA8, 1.4f),
+            new CompanionCelestialSpec(
+                    "companion_io", "那美克恒星 · 曜三",
+                    new Vector3f(0.24f, 0.74f, 0.63f).normalize(),
+                    240.0f, 8.0f, 0.0f, RingStyle.NONE,
+                    0.05f, 0.0f, 0xFFA8FFD8, 1.7f)
+    );
+
+    private static final List<CompanionCelestialSpec> L77_COMPANIONS = List.of(
+            new CompanionCelestialSpec(
+                    "companion_rao", "狮子座主星 · 赤日",
+                    new Vector3f(0.58f, 0.48f, -0.66f).normalize(),
+                    230.0f, 21.0f, 4.0f, RingStyle.NONE,
+                    0.12f, 0.0f, 0xFFFF6830, 1.0f),
+            new CompanionCelestialSpec(
+                    "companion_io", "狮子座伴星 · 琥日",
+                    new Vector3f(0.42f, 0.56f, -0.71f).normalize(),
+                    240.0f, 12.0f, 0.0f, RingStyle.NONE,
+                    0.05f, 0.0f, 0xFFFFC966, 1.6f)
+    );
+
+    private static final List<CompanionCelestialSpec> EMPERA_COMPANIONS = List.of(
+            new CompanionCelestialSpec(
+                    "companion_rao", "安培拉黑日 · 金环日冕",
+                    new Vector3f(-0.35f, 0.78f, -0.52f).normalize(),
+                    225.0f, 24.0f, 15.0f, RingStyle.STANDARD,
+                    0.0f, 0.0f, 0xFFFFA828, 0.65f)
+    );
+
     // ==================== AUD-01: 多人联机客户端权威宇宙时钟锚点状态 ====================
     private static volatile boolean hasClientClockAnchor = false;
     private static volatile long clientAnchorOverworldTicks = 0L;
@@ -133,6 +217,10 @@ public final class CosmicTransitionMath {
         if (dim.equals(UltraDimensions.SOLAR_MARS)) return MARS_COMPANIONS;
         if (dim.equals(UltraDimensions.SOLAR_EUROPA)) return EUROPA_COMPANIONS;
         if (dim.equals(UltraDimensions.SOLAR_SATURN_TITAN)) return TITAN_COMPANIONS;
+        if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) return KRYPTON_COMPANIONS;
+        if (dim.equals(UltraDimensions.PLANET_NAMEK)) return NAMEK_COMPANIONS;
+        if (dim.equals(UltraDimensions.PLANET_L77)) return L77_COMPANIONS;
+        if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) return EMPERA_COMPANIONS;
         return List.of();
     }
 
@@ -153,6 +241,25 @@ public final class CosmicTransitionMath {
             if (dim.equals(UltraDimensions.SOLAR_VENUS) || dim.equals(UltraDimensions.SOLAR_SATURN_TITAN)) {
                 if (cameraY <= 228.0) return 0.0f;
                 return smoothstep(228.0, 442.0, cameraY);
+            }
+            if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+                // 破碎末日氪星大气已严重剥离，地表即可窥见拉奥红巨星与裂穹星海
+                return Mth.lerp(spaceFactor(cameraY, false), 0.52f, 1.0f);
+            }
+            if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+                // 三恒星永昼薄层翡翠大气
+                return Mth.lerp(spaceFactor(cameraY, false), 0.18f, 1.0f);
+            }
+            if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS) || dim.equals(UltraDimensions.PLANET_BABEL)) {
+                // 晶澈高透光大气
+                return Mth.lerp(spaceFactor(cameraY, false), 0.30f, 1.0f);
+            }
+            if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+                // 火山烟尘遮蔽，抬升后显露黑日金环与深空
+                return Mth.lerp(spaceFactor(cameraY, false), 0.24f, 1.0f);
+            }
+            if (dim.equals(UltraDimensions.PLANET_L77)) {
+                return Mth.lerp(spaceFactor(cameraY, false), 0.22f, 1.0f);
             }
         }
         return spaceFactor(cameraY, false);

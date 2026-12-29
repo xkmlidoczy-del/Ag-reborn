@@ -131,6 +131,18 @@ public final class PlanetLandmarkPlacer {
             buildEuropaIceStationAndDiveShaft(level, center);
         } else if (dim.equals(UltraDimensions.SOLAR_SATURN_TITAN)) {
             buildTitanHydrocarbonOutpost(level, center);
+        } else if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+            buildNamekShatteredSanctuary(level, center);
+        } else if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            buildKryptonKandorDome(level, center);
+        } else if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) {
+            buildPrismRefractionAltar(level, center);
+        } else if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+            buildEmperaDarkThrone(level, center);
+        } else if (dim.equals(UltraDimensions.PLANET_L77)) {
+            buildL77LeoRuins(level, center);
+        } else if (dim.equals(UltraDimensions.PLANET_BABEL)) {
+            buildBabelNoaMonolith(level, center);
         } else if (dim.equals(Level.OVERWORLD)) {
             buildAltarPedestal(level, center.offset(4, 0, 4), Blocks.QUARTZ_PILLAR, ModBlocks.OVERWORLD_ALTAR.get());
         }
@@ -332,6 +344,163 @@ public final class PlanetLandmarkPlacer {
                 setSafeLandmarkBlock(level, towerBase.above(y), tb);
             }
             setSafeLandmarkBlock(level, towerBase.above(10), Blocks.LIGHTNING_ROD);
+        }
+    }
+
+    // ==================== 六大远星/破碎星球标志性地标 ====================
+
+    /**
+     * 碎裂那美克星：露天巨人停机坪 + 北侧「裂穹圣台」（翡翠圆台 + 三恒星光球柱 + 维生信标）
+     */
+    private static void buildNamekShatteredSanctuary(ServerLevel level, BlockPos c) {
+        buildBasePad(level, c, 7, Blocks.CALCITE, Blocks.EMERALD_BLOCK);
+        setSafeLandmarkBlock(level, c, Blocks.VERDANT_FROGLIGHT);
+
+        BlockPos shrine = c.offset(0, 0, -14);
+        buildGeodesicGlassDome(level, shrine, 7, Blocks.MOSS_BLOCK, Blocks.PRISMARINE_BRICKS, Blocks.LIME_STAINED_GLASS);
+        setSafeLandmarkBlock(level, shrine.above(), ModBlocks.SOLAR_LIFE_SUPPORT_BEACON.get());
+        // 三恒星永昼纪念光球柱
+        int[][] sunPillars = {{-8, -12}, {8, -12}, {0, -22}};
+        for (int[] p : sunPillars) {
+            for (int y = 0; y <= 8; y++) {
+                setSafeLandmarkBlock(level, c.offset(p[0], y, p[1]), Blocks.QUARTZ_PILLAR);
+            }
+            setSafeLandmarkBlock(level, c.offset(p[0], 9, p[1]), Blocks.VERDANT_FROGLIGHT);
+        }
+        // 阿吉萨树丛
+        for (int[] t : new int[][]{{-10, -2}, {10, -2}}) {
+            for (int y = 1; y <= 5; y++) setSafeLandmarkBlock(level, c.offset(t[0], y, t[1]), Blocks.BIRCH_LOG);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.abs(dx) + Math.abs(dz) <= 3) {
+                        setSafeLandmarkBlock(level, c.offset(t[0] + dx, 6, t[1] + dz), Blocks.WARPED_WART_BLOCK);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 破碎末日氪星：黑曜石金边停机坪 + 北侧「坎多蓝盾水晶档案馆穹顶」（免疫 90s 拉奥耀斑热浪风暴！）
+     */
+    private static void buildKryptonKandorDome(ServerLevel level, BlockPos c) {
+        buildBasePad(level, c, 7, Blocks.POLISHED_BLACKSTONE, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, c, Blocks.OCHRE_FROGLIGHT);
+
+        BlockPos dome = c.offset(0, 0, -15);
+        buildGeodesicGlassDome(level, dome, 9, Blocks.CALCITE, Blocks.QUARTZ_PILLAR, Blocks.LIGHT_BLUE_STAINED_GLASS);
+        setSafeLandmarkBlock(level, dome.above(), ModBlocks.SOLAR_LIFE_SUPPORT_BEACON.get());
+        // 档案馆内部白晶尖塔与绿氪石隔离展柱
+        for (int[] sp : new int[][]{{-4, -2}, {4, -2}, {-3, 3}, {3, 3}}) {
+            for (int y = 1; y <= 5; y++) {
+                setSafeLandmarkBlock(level, dome.offset(sp[0], y, sp[1]),
+                        y == 5 ? Blocks.SEA_LANTERN : Blocks.QUARTZ_PILLAR);
+            }
+        }
+        setSafeLandmarkBlock(level, dome.offset(0, 1, -4), Blocks.EMERALD_BLOCK);
+        setSafeLandmarkBlock(level, dome.offset(0, 2, -4), Blocks.LIME_STAINED_GLASS);
+        // 栈桥
+        for (int dz = -7; dz >= -8; dz--) {
+            for (int dx = -1; dx <= 1; dx++) {
+                setSafeLandmarkBlock(level, c.offset(dx, 0, dz), Blocks.GOLD_BLOCK);
+            }
+        }
+    }
+
+    /**
+     * 棱镜水晶星：石英紫晶镜面停机坪 + 北侧「折射晶坛」
+     */
+    private static void buildPrismRefractionAltar(ServerLevel level, BlockPos c) {
+        buildBasePad(level, c, 7, Blocks.CALCITE, Blocks.AMETHYST_BLOCK);
+        setSafeLandmarkBlock(level, c, Blocks.SEA_LANTERN);
+
+        BlockPos altar = c.offset(0, 0, -14);
+        buildGeodesicGlassDome(level, altar, 6, Blocks.WHITE_CONCRETE, Blocks.AMETHYST_BLOCK, Blocks.CYAN_STAINED_GLASS);
+        setSafeLandmarkBlock(level, altar.above(), ModBlocks.SOLAR_LIFE_SUPPORT_BEACON.get());
+        Block[] rainbow = {Blocks.MAGENTA_STAINED_GLASS, Blocks.CYAN_STAINED_GLASS, Blocks.YELLOW_STAINED_GLASS, Blocks.LIME_STAINED_GLASS};
+        for (int i = 0; i < 4; i++) {
+            double ang = i * Math.PI * 0.5 + Math.PI * 0.25;
+            int px = (int) Math.round(Math.cos(ang) * 8);
+            int pz = (int) Math.round(Math.sin(ang) * 8);
+            for (int y = 1; y <= 10; y++) {
+                setSafeLandmarkBlock(level, altar.offset(px, y, pz), y == 10 ? Blocks.SEA_LANTERN : rainbow[i]);
+            }
+        }
+    }
+
+    /**
+     * 安培拉熔岩星：黑曜石金边停机坪 + 北侧「安培拉黑铁王座」
+     */
+    private static void buildEmperaDarkThrone(ServerLevel level, BlockPos c) {
+        buildBasePad(level, c, 7, Blocks.POLISHED_BLACKSTONE, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, c, Blocks.SHROOMLIGHT);
+
+        BlockPos throne = c.offset(0, 0, -14);
+        buildBasePad(level, throne, 5, Blocks.OBSIDIAN, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, throne.above(), ModBlocks.SOLAR_LIFE_SUPPORT_BEACON.get());
+        for (int side : new int[]{-5, 5}) {
+            for (int y = 1; y <= 14; y++) {
+                setSafeLandmarkBlock(level, throne.offset(side, y, -4),
+                        (y % 4 == 0) ? Blocks.GOLD_BLOCK : Blocks.OBSIDIAN);
+            }
+            setSafeLandmarkBlock(level, throne.offset(side, 15, -4), Blocks.SHROOMLIGHT);
+        }
+        // 黑日日冕金环
+        for (int a = 0; a < 16; a++) {
+            double ang = a * Math.PI * 2.0 / 16.0;
+            int rx = (int) Math.round(Math.cos(ang) * 4);
+            int ry = (int) Math.round(Math.sin(ang) * 4) + 10;
+            setSafeLandmarkBlock(level, throne.offset(rx, ry, -5), Blocks.GOLD_BLOCK);
+        }
+    }
+
+    /**
+     * 狮子座 L77 星：赤砂金边停机坪 + 北侧「狮子座残垣王庭」
+     */
+    private static void buildL77LeoRuins(ServerLevel level, BlockPos c) {
+        buildBasePad(level, c, 7, Blocks.CUT_RED_SANDSTONE, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, c, Blocks.OCHRE_FROGLIGHT);
+
+        BlockPos court = c.offset(0, 0, -14);
+        buildBasePad(level, court, 6, Blocks.RED_SANDSTONE, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, court.above(), ModBlocks.SOLAR_LIFE_SUPPORT_BEACON.get());
+        int[][] cols = {{-5, -4, 9}, {5, -4, 6}, {-5, 3, 5}, {5, 3, 8}};
+        for (int[] col : cols) {
+            for (int y = 1; y <= col[2]; y++) {
+                setSafeLandmarkBlock(level, court.offset(col[0], y, col[1]),
+                        (y == col[2]) ? Blocks.SHROOMLIGHT : Blocks.QUARTZ_PILLAR);
+            }
+        }
+    }
+
+    /**
+     * 行星巴贝尔：银白镜面停机坪 + 北侧「巴贝尔诺亚石碑」
+     */
+    private static void buildBabelNoaMonolith(ServerLevel level, BlockPos c) {
+        buildBasePad(level, c, 7, Blocks.WHITE_CONCRETE, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, c, Blocks.SEA_LANTERN);
+
+        BlockPos mono = c.offset(0, 0, -15);
+        buildBasePad(level, mono, 5, Blocks.SMOOTH_QUARTZ, Blocks.GOLD_BLOCK);
+        setSafeLandmarkBlock(level, mono.offset(0, 1, 3), ModBlocks.SOLAR_LIFE_SUPPORT_BEACON.get());
+        for (int y = 1; y <= 22; y++) {
+            int r = y < 4 ? 2 : (y < 16 ? 1 : 0);
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    Block b = (y >= 18 || (y % 5 == 0 && Math.abs(dx) + Math.abs(dz) == r))
+                            ? Blocks.GOLD_BLOCK
+                            : Blocks.SMOOTH_QUARTZ;
+                    setSafeLandmarkBlock(level, mono.offset(dx, y, dz), b);
+                }
+            }
+        }
+        // 诺亚悬浮金环
+        for (int a = 0; a < 16; a++) {
+            double ang = a * Math.PI * 2.0 / 16.0;
+            int rx = (int) Math.round(Math.cos(ang) * 5);
+            int ry = (int) Math.round(Math.sin(ang) * 5) + 15;
+            setSafeLandmarkBlock(level, mono.offset(rx, ry, -2),
+                    (a % 2 == 0) ? Blocks.SEA_LANTERN : Blocks.GOLD_BLOCK);
         }
     }
 

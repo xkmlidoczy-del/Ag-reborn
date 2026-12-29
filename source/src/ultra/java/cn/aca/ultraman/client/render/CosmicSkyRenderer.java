@@ -162,7 +162,7 @@ public final class CosmicSkyRenderer {
         float eclipseTransmittance = computeSolarEclipseTransmittance(level, camPos, sunDir, isDeepSpace);
         renderPrimarySunCorona(modelViewMatrix, cosmicProj, camera, dim, sunDir, timeSec, spaceFactor, overlayAlpha, eclipseTransmittance);
 
-        // === 4. 深空 10 大行星 + 木星伴星系统 / 或行星地表仰望伴星天幕（月球地出、木卫二巨木星、泰坦带环巨土星、火星双卫） ===
+        // === 4. 深空 16 大行星 + 木星/拉奥伴星系统 + 洛希极限吸积流 / 或行星地表特殊与伴星天幕 ===
         RenderSystem.enableCull();
         if (isDeepSpace) {
             renderDeepSpacePlanets(modelViewMatrix, cosmicProj, camPos, sunDir, timeSec);
@@ -200,6 +200,24 @@ public final class CosmicSkyRenderer {
         if (dim.equals(UltraDimensions.SOLAR_SATURN_TITAN)) {
             return new Vec3(0.56, 0.32, 0.09);
         }
+        if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+            return new Vec3(0.14, 0.56, 0.44);
+        }
+        if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            return new Vec3(0.46, 0.12, 0.08);
+        }
+        if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) {
+            return new Vec3(0.18, 0.14, 0.38);
+        }
+        if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+            return new Vec3(0.08, 0.03, 0.05);
+        }
+        if (dim.equals(UltraDimensions.PLANET_L77)) {
+            return new Vec3(0.58, 0.24, 0.12);
+        }
+        if (dim.equals(UltraDimensions.PLANET_BABEL)) {
+            return new Vec3(0.68, 0.72, 0.80);
+        }
         return rgbToVec3(localPlanet.primaryColor(), 0.42f);
     }
 
@@ -225,6 +243,24 @@ public final class CosmicSkyRenderer {
         if (dim.equals(UltraDimensions.SOLAR_SATURN_TITAN)) {
             return new Vec3(0.88, 0.54, 0.18);
         }
+        if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+            return new Vec3(0.38, 0.82, 0.64);
+        }
+        if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            return new Vec3(0.86, 0.28, 0.12);
+        }
+        if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) {
+            return new Vec3(0.56, 0.44, 0.86);
+        }
+        if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+            return new Vec3(0.48, 0.14, 0.06);
+        }
+        if (dim.equals(UltraDimensions.PLANET_L77)) {
+            return new Vec3(0.92, 0.48, 0.22);
+        }
+        if (dim.equals(UltraDimensions.PLANET_BABEL)) {
+            return new Vec3(0.92, 0.90, 0.84);
+        }
         return rgbToVec3(localPlanet.glowColor(), 0.68f);
     }
 
@@ -238,6 +274,8 @@ public final class CosmicSkyRenderer {
             }
             transmit = Math.min(transmit, evalDeepSpaceBodyEclipse(
                     CosmicTransitionMath.DEEP_SPACE_JUPITER_POS, CosmicTransitionMath.DEEP_SPACE_JUPITER_RADIUS, camPos, sunDir));
+            transmit = Math.min(transmit, evalDeepSpaceBodyEclipse(
+                    CosmicTransitionMath.DEEP_SPACE_RAO_POS, CosmicTransitionMath.DEEP_SPACE_RAO_RADIUS, camPos, sunDir));
         } else {
             for (CompanionCelestialSpec comp : CosmicTransitionMath.companionsForDimension(level.dimension())) {
                 Vector3f relComp = new Vector3f(comp.skyDirection()).mul(comp.renderDistance());
@@ -313,6 +351,21 @@ public final class CosmicSkyRenderer {
             // 土星轨道 9.5 AU 琥珀霾漫射远日
             sizeScale = 0.42f;
             r = 255; g = 198; b = 122;
+        } else if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            sizeScale = 0.68f;
+            r = 255; g = 112; b = 56;
+        } else if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+            sizeScale = 0.85f;
+            r = 212; g = 255; b = 228;
+        } else if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+            sizeScale = 0.42f;
+            r = 255; g = 148; b = 46;
+        } else if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) {
+            sizeScale = 0.90f;
+            r = 242; g = 228; b = 255;
+        } else if (dim.equals(UltraDimensions.PLANET_BABEL)) {
+            sizeScale = 0.96f;
+            r = 255; g = 248; b = 224;
         }
 
         float dist = 138.0f;
@@ -368,13 +421,22 @@ public final class CosmicSkyRenderer {
 
         for (CompanionCelestialSpec comp : companions) {
             Vector3f relCenter = new Vector3f(comp.skyDirection()).mul(comp.renderDistance());
-            drawCustomShaderBody(
-                    modelViewMat, cosmicProj,
-                    comp.textureId(), comp.glowColor(),
-                    comp.axialTiltDeg(), comp.ringStyle(),
-                    comp.cloudStrength(), comp.oceanSpecStrength(),
-                    relCenter, comp.renderRadius(),
-                    compAlpha, sunDir, timeSec * comp.spinSpeedMultiplier()
+            boolean isBlackSun = dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)
+                    && comp.zhName() != null && comp.zhName().contains("黑日");
+            if (!isBlackSun) {
+                drawCustomShaderBody(
+                        modelViewMat, cosmicProj,
+                        comp.textureId(), comp.glowColor(),
+                        comp.axialTiltDeg(), comp.ringStyle(),
+                        comp.cloudStrength(), comp.oceanSpecStrength(),
+                        relCenter, comp.renderRadius(),
+                        compAlpha, sunDir, timeSec * comp.spinSpeedMultiplier()
+                );
+            }
+            SpecialPlanetRenderer.renderSurfaceCompanionOverlay(
+                    modelViewMat, cosmicProj, dim,
+                    relCenter, comp.skyDirection(), comp.renderRadius(),
+                    comp.glowColor(), comp.zhName(), compAlpha, timeSec
             );
         }
     }
@@ -409,6 +471,12 @@ public final class CosmicSkyRenderer {
                 CosmicTransitionMath.DEEP_SPACE_JUPITER_POS,
                 CosmicTransitionMath.DEEP_SPACE_JUPITER_RADIUS,
                 3.1f, RingStyle.NONE, 0.35f, 0.05f, false));
+        // 在末日氪星近邻同步渲染洛希极限伴星红巨星「拉奥」（沸腾暗红超巨星 + 脉冲日冕）
+        bodies.add(new DeepRenderBody(
+                "companion_rao", 0xFFFF5A28,
+                CosmicTransitionMath.DEEP_SPACE_RAO_POS,
+                CosmicTransitionMath.DEEP_SPACE_RAO_RADIUS,
+                8.5f, RingStyle.NONE, 0.08f, 0.0f, false));
 
         bodies.sort(Comparator.comparingDouble((DeepRenderBody b) -> b.worldPos().distanceToSqr(camPos)).reversed());
 
@@ -444,6 +512,12 @@ public final class CosmicSkyRenderer {
                     drawDistantPlanetStarPinpoint(modelViewMat, cosmicProj, relRenderCenter, body.glowColor(), beaconAlpha);
                 }
             }
+        }
+
+        // 洛希极限 3D 贝塞尔曲线吸积流：连接破碎末日氪星与红巨星拉奥
+        PlanetTarget krypton = SpaceTravelManager.findById("planet_krypton_doomsday");
+        if (krypton != null) {
+            SpecialPlanetRenderer.drawRaoAccretionStream(modelViewMat, cosmicProj, camPos, krypton, timeSec);
         }
     }
 
@@ -492,7 +566,16 @@ public final class CosmicSkyRenderer {
         float ar = ((glowColor >>> 16) & 0xFF) / 255.0f;
         float ag = ((glowColor >>> 8) & 0xFF) / 255.0f;
         float ab = (glowColor & 0xFF) / 255.0f;
-        float atmoAlpha = ("solar_moon".equals(texId) || "companion_mars_moon".equals(texId)) ? 0.06f : 1.0f;
+        float atmoAlpha = ("solar_moon".equals(texId) || "companion_mars_moon".equals(texId)) ? 0.06f
+                : ("companion_rao".equals(texId) ? 1.25f : 1.0f);
+
+        CosmicTransitionMath.ShatterSpec shatterSpec = CosmicTransitionMath.shatterSpecForPlanetId(texId);
+        float shatterFactor = shatterSpec != null ? shatterSpec.shatterFactor() : 0.0f;
+        float coreR = shatterSpec != null ? shatterSpec.coreR() : 1.0f;
+        float coreG = shatterSpec != null ? shatterSpec.coreG() : 0.55f;
+        float coreB = shatterSpec != null ? shatterSpec.coreB() : 0.16f;
+        float shatterSeed = SpecialPlanetRenderer.shaderSeedForPlanet(texId);
+        float crackScale = SpecialPlanetRenderer.crackScaleForPlanet(texId);
 
         float spinRad = CosmicTransitionMath.planetSpinRadians(timeSec);
         float tiltRad = (float) Math.toRadians(axialTiltDeg);
@@ -522,6 +605,8 @@ public final class CosmicSkyRenderer {
         shader.safeGetUniform("PlanetCenterRadius").set(relCenter.x, relCenter.y, relCenter.z, radius);
         shader.safeGetUniform("PlanetParams").set(timeSec, cloudStrength, oceanSpecStrength, 0.0f);
         shader.safeGetUniform("PlanetSpin").set(spinRad, tiltRad, alphaFade, 0.0f);
+        shader.safeGetUniform("ShatterParams").set(shatterFactor, timeSec, shatterSeed, crackScale);
+        shader.safeGetUniform("CoreColor").set(coreR, coreG, coreB);
         sphere.drawWithShader(modelViewMat, cosmicProj, shader);
 
         // Pass 1: 外层 1.075x 背面大气边缘瑞利散射壳（无大气天体如月球/火卫仅保留极微边缘）
@@ -542,10 +627,17 @@ public final class CosmicSkyRenderer {
         GL11.glCullFace(GL11.GL_BACK);
         VertexBuffer.unbind();
 
-        // Pass 2: 真实 3D 深度遮挡 + 背阳圆柱本影切口行星光环（含土星三层卡西尼宽环系统！）
-        if (ringStyle != RingStyle.NONE) {
+        // Pass 2: 特殊光环由 SpecialPlanetRenderer 接管，常规带环星球保留原阴影环
+        boolean customSpecialRing = "planet_prism_xmas".equals(texId)
+                || "planet_empera_forge".equals(texId)
+                || "planet_babel".equals(texId);
+        if (ringStyle != RingStyle.NONE && !customSpecialRing) {
             drawDepthTestedPlanetaryRing(modelViewMat, cosmicProj, relCenter, radius, tiltRad, timeSec, glowColor, alphaFade, sunDir, ringStyle);
         }
+
+        // Pass 3: 破碎核心光晕、绕轨 3D 浮空碎裂陆块与特殊天体光环
+        SpecialPlanetRenderer.drawSpecialAttachments(
+                modelViewMat, cosmicProj, texId, relCenter, radius, tiltRad, alphaFade, sunDir, timeSec);
 
         RenderSystem.depthMask(true);
         RenderSystem.defaultBlendFunc();
@@ -919,7 +1011,17 @@ public final class CosmicSkyRenderer {
             pose.scale(0.085f, -0.085f, 0.085f);
 
             int surfaceDist = Math.max(0, (int) Math.round(dist - p.planetRadius()));
-            String text = String.format("◇ %s [%.2fg] (%dm)", p.zhName(), p.gravityRatio(), surfaceDist);
+            String tag = switch (p.id()) {
+                case "planet_krypton_doomsday" -> " [破碎]";
+                case "planet_namek" -> " [破碎·三日]";
+                case "planet_empera_forge" -> " [破碎·黑日]";
+                case "planet_l77" -> " [破碎·双星]";
+                case "monster_graveyard" -> " [破碎]";
+                case "planet_prism_xmas" -> " [棱镜]";
+                case "planet_babel" -> " [高重]";
+                default -> "";
+            };
+            String text = String.format("◇ %s%s [%.2fg] (%dm)", p.zhName(), tag, p.gravityRatio(), surfaceDist);
             float x = -font.width(text) / 2.0f;
             font.drawInBatch(text, x, 0f, (p.glowColor() & 0xFFFFFF) | 0xFF000000, false,
                     pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0x55040814, LightTexture.FULL_BRIGHT);

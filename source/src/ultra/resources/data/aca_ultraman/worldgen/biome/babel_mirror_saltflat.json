@@ -1,0 +1,24 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.0,
+  "effects": {
+    "fog_color": 13556978,
+    "sky_color": 11849460,
+    "water_color": 9286368,
+    "water_fog_color": 3622508
+  },
+  "spawners": {
+    "monster": [
+      {
+        "type": "aca_ultraman:king_joe",
+        "weight": 6,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

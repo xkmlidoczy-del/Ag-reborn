@@ -52,28 +52,32 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class SpaceTravelManager {
     public static final int ORBITAL_REENTRY_MAX_SPAN = 1600;
     public static final float DEFAULT_GIANT_CLEARANCE_SCALE = 4.6f;
-    public static final double DEEP_SPACE_MAX_RADIUS = 5600.0;
+    public static final double DEEP_SPACE_MAX_RADIUS = 7200.0;
 
-    /** V19.0 跨宇宙超级红球三档推进目标速度（单位：blocks/tick；乘 20 即 m/s） */
-    public static final double PLANET_RED_SPHERE_GEAR_1 = 1.45; // 29 m/s
-    public static final double PLANET_RED_SPHERE_GEAR_2 = 3.20; // 64 m/s
-    public static final double PLANET_RED_SPHERE_GEAR_3 = 7.50; // 150 m/s (+95%)
+    /** V21.0 跨宇宙超级红球四档推进目标速度（单位：blocks/tick；乘 20 即 m/s） */
+    public static final double PLANET_RED_SPHERE_GEAR_1 = 1.45;  // 29 m/s
+    public static final double PLANET_RED_SPHERE_GEAR_2 = 3.20;  // 64 m/s
+    public static final double PLANET_RED_SPHERE_GEAR_3 = 7.50;  // 150 m/s
+    public static final double PLANET_RED_SPHERE_GEAR_4 = 12.00; // 240 m/s
 
-    public static final double SPACE_RED_SPHERE_GEAR_1 = 2.40;  // 48 m/s
-    public static final double SPACE_RED_SPHERE_GEAR_2 = 7.20;  // 144 m/s
-    public static final double SPACE_RED_SPHERE_GEAR_3 = 22.00; // 440 m/s (+110%)
+    public static final double SPACE_RED_SPHERE_GEAR_1 = 2.40;   // 48 m/s
+    public static final double SPACE_RED_SPHERE_GEAR_2 = 12.00;  // 240 m/s
+    public static final double SPACE_RED_SPHERE_GEAR_3 = 40.00;  // 800 m/s
+    public static final double SPACE_RED_SPHERE_GEAR_4 = 95.00;  // 1900 m/s
 
     public static double redSphereTargetSpeed(boolean inSpace, int gear) {
         if (inSpace) {
             return switch (gear) {
                 case 2 -> SPACE_RED_SPHERE_GEAR_2;
                 case 3 -> SPACE_RED_SPHERE_GEAR_3;
+                case 4 -> SPACE_RED_SPHERE_GEAR_4;
                 default -> SPACE_RED_SPHERE_GEAR_1;
             };
         }
         return switch (gear) {
             case 2 -> PLANET_RED_SPHERE_GEAR_2;
             case 3 -> PLANET_RED_SPHERE_GEAR_3;
+            case 4 -> PLANET_RED_SPHERE_GEAR_4;
             default -> PLANET_RED_SPHERE_GEAR_1;
         };
     }
@@ -119,39 +123,59 @@ public final class SpaceTravelManager {
     }
 
     public static final List<PlanetTarget> PLANETS = List.of(
-            // 0..4：既有地球与四大奥特星系主维度（保持原索引顺序兼容 [H] 星标切换）
+            // 0..4：既有地球与四大奥特星系主维度（中环 2543–2735m，保持原索引顺序兼容 [H] 星标切换）
             new PlanetTarget("overworld", "地球 · 主世界", Level.OVERWORLD,
                     new Vec3(0, 0, 0), 150.0, 195.0, 0xFF3E8CFF, 0xFF70B8FF,
                     23.4f, false, 1.00f, 0.95f, 0.0f, 1.00f),
             new PlanetTarget("land_of_light", "M78 星云 · 光之国", UltraDimensions.LAND_OF_LIGHT,
-                    new Vec3(1180, 140, 0), 185.0, 238.0, 0xFF2EFF9D, 0xFF66FFD1,
-                    14.0f, true, 0.36f, 0.45f, 1.0f, 1.00f),
+                    new Vec3(2480, 210, -520), 185.0, 238.0, 0xFF2EFF9D, 0xFF66FFD1,
+                    14.0f, true, 0.36f, 0.45f, 1.0f, 0.95f),
             new PlanetTarget("planet_u40", "U40 · 贤者之星", UltraDimensions.PLANET_U40,
-                    new Vec3(-240, 105, 1160), 155.0, 202.0, 0xFFFFC845, 0xFFFFDF85,
+                    new Vec3(-580, 175, 2560), 155.0, 202.0, 0xFFFFC845, 0xFFFFDF85,
                     18.0f, false, 0.68f, 0.60f, 2.0f, 1.00f),
             new PlanetTarget("planet_o50", "O-50 · 战士之巅", UltraDimensions.PLANET_O50,
-                    new Vec3(-1180, 195, -220), 165.0, 214.0, 0xFF66B8FF, 0xFFB8E4FF,
-                    26.0f, true, 0.55f, 0.08f, 3.0f, 1.00f),
+                    new Vec3(-2520, 310, -480), 165.0, 214.0, 0xFF66B8FF, 0xFFB8E4FF,
+                    26.0f, true, 0.55f, 0.08f, 3.0f, 1.10f),
             new PlanetTarget("monster_graveyard", "怪兽墓场", UltraDimensions.MONSTER_GRAVEYARD,
-                    new Vec3(220, -135, -1220), 172.0, 222.0, 0xFFD92B38, 0xFFFF5938,
-                    -19.0f, false, 0.25f, 0.15f, 4.0f, 1.00f),
+                    new Vec3(480, -260, -2680), 172.0, 222.0, 0xFFD92B38, 0xFFFF5938,
+                    -19.0f, false, 0.25f, 0.15f, 4.0f, 0.78f),
 
-            // 5..9：V18.2 第一环 · 太阳系近邻圈五大天体（EX-01 ~ EX-05）
+            // 5..9：第一环 · 太阳系近邻圈五大天体（地月 330m，太阳系内环 1015–1717m）
             new PlanetTarget("solar_moon", "月球 · 静海冰坑", UltraDimensions.SOLAR_MOON,
                     new Vec3(285, 62, -155), 52.0, 60.0, 0xFF9EA6B4, 0xFFD4DCE8,
                     6.7f, false, 0.00f, 0.00f, 5.0f, 0.16f),
             new PlanetTarget("solar_venus", "金星 · 硫酸浮空带", UltraDimensions.SOLAR_VENUS,
-                    new Vec3(460, 148, -390), 138.0, 182.0, 0xFFE6B84C, 0xFFFFDF7A,
+                    new Vec3(780, 195, -620), 138.0, 182.0, 0xFFE6B84C, 0xFFFFDF7A,
                     -2.6f, false, 1.35f, 0.05f, 6.0f, 0.90f),
             new PlanetTarget("solar_mars", "火星 · 水手号赤峡", UltraDimensions.SOLAR_MARS,
-                    new Vec3(-485, 45, 325), 98.0, 126.0, 0xFFD85A34, 0xFF7CB4FF,
+                    new Vec3(-840, 75, 560), 98.0, 126.0, 0xFFD85A34, 0xFF7CB4FF,
                     25.2f, false, 0.22f, 0.04f, 7.0f, 0.38f),
             new PlanetTarget("solar_europa", "木卫二 · 冰壳暗海", UltraDimensions.SOLAR_EUROPA,
-                    new Vec3(710, -115, 580), 82.0, 102.0, 0xFF9ED4F5, 0xFF5CE1FF,
+                    new Vec3(1180, -145, 920), 82.0, 102.0, 0xFF9ED4F5, 0xFF5CE1FF,
                     3.1f, false, 0.06f, 0.10f, 8.0f, 0.13f),
             new PlanetTarget("solar_saturn_titan", "土星环与泰坦星", UltraDimensions.SOLAR_SATURN_TITAN,
-                    new Vec3(-820, -88, -640), 215.0, 278.0, 0xFFE5A952, 0xFFF5C878,
-                    26.7f, true, 1.15f, 0.32f, 9.0f, 0.14f)
+                    new Vec3(-1360, -125, -1040), 215.0, 278.0, 0xFFE5A952, 0xFFF5C878,
+                    26.7f, true, 1.15f, 0.32f, 9.0f, 0.14f),
+
+            // 10..15：V21.0 第三环 · 远星与破碎特殊星球（3097–4267m，不含非星球 lly/露露耶）
+            new PlanetTarget("planet_namek", "碎裂那美克星", UltraDimensions.PLANET_NAMEK,
+                    new Vec3(-2950, 320, 2150), 182.0, 240.0, 0xFF2ED97A, 0xFFF5E65B,
+                    12.5f, false, 0.42f, 0.65f, 10.0f, 1.00f),
+            new PlanetTarget("planet_krypton_doomsday", "破碎末日氪星", UltraDimensions.PLANET_KRYPTON_DOOMSDAY,
+                    new Vec3(3450, -240, -2500), 174.0, 235.0, 0xFFD93B1F, 0xFF56FF88,
+                    -16.0f, false, 0.18f, 0.08f, 11.0f, 1.65f),
+            new PlanetTarget("planet_prism_xmas", "棱镜水晶星", UltraDimensions.PLANET_PRISM_XMAS,
+                    new Vec3(2450, 410, 1850), 152.0, 205.0, 0xFFB87AFF, 0xFF8CFFE8,
+                    19.0f, true, 0.25f, 0.85f, 12.0f, 0.92f),
+            new PlanetTarget("planet_empera_forge", "安培拉熔岩星", UltraDimensions.PLANET_EMPERA_FORGE,
+                    new Vec3(-2150, -420, -3100), 186.0, 245.0, 0xFF3A1A1A, 0xFFFF9A2E,
+                    -8.5f, true, 0.30f, 0.22f, 13.0f, 1.22f),
+            new PlanetTarget("planet_l77", "狮子座 L77 星", UltraDimensions.PLANET_L77,
+                    new Vec3(3150, 160, 450), 156.0, 206.0, 0xFFE66B2C, 0xFFFFB85C,
+                    22.0f, false, 0.35f, 0.18f, 14.0f, 1.05f),
+            new PlanetTarget("planet_babel", "行星巴贝尔", UltraDimensions.PLANET_BABEL,
+                    new Vec3(0, 520, -4150), 194.0, 254.0, 0xFFD8E4F2, 0xFFFFDF8A,
+                    5.0f, true, 0.20f, 0.92f, 15.0f, 1.80f)
     );
 
     /** 记录刚跨宇宙俯冲再入、尚未触地展开英雄姿态的赤红流星红球玩家 */
@@ -439,6 +463,12 @@ public final class SpaceTravelManager {
         Vec3 curPos = player.position();
         Vec3 prevPos = PREV_DEEP_SPACE_POS.put(player.getUUID(), curPos);
 
+        double currentSpeed = Math.max(
+                redSphereTargetSpeed(true, state.spaceSpeedGear()),
+                prevPos != null ? curPos.distanceTo(prevPos) : 0.0
+        );
+        double prewarmMargin = Math.max(CosmicTransitionMath.PREWARM_CAPTURE_SHELL_MARGIN, currentSpeed * 20.0);
+
         for (PlanetTarget target : PLANETS) {
             double sweptDist = segmentToPointDistance(prevPos, curPos, target.beaconPos());
             if (sweptDist <= target.captureRadius()) {
@@ -446,7 +476,7 @@ public final class SpaceTravelManager {
                 landOnPlanetAsRedMeteor(player, state, target, false);
                 return;
             }
-            if (sweptDist <= target.captureRadius() + CosmicTransitionMath.PREWARM_CAPTURE_SHELL_MARGIN && player.server != null) {
+            if (sweptDist <= target.captureRadius() + prewarmMargin && player.server != null) {
                 ServerLevel destLevel = player.server.getLevel(target.dimension());
                 if (destLevel != null) {
                     BlockPos predictedPlanar = predictOrbitalReentryPlanarPos(player, state, target);
@@ -507,7 +537,7 @@ public final class SpaceTravelManager {
         player.getAbilities().flying = true;
         if (player.connection != null) player.onUpdateAbilities();
         player.level().playSound(null, player.blockPosition(), ModSounds.COSMIC_WARP_WHOOSH.get(), SoundSource.PLAYERS, 0.95f, 1.0f);
-        player.displayClientMessage(Component.literal("§c★ 超级红球已冲入宇宙深空！§7[Ctrl] 切1/2/3档 | [H] 锁星标 | [Shift+H] 跨宇宙折跃"), true);
+        player.displayClientMessage(Component.literal("§c★ 超级红球已冲入宇宙深空！§7[Ctrl] 切1/2/3/4档 | [H] 锁星标 | [Shift+H] 跨宇宙折跃"), true);
         UltraNetwork.syncToTrackingAndSelf(player);
         UltraNetwork.syncCosmicClockToPlayer(player);
     }

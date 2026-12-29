@@ -121,19 +121,29 @@ public class UltraHudOverlay implements LayeredDraw.Layer {
 
         boolean inSpace = dim.equals(UltraDimensions.DEEP_SPACE);
         if (inSpace || state.travelSphere()) {
-            String gearName = switch (state.spaceSpeedGear()) {
-                case 2 -> inSpace ? "§c2档 超音速红球 (144m/s)" : "§c2档 超音速红球 (64m/s)";
-                case 3 -> inSpace ? "§6★ 3档 跨宇宙超光速红球 (440m/s)" : "§6★ 3档 大气破障极速红球 (150m/s)";
-                default -> inSpace ? "§f1档 深空巡航红球 (48m/s)" : "§f1档 巡航红球 (29m/s)";
+            int gear = Math.max(1, Math.min(4, state.spaceSpeedGear()));
+            int speedMs = (int) Math.round(SpaceTravelManager.redSphereTargetSpeed(inSpace, gear) * 20.0);
+            String gearName = switch (gear) {
+                case 2 -> String.format("§cG2 超音速红球 (%dm/s)", speedMs);
+                case 3 -> inSpace
+                        ? String.format("§6G3 跃迁红球 (%dm/s)", speedMs)
+                        : String.format("§6G3 大气破障红球 (%dm/s)", speedMs);
+                case 4 -> String.format("§e★ G4 跨星系极速 (%dm/s)", speedMs);
+                default -> String.format("§fG1 巡航红球 (%dm/s)", speedMs);
             };
             var lockedTarget = SpaceTravelManager.PLANETS.get(
                     Math.floorMod(state.cosmicTargetIndex(), SpaceTravelManager.PLANETS.size()));
-            String navLine = gearName + " §7[Ctrl切档]  |  星标[H]：§e" + lockedTarget.zhName() + " §7[Shift+H折跃]";
+            String navLine = gearName + " §7[Ctrl] | §e" + lockedTarget.zhName() + " §7[H/Shift+H]";
             if (inSpace) {
                 SpaceTravelManager.PlanetTarget nearest = SpaceTravelManager.nearestPlanet(player.position());
                 if (nearest != null) {
-                    int surfDist = Math.max(0, (int) Math.round(nearest.beaconPos().distanceTo(player.position()) - nearest.planetRadius()));
-                    navLine += "  §7|  近距：§b" + nearest.zhName() + " (" + surfDist + "m)";
+                    double centerDist = nearest.beaconPos().distanceTo(player.position());
+                    int surfDist = Math.max(0, (int) Math.round(centerDist - nearest.planetRadius()));
+                    double shellDist = centerDist - nearest.captureRadius();
+                    navLine += " §7| 近:§b" + nearest.zhName() + "(" + surfDist + "m)";
+                    if (gear >= 3 && shellDist <= 350.0) {
+                        navLine += " §e[自动减速]";
+                    }
                 }
             }
             gg.drawCenteredString(mc.font, navLine, sw / 2, 10, 0xFFFFFFFF);
@@ -173,6 +183,24 @@ public class UltraHudOverlay implements LayeredDraw.Layer {
         }
         if (dim.equals(UltraDimensions.SOLAR_MOON)) {
             return " §7| §f零大气真空 · 蓝色地出天幕";
+        }
+        if (dim.equals(UltraDimensions.PLANET_NAMEK)) {
+            return " §7| §a碎裂翡翠壳 · 三恒星永昼";
+        }
+        if (dim.equals(UltraDimensions.PLANET_KRYPTON_DOOMSDAY)) {
+            return " §7| §c破碎熔核 · 65°拉奥 · 90s耀斑热浪";
+        }
+        if (dim.equals(UltraDimensions.PLANET_PRISM_XMAS)) {
+            return " §7| §d彩虹棱镜晶环天幕";
+        }
+        if (dim.equals(UltraDimensions.PLANET_EMPERA_FORGE)) {
+            return " §7| §6暗黑熔岩裂谷 · 黑日金环";
+        }
+        if (dim.equals(UltraDimensions.PLANET_L77)) {
+            return " §7| §6赤漠碎壳 · 双星黄昏";
+        }
+        if (dim.equals(UltraDimensions.PLANET_BABEL)) {
+            return " §7| §e高重银白盐沼 · 诺亚金环";
         }
         return "";
     }

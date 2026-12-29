@@ -1,0 +1,12 @@
+{
+  "type": "aca_ultraman:planet_prism_xmas",
+  "generator": {
+    "type": "aca_ultraman:solar_planet",
+    "planet_kind": "prism_xmas",
+    "sea_level": 62,
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "aca_ultraman:prism_crystal_basin"
+    }
+  }
+}

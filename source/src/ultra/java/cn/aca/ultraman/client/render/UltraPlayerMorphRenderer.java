@@ -1906,7 +1906,7 @@ public final class UltraPlayerMorphRenderer {
 
         float pulse = 0.94f + 0.06f * Mth.sin(t * 0.72f);
         int gear = state.spaceSpeedGear();
-        float bloomGain = (gear >= 3) ? 1.38f : 1.18f;
+        float bloomGain = (gear >= 4) ? 1.56f : ((gear >= 3) ? 1.38f : 1.18f);
 
         UltraHdrBloomPipeline.drawDualTexturedAdditive(WHITE_TEX, bloomGain, vc -> {
             pose.pushPose();
@@ -1951,6 +1951,7 @@ public final class UltraPlayerMorphRenderer {
             float tailLen = switch (gear) {
                 case 2 -> 5.2f * scale;
                 case 3 -> 12.5f * scale;
+                case 4 -> 18.5f * scale;
                 default -> 2.6f * scale;
             };
             pose.pushPose();

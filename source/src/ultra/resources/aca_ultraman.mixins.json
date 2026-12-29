@@ -3,7 +3,9 @@
   "minVersion": "0.8",
   "package": "cn.aca.ultraman.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "UltraFlightSpeedLimit"
+  ],
   "client": [
     "MinecraftScreenMixin",
     "LevelRendererSkyMixin",

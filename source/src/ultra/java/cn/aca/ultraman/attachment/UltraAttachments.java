@@ -520,7 +520,7 @@ public final class UltraAttachments {
         public void setMeleeCd(int cd) { this.meleeCd = Math.max(0, cd); }
         public void setShieldCd(int cd) { this.shieldCd = Math.max(0, cd); }
         public void setGiantCd(int cd) { this.giantCd = Math.max(0, cd); }
-        public void setSpaceSpeedGear(int gear) { this.spaceSpeedGear = Math.max(1, Math.min(3, gear)); }
+        public void setSpaceSpeedGear(int gear) { this.spaceSpeedGear = Math.max(1, Math.min(4, gear)); }
         public void setWarpChargeTicks(int ticks) { this.warpChargeTicks = Math.max(0, ticks); }
         public void setStuckTicks(int ticks) { this.stuckTicks = Math.max(0, ticks); }
         public void setLastQteServerTick(long tick) { this.lastQteServerTick = tick; }
