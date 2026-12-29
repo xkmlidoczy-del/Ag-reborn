@@ -63,8 +63,8 @@ public final class AscalonService {
     public static final int PHANTOM_ARRAY_TICKS = 220;
     public static final int SYZYGY_SKY_TICKS = 240;
 
-    /** Viltrumite 3D Leverage Flight Constants: 1.0x (0.55 b/t = 11 m/s) -> 9.0x (4.95 b/t = 99 m/s). */
-    public static final float MAX_FLIGHT_MULTIPLIER = 9.0f;
+    /** Viltrumite 3D Leverage Flight Constants: 1.0x (0.55 b/t = 11 m/s) -> 66.0x (36.3 b/t = 726 m/s). */
+    public static final float MAX_FLIGHT_MULTIPLIER = 66.0f;
     public static final double BASE_FLIGHT_BLOCKS_PER_TICK = 0.55;
 
     private static final class FlightDrive {
@@ -182,7 +182,9 @@ public final class AscalonService {
      *   Integrated-server ServerPlayer NEVER enters here and NEVER collides with LocalPlayer's FlightDrive!
      * - Zero-Slide Smart-Atom Hover Brake: On the VERY FIRST airborne physics tick with zero directional/vertical input,
      *   velocity and boost are cleared to exact 0.0 with zero residual slide, preserving position & flight state.
-     * - Progressive Thrust (W): Smoothly ramps from 1.0x (0.55 b/t) up to 9.0x (4.95 b/t) along the 3D gaze vector!
+     * - Normal Flight (W): Holds calm 1.0x (0.55 b/t) cruise along the 3D gaze vector (smoothly decaying boost if sprint is released).
+     * - Boost Flight (W + Sprint): Rapidly ramps from 1.0x (0.55 b/t) up to 66.0x (36.3 b/t) in 1.0s along the 3D gaze vector!
+     * - Ground Running (!flying): Untouched vanilla speed (never triggers 66x boost).
      */
     public static boolean viltrumTravel(Player player, Vec3 input, boolean jumping) {
         boolean hasInputAuthority = player.level().isClientSide
@@ -223,9 +225,13 @@ public final class AscalonService {
 
         Vec3 nextVel;
         if (forward) {
-            // Progressive Viltrumite Acceleration: 1.0x -> 9.0x (32 ticks / 1.6s with sprint, 54 ticks / 2.7s normal cruise)
-            float rampStep = player.isSprinting() ? (1.0f / 32.0f) : (1.0f / 54.0f);
-            drive.boost = Math.min(1.0f, drive.boost + rampStep);
+            if (player.isSprinting()) {
+                // Boost Flight (W + Sprint): 1.0x -> 66.0x (20 ticks / 1.0s)
+                drive.boost = Math.min(1.0f, drive.boost + (1.0f / 20.0f));
+            } else {
+                // Normal non-sprint flight holds 1.0x cruise (smoothly decelerates if sprint was released).
+                drive.boost = Math.max(0.0f, drive.boost - (1.0f / 10.0f));
+            }
             float mult = flightMultiplierFromBoost(drive.boost);
 
             Vec3 look = player.getLookAngle().normalize();
@@ -233,7 +239,7 @@ public final class AscalonService {
             Vec3 wish = look.scale(input.z).add(leftFlat.scale(input.x * 0.42)).add(0.0, vTrim, 0.0);
             Vec3 dir = wish.lengthSqr() > 1e-5 ? wish.normalize() : look;
             Vec3 targetVel = dir.scale(BASE_FLIGHT_BLOCKS_PER_TICK * mult);
-            nextVel = player.getDeltaMovement().lerp(targetVel, 0.38);
+            nextVel = player.getDeltaMovement().lerp(targetVel, player.isSprinting() ? 0.52 : 0.45);
         } else {
             // Non-forward maneuver (Space climb, Shift descend, strafe, or S backstep): reset boost cleanly without slide!
             drive.boost = 0f;
@@ -596,7 +602,7 @@ public final class AscalonService {
             level.playSound(null, p.blockPosition(), Omnitrix.ASCALON_RIFT.get(), SoundSource.PLAYERS, .95f, 1.05f);
         }
 
-        // Track Server-Observed Viltrumite Flight Speed, 3x/6x/9x Sonic-Astrolabe Cues & Hypersonic Ramming Wake!
+        // Track Server-Observed Viltrumite Flight Speed, 18x/42x/66x Sonic-Astrolabe Cues & Hypersonic Ramming Wake!
         if (state.armored && p.getAbilities().flying && !p.onGround()) {
             Vec3 curPos = p.position();
             Vec3 frameDelta = state.lastFlightPos == null ? Vec3.ZERO : curPos.subtract(state.lastFlightPos);
@@ -610,11 +616,12 @@ public final class AscalonService {
                 effectiveMult = Math.max(measuredMult, flightMultiplierFromBoost(state.flightBoost));
                 state.flightIdleTicks = speedBlocksPerTick < 0.03 ? state.flightIdleTicks + 1 : 0;
             } else {
-                double rawStep = frameDelta.length() < 15.0 ? frameDelta.length() : 0.0;
+                double maxStep = BASE_FLIGHT_BLOCKS_PER_TICK * MAX_FLIGHT_MULTIPLIER;
+                double rawStep = frameDelta.length() < (maxStep * 1.6) ? frameDelta.length() : 0.0;
                 if (rawStep > 0.03) {
-                    double capped = Math.min(rawStep, BASE_FLIGHT_BLOCKS_PER_TICK * MAX_FLIGHT_MULTIPLIER);
-                    if (state.flightIdleTicks == 1 && rawStep > BASE_FLIGHT_BLOCKS_PER_TICK * MAX_FLIGHT_MULTIPLIER * 1.08) {
-                        capped = Math.min(rawStep * 0.5, BASE_FLIGHT_BLOCKS_PER_TICK * MAX_FLIGHT_MULTIPLIER);
+                    double capped = Math.min(rawStep, maxStep);
+                    if (state.flightIdleTicks == 1 && rawStep > maxStep * 1.08) {
+                        capped = Math.min(rawStep * 0.5, maxStep);
                     }
                     state.flightIdleTicks = 0;
                     state.smoothedServerSpeed = capped >= state.smoothedServerSpeed
@@ -639,7 +646,7 @@ public final class AscalonService {
                 }
             }
 
-            int newTier = effectiveMult >= 8.85f ? 3 : effectiveMult >= 5.85f ? 2 : effectiveMult >= 2.95f ? 1 : 0;
+            int newTier = effectiveMult >= 64.5f ? 3 : effectiveMult >= 42.0f ? 2 : effectiveMult >= 18.0f ? 1 : 0;
             if (newTier > state.machTier && (newTier > 1 || now - state.lastMachCueAt >= 8)) {
                 state.machTier = newTier;
                 state.lastMachCueAt = now;
@@ -655,8 +662,8 @@ public final class AscalonService {
                 WristNetwork.syncAscalon(p);
             }
 
-            // Viltrumite Hypersonic Ramming Wake (>= 5.8x speed cleaves straight through hostiles in flight path!)
-            if (effectiveMult >= 5.8f) {
+            // Viltrumite Hypersonic Ramming Wake (>= 38x speed cleaves straight through hostiles in flight path!)
+            if (effectiveMult >= 38.0f) {
                 Vec3 dir = frameDelta.lengthSqr() > 1e-4 ? frameDelta.normalize() : p.getLookAngle().normalize();
                 AABB wakeBox = p.getBoundingBox().inflate(2.2, 1.5, 2.2).expandTowards(dir.scale(2.5));
                 for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, wakeBox,

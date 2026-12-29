@@ -338,8 +338,8 @@ final class WristPost {
         }
         if (AscalonService.isViltrumFlightActive(mc.player) && !mc.player.onGround()) {
             float mult = AscalonRenderer.playerFlightMultiplier(mc.player, partial);
-            float machRatio = Mth.clamp((mult - 1.0f) / 8.0f, 0f, 1f);
-            targetDelta += machRatio * 12.0f * fovScale;
+            float machRatio = Mth.clamp((mult - 1.0f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 1.0f), 0f, 1f);
+            targetDelta += machRatio * 14.0f * fovScale;
         }
 
         // 2. Omnitrix Transformation Slam Compression -> Burst & Alien Speed/Skill FOV Juice!
@@ -472,12 +472,12 @@ final class WristPost {
             }
             if (armored && AscalonService.isViltrumFlightActive(mc.player) && !mc.player.onGround()) {
                 float mult = AscalonRenderer.playerFlightMultiplier(mc.player, partial);
-                float machRatio = Mth.clamp((mult - 2.0f) / 7.0f, 0f, 1f);
+                float machRatio = Mth.clamp((mult - 2.0f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 2.0f), 0f, 1f);
                 if (machRatio > .02f) {
                     ascalonAura = Math.max(ascalonAura, machRatio * .46f);
                     bloomBoost = Math.max(bloomBoost, 0.55f + machRatio * 0.40f);
-                    if (mult >= 4.2f) {
-                        refractStrength = (mult - 4.2f) / 4.8f * 0.28f;
+                    if (mult >= 24.0f) {
+                        refractStrength = Mth.clamp((mult - 24.0f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 24.0f), 0f, 1f) * 0.28f;
                         refractRing = 0.22f + 0.04f * Mth.sin((now + partial) * 0.45f);
                     }
                 }

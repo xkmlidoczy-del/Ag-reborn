@@ -43,8 +43,10 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Loads the bundled Story YSM v36 boutique pack directly from inside the ACA JAR for all story NPCs,
- * and auto-deploys individual YSM 2.6 archives into config/yes_steve_model/custom when YSM is loaded.
+ * Loads the bundled Story YSM v36 boutique pack directly from inside the ACA JAR for all story NPCs
+ * when yes_steve_model (and geckolib) are loaded, and auto-deploys individual YSM 2.6 archives into
+ * config/yes_steve_model/custom. When yes_steve_model is absent, NpcRenderer renders the synced
+ * 64x64 vanilla remake skins instead.
  */
 final class StoryYsmAssets extends SimplePreparableReloadListener<StoryYsmAssets.Prepared> {
     static final StoryYsmAssets INSTANCE = new StoryYsmAssets();
@@ -124,8 +126,14 @@ final class StoryYsmAssets extends SimplePreparableReloadListener<StoryYsmAssets
         return new DevWhitelist(false, Set.copyOf(allowed));
     }
 
+    /** Story YSM models are active only when both yes_steve_model and geckolib are loaded. */
+    static boolean isEnabled() {
+        return ModList.get().isLoaded(YSM_MOD_ID) && ModList.get().isLoaded("geckolib");
+    }
+
     /** Reads and uploads no data on the render call. Async bake finishes within a few milliseconds. */
     static Appearance find(String id) {
+        if (!isEnabled()) return null;
         var current = generation;
         var loaded = current.ready.get(id);
         if (loaded != null) return loaded;
@@ -285,7 +293,7 @@ final class StoryYsmAssets extends SimplePreparableReloadListener<StoryYsmAssets
 
     @Override
     protected Prepared prepare(ResourceManager manager, ProfilerFiller profiler) {
-        if (!ModList.get().isLoaded("geckolib")) return new Prepared(null, Map.of(), Map.of());
+        if (!isEnabled()) return new Prepared(null, Map.of(), Map.of());
         syncYsmIfLoaded();
         try {
             var release = loadRelease(INDEX_RESOURCE);
@@ -352,6 +360,11 @@ final class StoryYsmAssets extends SimplePreparableReloadListener<StoryYsmAssets
         generation = new Generation(prepared.bundleBytes(), prepared.digests(), prepared.devSources());
         var textures = Minecraft.getInstance().getTextureManager();
         previous.ready.values().forEach(appearance -> textures.release(appearance.texture()));
+        if (!isEnabled()) {
+            LOGGER.info("Story YSM {} disabled ({} not loaded or geckolib missing); using vanilla remake skins",
+                    VERSION_TAG, YSM_MOD_ID);
+            return;
+        }
         LOGGER.info("Ready Story YSM {} pack: {} bundled models ({} dev overrides)",
                 VERSION_TAG, prepared.digests().size(), prepared.devSources().size());
     }

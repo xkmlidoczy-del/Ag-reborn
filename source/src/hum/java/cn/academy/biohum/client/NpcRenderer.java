@@ -23,12 +23,18 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
  private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
  final Profiles.Profile profile;
  private StoryYsmAssets.Appearance storyAppearance;
- private static final ResourceLocation UNLOADED_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+ private static final ResourceLocation SUSPENDED_TEXTURE =
+     ResourceLocation.fromNamespaceAndPath(BioHum.ID, "textures/entity/aleister_normal.png");
+ private final ResourceLocation normalTexture, blinkTexture, friendlyTexture, angryTexture;
  public NpcRenderer(EntityRendererProvider.Context context, Profiles.Profile profile) {
   super(context, new NpcModel(LayerDefinition.create(
       PlayerModel.createMesh(CubeDeformation.NONE, profile.slim()), 64, 64).bakeRoot(),
       profile.slim()), .3f * profile.scale());
   this.profile = profile;
+  normalTexture = ResourceLocation.fromNamespaceAndPath(BioHum.ID, "textures/entity/" + profile.id() + "_normal.png");
+  blinkTexture = ResourceLocation.fromNamespaceAndPath(BioHum.ID, "textures/entity/" + profile.id() + "_blink.png");
+  friendlyTexture = ResourceLocation.fromNamespaceAndPath(BioHum.ID, "textures/entity/" + profile.id() + "_friendly.png");
+  angryTexture = ResourceLocation.fromNamespaceAndPath(BioHum.ID, "textures/entity/" + profile.id() + "_angry.png");
   if (profile.id().equals("kanzaki")||profile.id().equals("aleister")) {
    layers.removeIf(layer -> layer.getClass() == ItemInHandLayer.class);
    addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()) {
@@ -67,7 +73,14 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
   return (npc.tickCount + Math.floorMod(npc.getUUID().hashCode(), 127)) % 109 < 4;
  }
  @Override public ResourceLocation getTextureLocation(HumNpc a){
-  return storyAppearance != null ? storyAppearance.texture() : UNLOADED_TEXTURE;
+  if(storyAppearance!=null)return storyAppearance.texture();
+  if(a.suspended())return SUSPENDED_TEXTURE;
+  if(isBlinking(a))return blinkTexture;
+  return switch(a.expression()){
+   case 1 -> friendlyTexture;
+   case 2 -> angryTexture;
+   default -> normalTexture;
+  };
  }
  @Override protected RenderType getRenderType(HumNpc npc,boolean visible,boolean translucent,boolean glowing){
   if(storyAppearance!=null&&visible&&!translucent)return RenderType.entityCutoutNoCull(storyAppearance.texture());
@@ -78,15 +91,17 @@ public final class NpcRenderer extends HumanoidMobRenderer<HumNpc,PlayerModel<Hu
   boolean capsule=a.suspended()&&!a.isInvisible();
   var previous = storyAppearance;
   var npcModel = (NpcModel) getModel();
-  storyAppearance = StoryYsmAssets.find(a.characterId);
+  boolean useStoryYsm = StoryYsmAssets.isEnabled();
+  storyAppearance = useStoryYsm ? StoryYsmAssets.find(a.characterId) : null;
   npcModel.storyMesh = storyAppearance == null ? null : storyAppearance.mesh();
   try {
    if(capsule)LifeSupportRenderer.frame(a,partial,pose,buffers,light);
-   // Skip the brief initial async-bake frame rather than flashing a missing/legacy skin.
-   if(storyAppearance != null) {
+   // When YSM is loaded, skip the brief initial async-bake frame rather than flashing a vanilla skin.
+   // When YSM is absent, always render the synced vanilla blocky remake skin.
+   if(!useStoryYsm || storyAppearance != null) {
     super.render(a,yaw,partial,pose,buffers,capsule?LightTexture.pack(13,3):light);
    } else if (WARNED_MISSING.add(a.characterId)) {
-    LOGGER.warn("Story YSM appearance unavailable for NPC '{}' (awaiting async bake, missing geckolib, or bundle checksum/load issue); skipping draw to avoid missing-texture flash", a.characterId);
+    LOGGER.warn("Story YSM appearance unavailable for NPC '{}' (awaiting async bake or bundle checksum/load issue); skipping draw to avoid missing-texture flash", a.characterId);
    }
    if(capsule)LifeSupportRenderer.liquid(a,partial,pose,buffers);
   } finally {

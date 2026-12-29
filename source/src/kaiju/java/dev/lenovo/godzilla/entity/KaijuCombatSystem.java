@@ -216,7 +216,8 @@ public final class KaijuCombatSystem {
         }
         if ("mothra".equals(species)) {
             return other instanceof Player || other instanceof Animal
-                    || other instanceof AbstractVillager || other instanceof IronGolem;
+                    || other instanceof AbstractVillager
+                    || (other instanceof IronGolem && !other.getTags().contains("acabiohum_domain_core"));
         }
         if (factionOf(species) == Faction.GUARDIAN && other instanceof Player) {
             return true;

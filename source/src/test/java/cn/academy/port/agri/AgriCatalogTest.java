@@ -23,10 +23,18 @@ public final class AgriCatalogTest {
     }
 
     private static void checkPng16(Path path) throws Exception {
+        checkPngSize(path, 16);
+    }
+
+    private static void checkPng32(Path path) throws Exception {
+        checkPngSize(path, 32);
+    }
+
+    private static void checkPngSize(Path path, int expected) throws Exception {
         check(Files.isRegularFile(path), "Missing PNG texture: " + path);
         var img = ImageIO.read(path.toFile());
-        check(img != null && img.getWidth() == 16 && img.getHeight() == 16,
-                "Expected 16x16 PNG at " + path);
+        check(img != null && img.getWidth() == expected && img.getHeight() == expected,
+                "Expected " + expected + "x" + expected + " PNG at " + path);
     }
 
     public static void main(String[] args) throws Exception {
@@ -115,7 +123,7 @@ public final class AgriCatalogTest {
         readJson(assets.resolve("models/block/hydroponic_planter_lit.json"));
         readJson(assets.resolve("models/item/hydroponic_planter.json"));
         for (String sfx : new String[]{"top", "top_lit", "side", "side_lit", "bottom"}) {
-            checkPng16(assets.resolve("textures/block/hydroponic_planter_" + sfx + ".png"));
+            checkPng32(assets.resolve("textures/block/hydroponic_planter_" + sfx + ".png"));
         }
         readJson(dataAcademy.resolve("loot_table/blocks/hydroponic_planter.json"));
         readJson(dataAcademy.resolve("recipe/hydroponic_planter.json"));

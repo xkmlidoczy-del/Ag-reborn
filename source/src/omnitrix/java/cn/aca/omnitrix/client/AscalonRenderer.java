@@ -375,16 +375,16 @@ public final class AscalonRenderer {
             } else {
                 fs.mult = Mth.lerp(.42f, fs.mult, rawMult);
             }
-            float machRatio = Mth.clamp((fs.mult - 1.0f) / 8.0f, 0f, 1f);
+            float machRatio = Mth.clamp((fs.mult - 1.0f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 1.0f), 0f, 1f);
 
             fs.ribbonAttached = !ClientState.reduced() && flying && speed > .12 && !p.isInvisible()
                     && (mc.player == null || p.distanceToSqr(mc.player) < 120 * 120);
             if (fs.ribbonAttached) {
                 Vec3 curBase = p.position();
-                Vec3 prevBase = fs.lastSampleBase != null && fs.lastSampleBase.distanceToSqr(curBase) < 36.0
+                Vec3 prevBase = fs.lastSampleBase != null && fs.lastSampleBase.distanceToSqr(curBase) < 2000.0
                         ? fs.lastSampleBase : curBase;
                 double dist = prevBase.distanceTo(curBase);
-                int subSteps = Math.max(1, Math.min(4, (int) Math.ceil(dist / .85)));
+                int subSteps = Math.max(1, Math.min(6, (int) Math.ceil(dist / 1.5)));
                 for (int s = 1; s <= subSteps; s++) {
                     float frac = (float) s / subSteps;
                     Vec3 basePt = prevBase.lerp(curBase, frac);
@@ -642,7 +642,7 @@ public final class AscalonRenderer {
             var fs = FLIGHT_STATES.get(player.getUUID());
             float flightHover = fs == null ? 0f : fs.hover(partial);
             float flightLean = fs == null ? 0f : fs.lean(partial);
-            float machRatio = fs == null ? 0f : Mth.clamp((fs.mult(partial) - 1f) / 8f, 0f, 1f);
+            float machRatio = fs == null ? 0f : Mth.clamp((fs.mult(partial) - 1f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 1f), 0f, 1f);
 
             if (factor > .01f) {
                 Rig armor = Rig.get("ascalon_armor");
@@ -838,8 +838,8 @@ public final class AscalonRenderer {
         var fs = FLIGHT_STATES.get(mc.player.getUUID());
         if (armored && fs != null && fs.hover(partial) > .25f) {
             float mult = fs.mult(partial);
-            float machFrac = Mth.clamp((mult - 1f) / 8f, 0f, 1f);
-            boolean maxMach = mult >= 8.85f;
+            float machFrac = Mth.clamp((mult - 1f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 1f), 0f, 1f);
+            boolean maxMach = mult >= 64.5f;
             int barRight = slotStart + 8;
             int barLeft = slotStart - spacing * 3 - 8;
             int barY = baseY - 17;
@@ -1228,7 +1228,7 @@ public final class AscalonRenderer {
 
             float lean = fs.lean(partial);
             float mult = fs.mult(partial);
-            float machRatio = Mth.clamp((mult - 1.0f) / 8.0f, 0f, 1f);
+            float machRatio = Mth.clamp((mult - 1.0f) / (AscalonService.MAX_FLIGHT_MULTIPLIER - 1.0f), 0f, 1f);
             int savedCount = fs.ribbon.size();
             if (savedCount < 2 && lean < .15f) continue;
 
@@ -1271,23 +1271,23 @@ public final class AscalonRenderer {
             Vec3 wUp = wRight.cross(fwd);
             wUp = wUp.lengthSqr() < 1e-5 ? new Vec3(0, 1, 0) : wUp.normalize();
 
-            // 5% Focal Bow-Shock Crescent & Broken Armillary Halo ahead of chest (>= 2.6x speed, never blocking rear camera!)
-            if (!isFpSelf && fs.hover(partial) > .4f && mult >= 2.6f && lean > .35f) {
-                float machAlpha = Mth.clamp((mult - 2.6f) / 4.2f, 0f, 1f);
+            // 5% Focal Bow-Shock Crescent & Broken Armillary Halo ahead of chest (>= 12x speed, never blocking rear camera!)
+            if (!isFpSelf && fs.hover(partial) > .4f && mult >= 12.0f && lean > .35f) {
+                float machAlpha = Mth.clamp((mult - 12.0f) / 28.0f, 0f, 1f);
                 Vec3 bowApex = liveBase.add(0, .92, 0).add(fwd.scale(.92));
-                int bowCol = DialDraw.alpha(mult >= 8.4f ? CHAMPAGNE_GOLD : PLATINUM_IVORY, .88f * machAlpha);
+                int bowCol = DialDraw.alpha(mult >= 60.0f ? CHAMPAGNE_GOLD : PLATINUM_IVORY, .88f * machAlpha);
                 VfxPrimitives.bowShockWave(pose, buffers, bowApex, fwd, wRight, camera,
                         .82 + machRatio * .58, .38 + machRatio * .32, bowCol);
 
                 VfxPrimitives.orientedAstrolabeRingEroded(pose, buffers, bowApex.subtract(fwd.scale(.65)),
                         fwd, camera, .95 + machRatio * .48, .18 + machRatio * .05,
                         time * (.07 + machRatio * .12), 40,
-                        DialDraw.alpha(mult >= 8.5f ? CHAMPAGNE_GOLD : PLATINUM_SILVER, .76f * machAlpha), 0.12f);
+                        DialDraw.alpha(mult >= 60.0f ? CHAMPAGNE_GOLD : PLATINUM_SILVER, .76f * machAlpha), 0.12f);
             }
 
-            // Peripheral Hollow-Cylinder Anamorphic Speed Streaks (>= 3.6x speed, wide 2.3m..4.6m radius for 70% clean center!)
-            if (mult >= 3.6f && lean > .4f) {
-                float streakAlpha = Mth.clamp((mult - 3.6f) / 4.2f, 0f, 1f);
+            // Peripheral Hollow-Cylinder Anamorphic Speed Streaks (>= 18x speed, wide 2.3m..4.6m radius for 70% clean center!)
+            if (mult >= 18.0f && lean > .4f) {
+                float streakAlpha = Mth.clamp((mult - 18.0f) / 26.0f, 0f, 1f);
                 int count = 8 + Math.round(machRatio * 6f);
                 Vec3 centerAnchor = liveBase.add(0, .92, 0);
                 for (int i = 0; i < count; i++) {
@@ -1300,7 +1300,7 @@ public final class AscalonRenderer {
                     Vec3 head = centerAnchor.add(radial).add(fwd.scale(axialOffset));
                     Vec3 tail = head.subtract(fwd.scale(len));
                     float env = (float) Math.sin(cycle * Math.PI);
-                    int sCol = DialDraw.alpha((i % 3 == 0 && mult >= 7.5f) ? CHAMPAGNE_GOLD : PLATINUM_IVORY,
+                    int sCol = DialDraw.alpha((i % 3 == 0 && mult >= 52.0f) ? CHAMPAGNE_GOLD : PLATINUM_IVORY,
                             .74f * streakAlpha * env);
                     VfxPrimitives.speedStreak(pose, buffers, tail, head, camera, .026 + machRatio * .014, sCol, 0.15f);
                 }

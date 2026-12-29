@@ -23,6 +23,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.player.Player;
@@ -44,12 +46,14 @@ import com.mojang.math.Transformation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.joml.Quaternionf;
@@ -806,11 +810,19 @@ public final class CombatDomainContext {
         if (!cs.alive) return;
 
         DamageSource source = event.getSource();
-        // Ignore self-damage from the core's owning caster & passive environmental hazards
+        // Ignore self-damage from the core's owning caster, passive environmental hazards,
+        // attacker-less lightning/EMP, and non-player hostile mobs (only players & player allies may hit cores).
         Entity attacker = source.getEntity();
         if (attacker != null && attacker.getUUID().equals(cs.casterId)) return;
         if (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING) || source.is(DamageTypes.DROWN)
-                || source.is(DamageTypes.FALL) || source.is(DamageTypes.ON_FIRE) || source.is(DamageTypes.IN_FIRE)) {
+                || source.is(DamageTypes.FALL) || source.is(DamageTypes.ON_FIRE) || source.is(DamageTypes.IN_FIRE)
+                || source.is(DamageTypes.LAVA) || source.is(DamageTypes.HOT_FLOOR) || source.is(DamageTypes.FREEZE)
+                || source.is(DamageTypes.STARVE) || source.is(DamageTypes.SWEET_BERRY_BUSH)
+                || source.is(DamageTypes.CACTUS) || source.is(DamageTypes.GENERIC_KILL)
+                || (source.is(DamageTypes.LIGHTNING_BOLT) && attacker == null)) {
+            return;
+        }
+        if (!isAllowedCoreAttacker(level, attacker)) {
             return;
         }
 
@@ -1076,6 +1088,31 @@ public final class CombatDomainContext {
     // -------------------------------------------------------------------------
     // Forge Event Bus Hooks (zero edits needed in BioHum.java)
     // -------------------------------------------------------------------------
+
+    private static boolean isPlayerOrCompanion(ServerLevel level, UUID entityId) {
+        if (entityId == null) return false;
+        Entity e = level.getEntity(entityId);
+        return e instanceof Player || (e instanceof HumNpc hum && hum.owner() != null);
+    }
+
+    private static boolean isAllowedCoreAttacker(ServerLevel level, Entity attacker) {
+        if (attacker == null) return false;
+        if (attacker instanceof Player) return true;
+        if (attacker instanceof OwnableEntity own && own.getOwner() instanceof Player) return true;
+        if (attacker instanceof HumNpc hum && hum.owner() != null) return true;
+        if (attacker instanceof FlameFamiliar f && isPlayerOrCompanion(level, f.creator)) return true;
+        if (attacker instanceof RuneAnchor r && isPlayerOrCompanion(level, r.creator)) return true;
+        if (attacker instanceof Construct c && isPlayerOrCompanion(level, c.creatorId())) return true;
+        return false;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (isCoreEntity(event.getTarget())) {
+            event.setCancellationResult(InteractionResult.PASS);
+            event.setCanceled(true);
+        }
+    }
 
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {

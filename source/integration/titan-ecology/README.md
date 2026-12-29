@@ -1,6 +1,6 @@
 # Titan Ecology Expansion V4.9
 
-本目录保存从 Titan Ecology Expansion 上游源码构建的 V4.9 主体贴图复修版。模组 ID 为 `titanecology`，元数据版本为 `0.1.0`，模组列表显示 V4.9，许可证为 MIT。内嵌 JAR 的 SHA-256 为 `debf2e8682ed07fd14b4c4f334269eed8fdd0018f823bf6ee402f782ffa989d8`。
+本目录保存从 Titan Ecology Expansion 上游源码构建的 V4.9 主体贴图复修版。模组 ID 为 `titanecology`，元数据版本为 `0.1.0`，模组列表显示 V4.9，许可证为 MIT。内嵌 JAR（`39864320` 无损瘦身去重后）的 SHA-256 为 `aa2f488e665b995c01a3a22651ae79ea9649cfa3bf980bd4c8c2dc4ca617a040`。
 
 V4.9 增加分基地的分段道路检查和断路停运，按世界写入预算推进建设，保护隔离信标覆盖区域。包内新增 48 套结构和 8 款方向构件，四种地网和四种墙材使用加权变体。六种样板生物使用新的裁切片模型与贴图。
 

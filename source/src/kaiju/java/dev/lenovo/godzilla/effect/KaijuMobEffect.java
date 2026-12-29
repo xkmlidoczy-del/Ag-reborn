@@ -123,6 +123,9 @@ public final class KaijuMobEffect extends MobEffect {
                 emitParticles(level, entity, ParticleTypes.SPORE_BLOSSOM_AIR, 4);
             }
             case EMP_DISRUPTION -> {
+                if (entity.getTags().contains("acabiohum_domain_core")) {
+                    return true;
+                }
                 if (entity instanceof IronGolem || entity instanceof SnowGolem || entity instanceof AbstractGolem) {
                     entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 3, false, true));
                     entity.hurt(level.damageSources().lightningBolt(), 1.5F + amp);
@@ -184,6 +187,9 @@ public final class KaijuMobEffect extends MobEffect {
                         entity.getRandom().nextBoolean() ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.SNEEZE, 3);
             }
             case TITAN_BLESSING -> {
+                if (entity.getTags().contains("acabiohum_domain_core")) {
+                    return true;
+                }
                 if (entity instanceof Player || entity instanceof Animal || entity instanceof AbstractVillager || entity instanceof IronGolem) {
                     if (entity.getHealth() < entity.getMaxHealth()) {
                         entity.heal(1.0F + amp * 0.5F);

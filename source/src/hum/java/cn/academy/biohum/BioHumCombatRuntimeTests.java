@@ -15,18 +15,23 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -448,7 +453,8 @@ public final class BioHumCombatRuntimeTests {
         try {
             HumNpc caster = scene.npc("mikoto", "ot03", 0, 0);
             caster.setShield(0f);
-            Husk attacker = scene.husk(3, 0, 500f);
+            var attacker = FakePlayerFactory.get(scene.world, new GameProfile(UUID.randomUUID(), "CoreAttacker"));
+            attacker.moveTo(scene.origin.x + 3, scene.origin.y, scene.origin.z, 0f, 0f);
             Vec3 corePos = scene.origin.add(4, 0, 0);
             var spec = new CombatDomainContext.CoreSpec(
                     CombatDomainContext.ROLE_RESONANCE_CORE, "测试共鸣核",
@@ -464,20 +470,20 @@ public final class BioHumCombatRuntimeTests {
             h.assertTrue(coreEnt != null && CombatDomainContext.isCoreEntity(coreEnt), "core entity spawned and tagged");
 
             float hpBefore = caster.getHealth();
-            coreEnt.hurt(scene.world.damageSources().mobAttack(attacker), 8f);
+            coreEnt.hurt(scene.world.damageSources().playerAttack(attacker), 8f);
             float afterFirst = caster.getHealth();
             float lostFirst = hpBefore - afterFirst;
             h.assertTrue(lostFirst > 0.1f && lostFirst <= 8f * CombatDomainContext.CORE_DAMAGE_RELAY_RATIO + 0.05f,
                     "first hit must relay ~70% damage to caster, lost=" + lostFirst);
 
             // Second immediate hit within 8-tick relay cooldown from same attacker must be deduplicated
-            coreEnt.hurt(scene.world.damageSources().mobAttack(attacker), 8f);
+            coreEnt.hurt(scene.world.damageSources().playerAttack(attacker), 8f);
             float afterSecond = caster.getHealth();
             h.assertTrue(Math.abs(afterSecond - afterFirst) < 0.001f,
                     "second hit within 8t must not double-dip caster HP: before=" + afterFirst + " after=" + afterSecond);
 
             // Final hit breaks the core and triggers 80t vulnerable stagger (+25%)
-            coreEnt.hurt(scene.world.damageSources().mobAttack(attacker), 10f);
+            coreEnt.hurt(scene.world.damageSources().playerAttack(attacker), 10f);
             h.assertTrue(CombatDomainContext.isVulnerable(caster), "breaking core must trigger vulnerable stagger");
             h.assertTrue(Math.abs(CombatDomainContext.vulnerableDamageMultiplier(caster) - 1.25f) < 1e-4f,
                     "vulnerable damage multiplier must be 1.25f");
@@ -587,6 +593,66 @@ public final class BioHumCombatRuntimeTests {
         } catch (Throwable error) {
             scene.close();
             throw error;
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "hum13", timeoutTicks = 60)
+    public static void domain_core_ignores_monsters_lightning_and_interact(GameTestHelper h) {
+        RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
+        var scene = new TrackedScene(h);
+        UUID domainId = UUID.randomUUID();
+        try {
+            HumNpc caster = scene.npc("mikoto", "ot03", 0, 0);
+            caster.setShield(0f);
+            Husk monster = scene.husk(3, 0, 500f);
+            var player = FakePlayerFactory.get(scene.world, new GameProfile(UUID.randomUUID(), "CoreFilterPlayer"));
+            player.moveTo(scene.origin.x + 3, scene.origin.y, scene.origin.z, 0f, 0f);
+            Vec3 corePos = scene.origin.add(4, 0, 0);
+            var spec = new CombatDomainContext.CoreSpec(
+                    CombatDomainContext.ROLE_RESONANCE_CORE, "防误触共鸣核",
+                    corePos, 1.6f, 2.5f, 20f, Blocks.AMETHYST_BLOCK.defaultBlockState(), 0xCC66FF);
+            var ctx = CombatDomainContext.registerDomain(
+                    scene.world, domainId, caster.getUUID(), CombatDomainContext.KIND_GENERIC, "防误触领域",
+                    scene.origin, scene.origin, scene.origin.add(0, 2, 0),
+                    14, BossEvent.BossBarColor.PINK, 0xCC66FF, List.of(spec), 0L, null);
+
+            UUID coreEntityId = ctx.coreEntityIds().getFirst();
+            Entity coreEnt = scene.world.getEntity(coreEntityId);
+            h.assertTrue(coreEnt != null && CombatDomainContext.isCoreEntity(coreEnt), "core entity exists");
+            float hpBefore = caster.getHealth();
+
+            // 1. Vanilla hostile mob attack must NOT relay or damage the core
+            coreEnt.hurt(scene.world.damageSources().mobAttack(monster), 10f);
+            h.assertTrue(Math.abs(caster.getHealth() - hpBefore) < 0.001f, "monster must not relay damage to caster");
+            h.assertTrue(Math.abs(ctx.cores().getFirst().health() - 20f) < 0.001f, "monster must not reduce core HP");
+
+            // 2. Attacker-less lightning (e.g. EMP_DISRUPTION) must NOT relay or damage the core
+            coreEnt.hurt(scene.world.damageSources().lightningBolt(), 5f);
+            h.assertTrue(Math.abs(caster.getHealth() - hpBefore) < 0.001f, "attacker-less lightning must not relay damage");
+            h.assertTrue(Math.abs(ctx.cores().getFirst().health() - 20f) < 0.001f, "attacker-less lightning must not reduce core HP");
+
+            // 3. Player right-click with iron ingot / amethyst shard must be canceled by EntityInteract guard
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_INGOT));
+            var interactIron = new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, coreEnt);
+            NeoForge.EVENT_BUS.post(interactIron);
+            h.assertTrue(interactIron.isCanceled(), "iron ingot right-click on core must be canceled");
+
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.AMETHYST_SHARD));
+            var interactShard = new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, coreEnt);
+            NeoForge.EVENT_BUS.post(interactShard);
+            h.assertTrue(interactShard.isCanceled(), "amethyst shard right-click on core must be canceled");
+
+            // 4. Legitimate player attack MUST still relay ~70% damage and reduce core HP
+            coreEnt.hurt(scene.world.damageSources().playerAttack(player), 8f);
+            float lost = hpBefore - caster.getHealth();
+            h.assertTrue(lost > 0.1f && lost <= 8f * CombatDomainContext.CORE_DAMAGE_RELAY_RATIO + 0.05f,
+                    "player attack must relay ~70% damage, lost=" + lost);
+            h.assertTrue(Math.abs(ctx.cores().getFirst().health() - 12f) < 0.001f,
+                    "player attack must reduce core HP to 12, got=" + ctx.cores().getFirst().health());
+            h.succeed();
+        } finally {
+            CombatDomainContext.onDomainEnding(scene.world, domainId);
+            scene.close();
         }
     }
 }

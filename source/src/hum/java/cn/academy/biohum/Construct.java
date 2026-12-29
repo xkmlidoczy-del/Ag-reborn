@@ -69,6 +69,7 @@ public final class Construct extends PathfinderMob {
     }
 
     boolean belongsTo(HumNpc caster) { return caster.getUUID().equals(creator); }
+    UUID creatorId() { return creator; }
 
     void command(LivingEntity target, Vec3 at) {
         if (target != null && !isAlliedTo(target)) setTarget(target);

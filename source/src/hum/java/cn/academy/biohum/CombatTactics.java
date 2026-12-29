@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.minecraft.core.BlockPos;
@@ -51,6 +52,10 @@ final class CombatTactics {
             if (event.getLevel() instanceof ServerLevel) {
                 ATTACK_TOKENS.clear();
             }
+        }
+        @SubscribeEvent
+        public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+            ATTACK_TOKENS.remove(event.getEntity().getUUID());
         }
     }
 

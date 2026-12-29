@@ -1,6 +1,45 @@
 # 状态 / Status
 
 
+## 2026-12-29 阿斯卡隆仅加速飞行 66× + YSM 按需门控 + 共鸣核误识别修复 + `AgriCatalogTest` 修复 + 文档补录
+
+- **阿斯卡隆（`aca_omnitrix 0.8.4`）仅加速飞行 66.0×（地面奔跑与普通飞行保持正常）**：
+  - `AscalonService.java`：`MAX_FLIGHT_MULTIPLIER` `9.0f → 66.0f`（`BASE_FLIGHT_BLOCKS_PER_TICK = 0.55`，满速 `36.3 b/t = 726 m/s`）；**地面奔跑（`!flying`）零改动**；**普通前冲飞行（`forward && !isSprinting()`）维持 `1.0×` 巡航**（松开疾跑后 `drive.boost` 按 `1/10` 平滑回落至 `0`）；**仅疾跑前冲加速飞行（`forward && isSprinting()`）**按 `1/20`（`1.0s`）渐进拉升至 `66.0×`（`lerp = 0.52`），松开全部方向键仍零滑行悬停；修复 `rawStep < 15.0` 截断 bug（改为 `< maxStep * 1.6`），音爆阶跃调为 `18×/42×/64.5×`，掠杀气浪阈值调为 `>= 38.0×`。
+  - 新增服务端 Mixin `AscalonFlightSpeedLimit`（注册于 `aca_omnitrix.mixins.json`）：仅在 `isArmored(player) && player.getAbilities().flying` 时将 `ServerGamePacketListenerImpl.handleMovePlayer` 平方位移上限 `100.0f` 提至 `2000.0f`（`√2000 ≈ 44.7 b/t`），防止专服/联机客机 `moved too quickly!` 拉回。
+  - 客户端 `WristPost.java` / `AscalonRenderer.java`：全部 `machRatio` 按 `MAX_FLIGHT_MULTIPLIER - 1.0f` 归一化；FOV 增量 clamp 在 `14.0° * fovScale`，折射强度 `mult >= 24.0f` 后 clamp 在 `[0..1] * 0.28f`（防 66× 爆屏）；尾带连续阈值 `distanceToSqr` `36.0 → 2000.0`（`subSteps` 上限 `4→6`）；HUD 进度条与烫金阈值（`64.5f`）及 `zh_cn.json`/`en_us.json`（`flight_hint`、`banner_mach_9`）全量同步。
+- **故事 NPC 按需 YSM 门控（`source/src/hum/`）**：
+  - `StoryYsmAssets.java` 新增 `isEnabled()` 校验 `ModList.get().isLoaded("yes_steve_model") && ModList.get().isLoaded("geckolib")`，未安装 YSM 时早退不加载 `story_ysm_v36.zip`。
+  - `NpcRenderer.java` 无 YSM 时直接回退已同步的 400 张 `64×64` `acabiohum` 原版重制皮肤（预缓存 4 表情 `_normal`/`_blink`/`_friendly`/`_angry` 及 `aleister_normal.png` 维生舱贴图）并保留 `*_details.png` 配件层；有 YSM 时保留 `story_ysm_v36` 自动释放与渲染逻辑。
+- **战斗 AI `IronGolem` 共鸣核误识别修复与 `TokenEvents` 清理**：
+  - `CombatDomainContext.java`：拦截 `PlayerInteractEvent.EntityInteract`（防铁锭修傀儡及 `aca_omnitrix` 钻石头紫水晶碎片误耗）；`handleCoreDamage` 过滤环境伤/无来源雷电与非玩家/非友军攻击（仅放行玩家及其归属随从/召唤物，`Construct` 补 `creatorId()`）。
+  - `KaijuCombatSystem.java`（`mothra` 盟友）与 `KaijuMobEffect.java`（`EMP_DISRUPTION`/`TITAN_BLESSING`，修复 `return true;` 返回值）排除 `acabiohum_domain_core` 标签。
+  - `CombatTactics.java`：`TokenEvents` 新增 `PlayerLoggedOutEvent` 清理对应 `ATTACK_TOKENS`。
+  - `BioHumCombatRuntimeTests.java`：`hum08` 攻击者改为 `FakePlayer`，新增 `hum13` 验证怪物/无来源雷电/右键交互拦截及玩家正常传导破核。
+- **测试修复、文档同步与冗余包清理**：
+  - `AgriCatalogTest.java`：新增 `checkPng32`，将 5 张实际为 `32×32` 的 `hydroponic_planter_*.png` 从 `checkPng16` 改为 `checkPng32`。
+  - 更新 `source/integration/titan-ecology/README.md`（SHA `aa2f488e...`）、`source/integration/aca-omnitrix/README.md`（`0.8.4` 与加速飞行说明）及 `COMBAT_AI_OPTIMIZATION_PLAN.md` 顶部落地状态。
+  - 清理 `source/build/libs/` 下 2 个冗余旧构建包（`*-bsafe-slim.jar` `128M`、`*_副本.jar` `364M`，经核验后者仅多出 7 张已在 `2026-12-22` 删除的零引用死贴图）及临时测试目录（共释放 `~504M`）。
+- **验证与正式产物（2026-12-29）**：
+  - `source/scripts/slim_assets.py --check`：`ASSET_BUDGET total=207.51 MB (limit=221.0 MB)` **`ASSET_BUDGET_PASS`**。
+  - 统一离线构建与回归（`:compileOmnitrixJava :processOmnitrixResources :omnitrixJar :compileHumJava :processHumResources :humJar :compileKaijuJava :kaijuJar :jarJar :jar :serverClassloadingTest :agriCatalogTest :runHighPowerGameTest -PhighPowerTestNamespaces=acabiohum_combat_qa,academy_kaiju_integration,academy_ultraman_integration -PesperLegacyTestBypass=false`）：**`BUILD SUCCESSFUL in 54s`**。
+    - `serverClassloadingTest`：**`PASS 2463 common classes`**
+    - `agriCatalogTest`：**`PASS (452 checks)`**
+    - `runHighPowerGameTest`：**`19/19 PASS`（`2.430 s`）**（`hum01–hum13` + `kaiju_integration` 3 + `ultra_integration` 3）
+  - 最新正式产物（`source/build/libs/`）：
+    - `academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar`：`132,769,668 B`（`127M`），SHA-256 `b80b614b70fb060bf1e4d0508e48b2e6f93ce497e7a6952232e365ef0522fcc2`
+    - `aca-bio-hum-0.9.1-embedded.jar`：`20,461,043 B`（`20M`），SHA-256 `02985e716df51e96893c2a12b2caf8468f2be7514c192d23c245f2b167d19f6d`
+    - `aca-omnitrix-neoforge-1.21.1-0.8.4-embedded.jar`：`3,605,001 B`（`3.4M`），SHA-256 `ae392a04fc23f2778a9d46b162a3195734bce7e624345beed53ab21cbb09f82e`
+    - `godzilla-box-1.21.1-neoforge-6.0.0-embedded.jar`：`4,835,770 B`（`4.6M`），SHA-256 `8dafa8ac523e62a4f560ddb2414c966a727057da288c6be179efd9548339e676`
+- **待后续项**：客户端实机验收（阿斯卡隆 `66×` 加速飞行与地面/普通飞行对比、无 YSM/有 YSM 两种启动模式、战斗 AI 模块 A/B/C 录屏验收）、`aca_ultraman` `V/C/R` 等 8 键位冲突方案待拍板（当前保持原状）、`fleet` 296 条合成音与 4 条 `classic-oracles` 锁定旧音、`aca_ultraman` 7 条无害 unused uniform/sampler WARN。
+
+## 2026-12-22 ~ 2026-12-28 阶段里程碑补录
+
+- **`39864320`（2026-12-22）**：Tier-1 零视觉损失瘦身（主 JAR `180M → 125.19M`：`pngquant+oxipng`、RDP 动画抽稀及 `titan-ecology-expansion-0.1.0.jar` 去重至 `7,498,182 B` / SHA-256 `aa2f488e665b995c01a3a22651ae79ea9649cfa3bf980bd4c8c2dc4ca617a040`）。
+- **`2eac7801` / `5164eb9a`（2026-12-23）**：升级 `StoryYsm` 桥接并阶段性索引 4 名 v20 标杆模型。
+- **`29603ea9`（2026-12-26）**：内嵌全部 100 名 **`v36` 精品 YSM 2.6 模型**（`story_ysm_v36.zip` / `.json`，800 文件），移除旧皮肤及 v18.5.1/v20 配置，检测到 `yes_steve_model` 时自动释放。
+- **`c77657c3` / `5602da57`（2026-12-26）**：落地 **Combat AI 模块 A / B / C**（近战扫掠与垫步、实时瞄准/弹道预判/韧性恢复、领域首领化与 `IronGolem + BlockDisplay` 共鸣核、攻击令牌上限、领域核心 UX 及 `hum08–hum12`）。
+- **`0d5ac9b4`（2026-12-28）**：同步 `ACA-Skins-Remake` 全部 **435 张**过审重制皮肤（403 `acabiohum` + 31 `city_npc` + `urban_calibrator`）。
+
 ## 2026-12-22 永久画质优先瘦身（386M → 180M）+ Kaiju 原生动态等级与统一 `EsperDamageGuard`
 
 - **Kaiju 100% 复用 ACA 本体原生系统**：

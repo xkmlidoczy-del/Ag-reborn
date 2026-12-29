@@ -16,7 +16,8 @@
     "AscalonProtection",
     "EntityRemovalGuard",
     "AscalonPlayerGuard",
-    "AscalonServerPlayerGuard"
+    "AscalonServerPlayerGuard",
+    "AscalonFlightSpeedLimit"
   ],
   "client": [
     "FirstPersonHands",
