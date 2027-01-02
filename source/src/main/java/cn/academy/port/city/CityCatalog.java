@@ -41,13 +41,18 @@ public final class CityCatalog {
     }
 
     static MerchantOffers offers(String shop) {
+        return offers(shop, null);
+    }
+
+    static MerchantOffers offers(String shop, net.minecraft.world.entity.player.Player buyer) {
         var offers = new MerchantOffers();
         for (Good good : GOODS) if (good.shop().equals(shop)) {
             var item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("academy", good.id()));
             ItemStack output = good.id().equals("energy_unit")
                     ? cn.academy.port.energy.ClassicEnergyItemHelper.createEmptyItem(item)
                     : new ItemStack(item, good.count());
-            offers.add(new MerchantOffer(new ItemCost(CityGoods.CITY_COIN.get(), good.price()), output, 1000000, 0, 0f));
+            int price = cn.academy.port.story.CityStoryItems.discountPrice(buyer, good.price());
+            offers.add(new MerchantOffer(new ItemCost(CityGoods.CITY_COIN.get(), price), output, 1000000, 0, 0f));
         }
         return offers;
     }

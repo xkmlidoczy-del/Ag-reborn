@@ -26,7 +26,7 @@ public final class CityDefense {
     private static final Set<ServerLevel> TEST_WORLDS=Collections.newSetFromMap(new WeakHashMap<>());
     public static void allowTestWorld(ServerLevel world){if(!net.neoforged.neoforge.gametest.GameTestHooks.isGametestEnabled()&&!Boolean.getBoolean("academy.qa.confirmOwnWorld"))throw new IllegalStateException("Isolated QA only");TEST_WORLDS.add(world);}
     public static boolean enabled(ServerLevel world){return CityDefenseContent.ENABLED.get()&&(world.dimension().location().toString().equals("academy:story_city_map")||TEST_WORLDS.contains(world));}
-    public static boolean civilian(LivingEntity e){return e instanceof CityNpcEntity n&&n.look()!=CityNpcEntity.Look.GUARD&&!n.sparring()||e instanceof Villager;}
+    public static boolean civilian(LivingEntity e){if(cn.academy.port.story.StoryEncounterContext.isStoryEnemy(e))return false;return e instanceof CityNpcEntity n&&n.look()!=CityNpcEntity.Look.GUARD&&!n.sparring()||e instanceof Villager;}
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void harmed(LivingDamageEvent.Post event){
         var victim=event.getEntity();if(!(victim.level() instanceof ServerLevel world)||!enabled(world)||!civilian(victim)||event.getNewDamage()<=0)return;
         registerHarm(world, victim, event.getSource());
@@ -35,13 +35,15 @@ public final class CityDefense {
     static CityDefenseData.Team registerHarm(ServerLevel world, LivingEntity victim, DamageSource source) {
         if (civilian(victim) && source.getEntity() instanceof LivingEntity suspect
                 && suspect != victim && !(suspect instanceof GuardianEntity)
+                && !cn.academy.port.story.StoryEncounterContext.isEncounterCombat(victim, suspect)
                 && !suspect.isAlliedTo(victim) && !victim.isAlliedTo(suspect))
             return dispatch(world, victim, suspect);
         return null;
     }
 
     public static CityDefenseData.Team dispatch(ServerLevel world,LivingEntity victim,LivingEntity suspect){
-        if(!enabled(world)||!civilian(victim)||suspect instanceof GuardianEntity||suspect==victim)return null;
+        if(!enabled(world)||!civilian(victim)||suspect instanceof GuardianEntity||suspect==victim
+                ||cn.academy.port.story.StoryEncounterContext.isEncounterCombat(victim,suspect))return null;
         var data=CityDefenseData.get(world);long now=world.getGameTime();
         for(var t:data.teams.values())if(t.threats.contains(suspect.getUUID())||t.center.distanceToSqr(victim.position())<64*64){
             if (t.closedAt < 0) {

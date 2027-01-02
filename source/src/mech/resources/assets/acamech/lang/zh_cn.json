@@ -6,6 +6,7 @@
   "message.acamech.deploy_clear": "请在更开阔的地面部署机甲。",
   "message.acamech.park": "请在地面停机并离开驾驶舱后再收纳。",
   "message.acamech.owner": "只有部署者可以收纳这台机甲。",
+  "message.acamech.owner_ride": "只有部署者可以驾驶这台机甲。",
   "message.acamech.full_power": "电量已满。",
   "message.acamech.full_hull": "机体无需维护。",
   "message.acamech.occupied": "驾驶舱暂时无法进入。",

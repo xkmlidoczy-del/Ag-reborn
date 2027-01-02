@@ -229,7 +229,7 @@ public class AcaUltramanMod {
         UltraBarrier.raise(sp, UltraBarrier.poolFor(state.heroId(), state.formId(), form != null ? form.maxHealthBonus() : 200.0f));
         UltraNetwork.syncToTrackingAndSelf(sp);
         sp.level().playSound(null, sp.blockPosition(), ModSounds.ULTRA_BARRIER.get(), SoundSource.PLAYERS, 1.25f, 1.0f);
-        sp.displayClientMessage(Component.literal("§6★ 光之奇迹·形态核心重启：濒死伤害已被光之力改写！"), true);
+        sp.displayClientMessage(Component.literal("§6* 光之奇迹·形态核心重启：濒死伤害已被光之力改写！"), true);
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

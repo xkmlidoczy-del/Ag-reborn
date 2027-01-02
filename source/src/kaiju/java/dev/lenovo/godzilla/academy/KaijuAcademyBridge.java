@@ -38,6 +38,8 @@ public final class KaijuAcademyBridge {
             "protectedCapacity", BigDecimal.class);
     private static final Method REGISTER_LIVING_PROTECTOR = find("cn.academy.port.highpower.EsperDamageGuard",
             "registerLivingProtector", Predicate.class, ToDoubleFunction.class);
+    private static final Method REGISTER_APEX_GUARD = find("cn.academy.port.highpower.PlayerShieldArmor",
+            "registerApexGuard", Predicate.class);
     private static final Method BLOCK_KILL_COMMAND = find("cn.academy.port.highpower.EsperDamageGuard", "blockKillCommand");
     private static final Method BLOCK_FORCED_DEATH = find("cn.academy.port.highpower.EsperDamageGuard", "blockForcedDeath");
     private static final Method ALLIED = find("cn.academy.port.api.ControlRelations", "allied",
@@ -119,6 +121,17 @@ public final class KaijuAcademyBridge {
         }
         try {
             REGISTER_LIVING_PROTECTOR.invoke(null, protects, damageUnit);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 注册非玩家巨兽进入 ACA 唯一权威的 PlayerShieldArmor.registerApexGuard（仅免纯环境伤，保留直伤/击退/药水）。 */
+    public static void registerApexGuard(Predicate<LivingEntity> guard) {
+        if (REGISTER_APEX_GUARD == null || guard == null) {
+            return;
+        }
+        try {
+            REGISTER_APEX_GUARD.invoke(null, guard);
         } catch (Throwable ignored) {
         }
     }

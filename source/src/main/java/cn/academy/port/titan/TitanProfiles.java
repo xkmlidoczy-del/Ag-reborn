@@ -29,16 +29,17 @@ public final class TitanProfiles {
                 default -> 4;
             };
         }
+        // Unified scale aligned to HighPowerLevel (Lv.5 = 2,000 HP / 600 Sh = 2,600 EHP, Power = 110):
+        // - Tier 3 raid titans: unit = 95 -> HP ~4,845–6,926, melee ~158–253, skills ~261–451
+        // - Tier 4 apex titans: unit = 140 -> HP ~7,350–10,080, melee ~280–397, skills ~455–700
         public java.math.BigDecimal damageUnit() {
-            return java.math.BigDecimal.valueOf(tier() == 3 ? 3_162 : 56_234);
+            return java.math.BigDecimal.valueOf(tier() == 3 ? 95 : 140);
         }
         public double meleeAttack() {
-            return attack() * damageUnit().doubleValue() / 6;
+            return attack() * damageUnit().doubleValue() / 6.0;
         }
 
         private java.math.BigDecimal encounterHealthUnit() {
-            // The same encounter factor applies to ordinary post-armor damage and healing.
-            // A sword therefore removes the same fraction of the bar as in legacy worlds.
             int percent = switch (id) {
                 case "myco_frog" -> 125;
                 case "grove_titan" -> 108;
@@ -48,7 +49,11 @@ public final class TitanProfiles {
                 case "clockwork_rex", "ironback" -> 92;
                 default -> 100;
             };
-            return damageUnit().multiply(java.math.BigDecimal.valueOf(percent,2)).divide(java.math.BigDecimal.valueOf(20));
+            // Factor 3/40 (0.075) keeps T3 in 4.8k–6.9k HP and T4 in 7.3k–10.1k HP directly without story patches.
+            return damageUnit()
+                    .multiply(java.math.BigDecimal.valueOf(percent, 2))
+                    .multiply(java.math.BigDecimal.valueOf(3))
+                    .divide(java.math.BigDecimal.valueOf(40), 4, java.math.RoundingMode.HALF_UP);
         }
         public java.math.BigDecimal encounterHealth() {
             return encounterHealthUnit().multiply(java.math.BigDecimal.valueOf(health));

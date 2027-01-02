@@ -160,11 +160,13 @@ public final class CityDialogueScreen extends Screen {
         boolean over=b.active&&(b.isFocused()||mx>=b.vx&&mx<b.vx+b.vw&&my>=b.vy&&my<b.vy+b.vh);
         b.hover+=( (over?1:0)-b.hover)*Math.min(1,dt/95d);
         boolean utility=b.id.equals("leave")||b.id.equals("previous")||b.id.equals("next");
-        int accent=b.id.equals("heal")?0xa5dbca:b.id.equals("repair")||b.id.equals("trade")?GOLD:CYAN;
+        boolean engage=b.id.equals("story_engage");
+        int accent=engage?0xff6e6e:b.id.equals("story_brief")||b.id.equals("story_next")?GOLD:
+                b.id.equals("heal")?0xa5dbca:b.id.equals("repair")||b.id.equals("trade")?GOLD:CYAN;
         double alpha=b.active?1:.36;
-        drawing.fill(b.vx,b.vy,b.vw,b.vh,0x1b2b36,(utility?.22:.50)*alpha);
-        drawing.fill(b.vx,b.vy,b.vw,b.vh,0x335566,b.hover*.66*alpha);
-        drawing.fill(b.vx,b.vy+b.vh-1,b.vw,1,MUTED,.26*alpha);
+        drawing.fill(b.vx,b.vy,b.vw,b.vh,engage?0x3a1c22:0x1b2b36,(utility?.22:engage?.68:.50)*alpha);
+        drawing.fill(b.vx,b.vy,b.vw,b.vh,engage?0x5c242c:0x335566,b.hover*.66*alpha);
+        drawing.fill(b.vx,b.vy+b.vh-1,b.vw,1,engage?accent:MUTED,(engage?.72:.26)*alpha);
         if(b.hover>.01) {
             drawing.fill(b.vx,b.vy,2,b.vh,accent,.95*b.hover);
             drawing.fill(b.vx,b.vy+b.vh-1,b.vw*b.hover,1,accent,.82*b.hover);
@@ -175,8 +177,14 @@ public final class CityDialogueScreen extends Screen {
         }
         drawing.texture(topicIcon(b.id),b.vx+11,b.vy+8,25,25,.78*alpha);
         String text=b.getMessage().getString();double size=19;
-        while(size>15&&drawing.width(text,size)>b.vw-56) size--;
-        drawing.text(text,b.vx+45+2*b.hover,b.vy+(b.vh-size)/2-1,size,over?INK:0xc8d8df,alpha,0);
+        double maxTextW=b.vw-56;
+        while(size>15&&drawing.width(text,size)>maxTextW) size--;
+        if(drawing.width(text,size)>maxTextW) {
+            int len=text.length();
+            while(len>2&&drawing.width(text.substring(0,len)+"..",size)>maxTextW) len--;
+            text=text.substring(0,Math.max(1,len))+"..";
+        }
+        drawing.text(text,b.vx+45+2*b.hover,b.vy+(b.vh-size)/2-1,size,over?INK:(engage?0xffe0d6:0xc8d8df),alpha,0);
     }
     private String topic() {
         if(view.options().stream().anyMatch(o -> o.id().equals("demo"))) return tr("dialogue.esper");

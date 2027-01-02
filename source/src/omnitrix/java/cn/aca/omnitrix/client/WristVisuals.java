@@ -200,7 +200,7 @@ final class WristVisuals {
                     sb.append("  ").append(OmnitrixClient.FLICK.getTranslatedKeyMessage().getString())
                       .append(' ').append(skillTime(snapshot.flickAt() - now));
                 }
-                if (snapshot.linkUntil() > now) sb.append(" ✦");
+                if (snapshot.linkUntil() > now) sb.append(" *");
                 statusStr = sb.toString();
             } else if (phase == Stage.COOLING) {
                 statusStr = seconds(view.ticksLeft());
@@ -216,7 +216,7 @@ final class WristVisuals {
     }
 
     private static String skillTime(double ticks) {
-        if (ticks <= 0) return "✓";
+        if (ticks <= 0) return "OK";
         return String.format(Locale.ROOT, "%.1f", Math.ceil(ticks / 2) / 10);
     }
 

@@ -80,6 +80,8 @@ public final class BioHum {
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onPlayerPlace);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onPlayerBreak);
   NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,EncounterDomainManager::onDrops);
+  AcademyCombatBridge.registerApexGuard(e -> e instanceof HumNpc npc && npc.shield() > 0f
+          && npc.balanceStats().tier().rank >= RosterBalance.Tier.T1.rank);
   if(Boolean.getBoolean("biohum.qa.server"))try{
    String qa=switch(System.getProperty("biohum.qa.server.suite","legacy")){
     case "skills" -> "ServerSkillQa";

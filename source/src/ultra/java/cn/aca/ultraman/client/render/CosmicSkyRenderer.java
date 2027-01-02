@@ -1021,7 +1021,7 @@ public final class CosmicSkyRenderer {
                 case "planet_babel" -> " [高重]";
                 default -> "";
             };
-            String text = String.format("◇ %s%s [%.2fg] (%dm)", p.zhName(), tag, p.gravityRatio(), surfaceDist);
+            String text = String.format("> %s%s [%.2fg] (%dm)", p.zhName(), tag, p.gravityRatio(), surfaceDist);
             float x = -font.width(text) / 2.0f;
             font.drawInBatch(text, x, 0f, (p.glowColor() & 0xFFFFFF) | 0xFF000000, false,
                     pose.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0x55040814, LightTexture.FULL_BRIGHT);

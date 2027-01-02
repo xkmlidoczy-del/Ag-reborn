@@ -220,15 +220,15 @@ tasks.register('macroRulesTest', JavaExec) {
     enableAssertions = true
 }
 tasks.named('check') { dependsOn 'macroRulesTest' }
-// Titan Ecology V4.9 retains mod version 0.1.0 and the existing registry IDs.
+// Titan Ecology V4.9 runtime + V6/V7 model/animation/texture assets retains mod version 0.1.0 and existing registry IDs.
 def ecologyModule = 'dev.titanecology:titan-ecology-expansion:0.1.0'
 def ecologyJar = file('integration/titan-ecology/titan-ecology-expansion-0.1.0.jar')
 def verifyEcology = tasks.register('verifyTitanEcologyArtifact') {
     inputs.file(ecologyJar)
     doLast {
         byte[] checksum = java.security.MessageDigest.getInstance('SHA-256').digest(ecologyJar.bytes)
-        if (java.util.HexFormat.of().formatHex(checksum) != 'aa2f488e665b995c01a3a22651ae79ea9649cfa3bf980bd4c8c2dc4ca617a040')
-            throw new GradleException('The embedded Titan Ecology artifact must match the verified V4.9 build.')
+        if (java.util.HexFormat.of().formatHex(checksum) != 'ab5d577852b4c3a23cc4247c459e795a08551a8c53b2dd63de5c4554daf17e66')
+            throw new GradleException('The embedded Titan Ecology artifact must match the verified V4.9+V6/V7 assets build.')
     }
 }
 tasks.named('jarJar') { dependsOn verifyEcology }

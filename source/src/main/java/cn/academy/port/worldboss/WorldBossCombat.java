@@ -63,7 +63,7 @@ public final class WorldBossCombat {
         if(!eligibleTarget(boss,victim))return;
         // Charge even a cancelled native hit against this cast; shields/iframe cannot cause unbounded retries.
         float spend=boss.reserveDamage(victim,amount);if(spend<=0)return;
-        boolean hurt=victim.hurt(boss.damageSources().mobAttack(boss),spend);
+        boolean hurt=cn.academy.port.api.NativeCombatDamage.hurtApex(victim,boss.damageSources().mobAttack(boss),spend);
         if(hurt&&boss.clip()==Clips.ROAR)
             victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,60,2),boss);
         if(hurt&&knockback>0) {

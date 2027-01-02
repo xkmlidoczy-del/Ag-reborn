@@ -2711,6 +2711,8 @@ public final class AcademyClient {
         CastPoseClient.acceptedLegacyVisual(t);
         switch(t.getString("kind")) {
             case "single_key_rejected" -> receiveSingleRejection(t);
+            case "story_waypoint" -> cn.academy.port.client.terminal.CityMap.receiveStoryWaypoint(t);
+            case "story_banner" -> StoryBannerOverlay.showFromTag(t);
             case "terminal_state","terminal_installed","terminal_app_installed","terminal_install_effect","terminal_open","terminal_app","terminal_frequency","terminal_urban_location" -> cn.academy.port.client.terminal.TerminalClient.receive(t);
             case "tutorial_open" -> cn.academy.port.client.tutorial.TutorialClient.open(t);
             case "tutorial_state","tutorial_activate" -> cn.academy.port.client.tutorial.TutorialClient.receive(t);

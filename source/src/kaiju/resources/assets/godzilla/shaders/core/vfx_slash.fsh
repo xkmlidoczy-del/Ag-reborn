@@ -1,6 +1,5 @@
 #version 150
 
-uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 
 uniform mat4 ProjMat;

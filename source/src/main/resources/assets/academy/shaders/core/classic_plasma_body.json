@@ -1,11 +1,7 @@
 {
   "vertex": "academy:classic_plasma_body",
   "fragment": "academy:classic_plasma_body",
-  "samplers": [
-    {
-      "name": "Sampler0"
-    }
-  ],
+  "samplers": [],
   "uniforms": [
     {
       "name": "ModelViewMat",

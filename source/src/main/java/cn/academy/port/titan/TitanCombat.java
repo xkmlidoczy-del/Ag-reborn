@@ -81,7 +81,7 @@ public final class TitanCombat {
                         ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,caster)).getType()==HitResult.Type.BLOCK)continue;
                 float damage=(float)(base*(ability.effect()==TitanProfiles.Effect.SHOCK && v.isInWaterOrBubble()?1.15:1));
                 boolean shielded = cn.academy.port.highpower.PlayerShieldArmor.holding(v);
-                if(cn.academy.port.highpower.CapBreak.hurt(v, level.damageSources().mobAttack(caster), damage)){
+                if(cn.academy.port.api.NativeCombatDamage.hurtApex(v, level.damageSources().mobAttack(caster), damage)){
                     if (!shielded) secondary(caster,v,ability.effect(),z.a());
                     struck.add(v.getUUID());hits++;
                 }
@@ -118,7 +118,7 @@ public final class TitanCombat {
             if(dx*dx+dz*dz>(sweep+extra)*(sweep+extra))continue;
             if(caster.distanceToSqr(victim)>(reach+sweep)*(reach+sweep))continue;
             boolean shielded = cn.academy.port.highpower.PlayerShieldArmor.holding(victim);
-            if(cn.academy.port.highpower.CapBreak.hurt(victim, level.damageSources().mobAttack(caster), meleeDamage(caster))) {
+            if(cn.academy.port.api.NativeCombatDamage.hurtApex(victim, level.damageSources().mobAttack(caster), meleeDamage(caster))) {
                 if (!shielded) impulse(victim,caster.position(),false,.7);
                 hits++;
             }
@@ -134,7 +134,7 @@ public final class TitanCombat {
     /** Apply one hit only after the server's limb cuboid actually intersects. */
     public static boolean limbHit(ServerLevel level,TitanEntity caster,LivingEntity victim) {
         boolean shielded = cn.academy.port.highpower.PlayerShieldArmor.holding(victim);
-        if(!cn.academy.port.highpower.CapBreak.hurt(victim, level.damageSources().mobAttack(caster), meleeDamage(caster)))return false;
+        if(!cn.academy.port.api.NativeCombatDamage.hurtApex(victim, level.damageSources().mobAttack(caster), meleeDamage(caster)))return false;
         if (!shielded) impulse(victim,caster.position(),false,.7);
         TitanVfx.melee(level,caster.species(),victim.position());
         caster.meleeImpactSound(victim.position());

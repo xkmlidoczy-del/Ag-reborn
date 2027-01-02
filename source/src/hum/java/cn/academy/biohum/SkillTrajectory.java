@@ -192,7 +192,7 @@ final class SkillTrajectory {
             }
             DamageSource damage = supernatural ? caster.damageSources().indirectMagic(caster, caster)
                     : caster.damageSources().mobAttack(caster);
-            if (entity.hurt(damage, (float) remaining)) {
+            if (AcademyCombatBridge.hurtApex(entity, damage, (float) remaining)) {
                 dealt++;
                 if (isRailgun) CombatSkills.shove(entity, from, 1.35);
                 Payloads.cue(caster, skill.id(), Payloads.Cue.IMPACT, hit.position.subtract(dir.scale(.15)), hit.position,

@@ -9,7 +9,7 @@ import java.util.Objects;
 
 /**
  * Pure JVM regression checks for:
- * 1. T0 & T3 canon LV1-LV5 vs NPC parity in roster_balance.json (leaving T4-T7 intact)
+ * 1. Unified HighPowerLevel-aligned T0..T7 progression in roster_balance.json
  * 2. Smooth monotonic HIGHPOWER_LEDGER scaling
  * 3. Multi-dimensional Archetype derivation across the roster
  * 4. Shared O5 factorial damage helper
@@ -62,11 +62,11 @@ public final class RosterBalanceAndO5RegressionTest {
                     check(ehp / d >= 8.5, actor + ":" + phase + " T0 EHP/D must be >= 8.5, got " + (ehp / d));
                 } else if ("T3".equals(tier)) {
                     t3Count++;
-                    check(d >= 170.0 && d <= 245.0,
-                            actor + ":" + phase + " T3 basePower must be in [170,245], got " + d);
-                    check(ehp >= 3200.0 && ehp <= 4500.0,
-                            actor + ":" + phase + " T3 EHP must be in [3200,4500], got " + ehp);
-                    check(ehp / d <= 22.0, actor + ":" + phase + " T3 EHP/D outlier check: " + (ehp / d));
+                    check(d >= 135.0 && d <= 180.0,
+                            actor + ":" + phase + " T3 basePower must be in [135,180], got " + d);
+                    check(ehp >= 2950.0 && ehp <= 4100.0,
+                            actor + ":" + phase + " T3 EHP must be in [2950,4100], got " + ehp);
+                    check(ehp / d <= 26.0, actor + ":" + phase + " T3 EHP/D outlier check: " + (ehp / d));
                 } else if ("T4".equals(tier) || "T5".equals(tier) || "T6".equals(tier) || "T7".equals(tier)) {
                     t4PlusCount++;
                     minT4Ehp = Math.min(minT4Ehp, ehp);
@@ -77,8 +77,8 @@ public final class RosterBalanceAndO5RegressionTest {
             }
             check(t0Count == 10, "expected 10 T0 phases, got " + t0Count);
             check(t3Count == 23, "expected 23 T3 phases, got " + t3Count);
-            check(t4PlusCount == 46 && minT4Ehp >= 15000.0 && minT4D >= 900.0,
-                    "T4-T7 must remain unbeatable for LV5 players and cover all 46 phases: count=" + t4PlusCount
+            check(t4PlusCount == 46 && minT4Ehp >= 6000.0 && minT4D >= 185.0,
+                    "T4-T7 must sit cleanly above LV5 (T3) across all 46 phases: count=" + t4PlusCount
                             + ", minEHP=" + minT4Ehp + ", minD=" + minT4D);
         }
 

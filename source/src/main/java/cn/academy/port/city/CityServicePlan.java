@@ -50,7 +50,7 @@ final class CityServicePlan {
     static boolean open(Role role, long dayTime) {
         long time = Math.floorMod(dayTime, 24000);
         return switch (role) {
-            case MENTOR, CANTEEN, EAST -> time < 13000;
+            case CANTEEN, EAST -> time < 13000;
             case FOOD_STREET -> time < 18000;
             default -> true;
         };

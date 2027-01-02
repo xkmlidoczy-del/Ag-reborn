@@ -153,7 +153,7 @@ public final class ArsenalScreens {
     /** Exact survival multiblock construction guide tooltip for Tier-III and Tier-IV facilities. */
     public static List<Component> multiblockGuideTooltip(FacilityKind kind, boolean formed) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal(formed ? "§a✔ 多方块基座与联动状态：已就绪" : "§c✘ 多方块基座未成型（生存建造指引）"));
+        lines.add(Component.literal(formed ? "§a[v] 多方块基座与联动状态：已就绪" : "§c[x] 多方块基座未成型（生存建造指引）"));
         switch (kind) {
             case PHASE_REPLICATOR -> {
                 lines.add(Component.literal("§7• 在工作台正下方 (§fY-1§7) 铺设 §b5×5 实心基座平台 §7(至少20格非空气方块，推荐平滑石英+四角海晶灯)"));
@@ -798,9 +798,9 @@ public final class ArsenalScreens {
                 int col = on ? (s >= 8 ? 0xFF8CFFFF : 0xFF34D8F8) : 0xFF102434;
                 g.fill(tx + 2, sy, tx + 14, sy + 3, col);
             }
-            ArsenalHudFontBridge.draw(g, mbFormed ? "§a●基座" : "§c●缺基", leftPos + 331, topPos + 106.5f, 9.0f, 0xFFFFFFFF, true, true);
+            ArsenalHudFontBridge.draw(g, mbFormed ? "§a[+]基座" : "§c[!]缺基", leftPos + 331, topPos + 106.5f, 9.0f, 0xFFFFFFFF, true, true);
             if (selectedIndex >= 0 && selectedIndex < recipes.size() && recipes.get(selectedIndex).requiresBlueprint()) {
-                ArsenalHudFontBridge.draw(g, bpUnlocked ? "§b◆蓝图" : "§e◆需芯", leftPos + 331, topPos + 118.5f, 9.0f, 0xFFFFFFFF, true, true);
+                ArsenalHudFontBridge.draw(g, bpUnlocked ? "§b[+]蓝图" : "§e[!]需芯", leftPos + 331, topPos + 118.5f, 9.0f, 0xFFFFFFFF, true, true);
             }
 
             int lx = leftPos + SCI_LAUNCH_X, ly = topPos + SCI_LAUNCH_Y;
@@ -1066,7 +1066,7 @@ public final class ArsenalScreens {
                             tierAccentColor(sp != null ? sp.tier().level : 4), true, true);
                 }
 
-                ArsenalHudFontBridge.draw(g, mbFormed ? "§a✔ 联动复制机就绪" : "§c✘ 缺5×5打印舱联动",
+                ArsenalHudFontBridge.draw(g, mbFormed ? "§a[v] 联动复制机就绪" : "§c[x] 缺5×5打印舱联动",
                         leftPos + 254.0f, topPos + 138.0f, 8.8f, 0xFFFFFFFF, true, true);
 
                 int idxIng = 0;
@@ -1199,7 +1199,7 @@ public final class ArsenalScreens {
                     ArsenalHudFontBridge.drawCentered(g, hdr, chX, topPos + 139.5f, 9.6f, 0xFFFFE694, true, true);
                 }
 
-                ArsenalHudFontBridge.draw(g, mbFormed ? "§a✔ 联动星坛就绪" : "§c✘ 缺星象祭坛联动",
+                ArsenalHudFontBridge.draw(g, mbFormed ? "§a[v] 联动星坛就绪" : "§c[x] 缺星象祭坛联动",
                         leftPos + 252.0f, topPos + 155.5f, 8.8f, 0xFFFFFFFF, true, true);
 
                 int idxIng = 0;
@@ -1418,7 +1418,7 @@ public final class ArsenalScreens {
             tip.add(new ItemStack(outItem).getHoverName().copy()
                     .append(Component.literal("  MK-" + tierRoman(sp != null ? sp.tier().level : 1)).withStyle(ChatFormatting.GOLD)));
             tip.add(Component.translatable("tooltip.academy.arsenal." + rec.outputId()).withStyle(ChatFormatting.GRAY));
-            tip.add(Component.literal(ready ? "§a✔ 材料与条件齐备，点击选中锻造" : "§e• 点击检视详细配方与 3D 模型"));
+            tip.add(Component.literal(ready ? "§a[v] 材料与条件齐备，点击选中锻造" : "§e• 点击检视详细配方与 3D 模型"));
             g.renderComponentTooltip(font, tip, mouseX, mouseY);
         }
 

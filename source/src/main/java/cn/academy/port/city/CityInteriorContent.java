@@ -188,10 +188,11 @@ public final class CityInteriorContent {
             p.displayClientMessage(Component.translatable(msgKey,drink.getHoverName()),true);
         }
         private static boolean tryBuy(Level w,BlockPos pos,Player p){
+            int price=cn.academy.port.story.CityStoryItems.discountPrice(p,2);
             int coins=p.getInventory().countItem(CityGoods.CITY_COIN.get());
-            if(!p.isCreative()&&coins<2)return false;
+            if(!p.isCreative()&&coins<price)return false;
             if(!p.isCreative()){
-                int need=2;
+                int need=price;
                 for(int i=0;i<p.getInventory().getContainerSize()&&need>0;i++){
                     ItemStack slot=p.getInventory().getItem(i);
                     if(slot.is(CityGoods.CITY_COIN.get())){int take=Math.min(need,slot.getCount());slot.shrink(take);need-=take;}

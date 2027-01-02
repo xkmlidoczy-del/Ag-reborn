@@ -231,7 +231,7 @@ public final class CombatSkills {
                         ? new net.minecraft.world.damagesource.DamageSource(
                             world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(RosterMove.FEINT), npc)
                         : npc.damageSources().mobAttack(npc);
-                boolean hurt = target.hurt(damage, RosterBalance.skillPower(npc, skill));
+                boolean hurt = AcademyCombatBridge.hurtApex(target, damage, RosterBalance.skillPower(npc, skill));
                 if (hurt) {
                     shove(target, npc.position(), .3 + skill.power() / 24);
                     impact(npc, skill, at);
@@ -287,7 +287,7 @@ public final class CombatSkills {
                 field(npc, skill, npc.position(), radius);
                 yield true;
             }
-            case DEEP_BLOOD -> target.hurt(npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill));
+            case DEEP_BLOOD -> AcademyCombatBridge.hurtApex(target, npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill));
             case MIND -> {
                 var other = (HumNpc) target;
                 int instruction = skill.id().contains("retreat") ? 1 : skill.id().contains("assist") ? 2 : 0;
@@ -403,7 +403,7 @@ public final class CombatSkills {
             }
             case REFRACT -> {
                 if(skill.id().equals("lotus_wand")){
-                    if(!target.hurt(npc.damageSources().indirectMagic(npc,npc),RosterBalance.skillPower(npc,skill)))yield false;
+                    if(!AcademyCombatBridge.hurtApex(target, npc.damageSources().indirectMagic(npc,npc),RosterBalance.skillPower(npc,skill)))yield false;
                     impact(npc,skill,target.getBoundingBox().getCenter());
                     yield true;
                 }
@@ -413,7 +413,7 @@ public final class CombatSkills {
             case ARMOR -> {
                 npc.guardUntil = world.getGameTime() + duration;
                 if (target != null && npc.validTarget(target) && npc.distanceTo(target) <= radius) {
-                    target.hurt(npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, skill));
+                    AcademyCombatBridge.hurtApex(target, npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, skill));
                     shove(target, npc.position(), .7);
                 }
                 field(npc, skill, npc.position(), radius);
@@ -463,7 +463,7 @@ public final class CombatSkills {
                             Math.min(36.0, skill.range()), 11.5, 4.2);
                     float pwr = RosterBalance.skillPower(npc, skill);
                     for (var foe : ObbSweep.collect(world, LivingEntity.class, fan, e -> e != npc && npc.validTarget(e))) {
-                        if (foe.hurt(npc.damageSources().indirectMagic(npc, npc), pwr)) {
+                        if (AcademyCombatBridge.hurtApex(foe, npc.damageSources().indirectMagic(npc, npc), pwr)) {
                             shove(foe, npc.position(), 1.45);
                             impact(npc, skill, foe.getBoundingBox().getCenter());
                         }
@@ -586,7 +586,7 @@ public final class CombatSkills {
         if(contact==null)return;
         // The individual strands can hold their target even during normal damage invulnerability.
         target.invulnerableTime = 0;
-        if(target.hurt(npc.damageSources().mobAttack(npc),RosterBalance.skillPower(npc,skill)*0.55f))
+        if(AcademyCombatBridge.hurtApex(target, npc.damageSources().mobAttack(npc),RosterBalance.skillPower(npc,skill)*0.55f))
             Payloads.cue((ServerLevel)npc.level(),npc.getUUID(),skill.id(),cast,IMPACT,contact,contact,.52f,wire,target.getUUID(),npc.wireTier);
         if (target instanceof HumNpc saint && saint.characterId.equals("acqua")) {
             saint.getPersistentData().putLong("BioHumSaintPinned", npc.level().getGameTime() + 50);
@@ -603,7 +603,7 @@ public final class CombatSkills {
         for (var other : world.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(skill.radius()),
                 e -> e != target && npc.validTarget(e) && (e.isInWaterOrRain() || target.isInWaterOrRain()
                         || skill.id().equals("worst_discharge")) && target.hasLineOfSight(e))) {
-            if (other.hurt(npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill) * 0.45f)) {
+            if (AcademyCombatBridge.hurtApex(other, npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill) * 0.45f)) {
                 cue(npc, skill, BEAM, at, other.getBoundingBox().getCenter(), .16f);
             }
         }
@@ -1064,7 +1064,7 @@ public final class CombatSkills {
         }
         saint.getPersistentData().remove("BioHumSaintPinned");
         saint.setShield(Math.max(0f, saint.shield() * 0.20f));
-        saint.hurt(npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill) * 2.0f);
+        AcademyCombatBridge.hurtApex(saint, npc.damageSources().indirectMagic(npc, npc), RosterBalance.skillPower(npc, skill) * 2.0f);
         suppress(saint, skill.duration());
         impact(npc, skill, at);
         return true;
@@ -1076,7 +1076,7 @@ public final class CombatSkills {
         double scalingBonus = (target.getMaxHealth() + target.getArmorValue() * 2.0) * 0.18;
         double force = Math.min(base * 2.5, Math.max(base, base + scalingBonus));
         Vec3 origin = hand(npc,at);
-        if (target.hurt(npc.damageSources().indirectMagic(npc, npc), (float) force)) {
+        if (AcademyCombatBridge.hurtApex(target, npc.damageSources().indirectMagic(npc, npc), (float) force)) {
             shove(target, npc.position(), Math.min(2.6, Math.sqrt(force) / 14.0));
         }
         double radius = Math.min(18.0, skill.radius() + Math.sqrt(force) / 12.0);
@@ -1169,7 +1169,7 @@ public final class CombatSkills {
         npc.getPersistentData().putString("BioHumCopiedAbility", copied);
         if (copied.equals("vector_impact")) {
             shove(target, npc.position(), 1.3);
-            target.hurt(npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, skill));
+            AcademyCombatBridge.hurtApex(target, npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, skill));
             cue(npc, skill, BEAM, npc.rightHand(), target.getEyePosition(), .34f);
         } else {
             var borrowed = Skills.get(copied);
@@ -1199,7 +1199,7 @@ public final class CombatSkills {
         }
         data.remove("BioHumGoodDeeds");
         float dmg = RosterBalance.skillPower(npc, skill) * deeds * 3.0f;
-        target.hurt(npc.damageSources().indirectMagic(npc, npc), dmg);
+        AcademyCombatBridge.hurtApex(target, npc.damageSources().indirectMagic(npc, npc), dmg);
         Payloads.cue(npc, skill.id(), IMPACT, target.position(), target.position(), 3.8f, 1, target.getUUID());
         return true;
     }
@@ -1266,7 +1266,7 @@ public final class CombatSkills {
             if (CloseCombat.terrainSurface(world, sampleCenter, e.getBoundingBox().getCenter()).block() != null) continue;
             if (harm) {
                 double damage = RosterBalance.skillPower(npc, skill) * (1 - .55 * distance / Math.max(.01, skill.radius()));
-                e.hurt(npc.damageSources().indirectMagic(npc, npc), (float) damage);
+                AcademyCombatBridge.hurtApex(e, npc.damageSources().indirectMagic(npc, npc), (float) damage);
                 shove(e, center, force);
             } else {
                 e.setTicksFrozen(Math.max(e.getTicksFrozen(), skill.duration()));

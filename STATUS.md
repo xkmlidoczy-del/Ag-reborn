@@ -1,6 +1,38 @@
 # 状态 / Status
 
 
+## 2027-01-02 Round 2–5 总收口：光学 HUD V2 · 魔禁/超炮正统编年史 · T7=10¹⁶ 位阶 · 5 尊 V5 泰坦 · Apex 契约 · P1/P2 体验打磨（未 commit/未 push）
+
+- **高定斜切光学 HUD V2.0 + 去重 + 避让**：
+  - `assets/academy/textures/gui/bossbar/` 新增 **18 张 4× 超采样 RGBA 贴图**（`87.9 KiB`）；`AcademyBossBarOverlay` 全贴图驱动 + 顺序无关 `lastStoryWaveSeenMs (150ms)` 根治 `校准者`/`熔岩暴龙` 双条叠加 + 4 处 `1–3px` 像素精准对齐；`StoryBannerOverlay` `bh=36` 平滑淡出分层；`UltraHudOverlay` 抬至 **`sh-86/sh-81`**（`formBarY=sh-104`），四层彻底零重叠。
+- **正统《魔禁/超炮》编年史剧情 V2.0 + 生存全功能闭环**：
+  - 21 位原著角色严格按 `OT01..OT22 -> NT09 -> NT13 -> NT18` 排布（`D20` 移除神裂改为纯科学 4 连、`MAGIC_GODS` 正序 `fiamma -> othinus -> high_priest`、`D21` 标注“禁书外典”），`StoryWorldBeacons` 自动预埋 10 座 3D `story_beacon`（根治 `ChunkEvent.Load` 死锁），`CityDialogue` 升级 3 页性格翻页对白，`CityMap` `1x` 增加 `D7` 角标与 23 学区参考底网；
+  - 补齐 `student_id` 全城商店/料理/医护/修理 8 折、`pulse_tracker`/`hound_supply_case` 诚实文案对齐、`PASSIVE_RESERVE_SHIELD` 持久化防丢拾刷盾、主世界统一冷却时钟、G03→G04 组件匹配与先取名防提示“空气”、`CITY_COIN` 拆堆与防传送白嫖、`CityMapStore` 二次进城 `ConcurrentModificationException`、`EncounterDomainManager` 异步复原期接管、标注过时旧文档 `CITY_NPC_ABILITY_NUMBERS_20261108.md`。
+- **全局数值尺度统一对齐 `HighPowerLevel`（消除野外 2.7M / 960k 血墙与魔数补丁）**：
+  - `TitanProfiles.java`：`T3 damageUnit = 95`（`4,845–6,926 HP`）、`T4 damageUnit = 140`（`7,350–10,080 HP`，**`lava_rex = 10,080`**）；
+  - `RosterBalance.java`（100 角色 / 121 阶段严格单调）：`T0 55..78 -> T3 2,000..2,750 -> T4 4,500..6,000 -> T5 9,500..12,500 -> T6 14,000..18,000`；**`T7` 全部 4 位真魔神独立调至 `10¹⁶` 宇宙位阶**（`othinus 2.60e16/1.80e16/1.60e16`、`high_priest 2.10e16/1.50e16/1.35e16`、`nephthys 1.80e16/1.30e16/1.20e16`、`niang_niang 1.80e16/1.20e16/1.25e16`，`referenceD=1.35e16`，上限抬至 `1.0e19`）；`AcademyBossBarOverlay` 新增 `formatCompact(double)` 杜绝 `2147483647` 溢出（实拍 `2.60e16/2.60e16`）；
+  - `StoryWaveSpawner.java` 清除全部 `0.0035`/`0.002`/`0.008`/`0.015` 魔数补丁，`STUDENT` 起全线 `1.0×` 原生直连。
+- **5 尊提升最显著泰坦兼容适配 V5 优化模型 + `titan-ecology` 156 种精修 + 38 张贴图升级**：
+  - `source/scripts/adapt_titan_v5_models.py`（数据驱动单一 `SPECIES_MAP`，幂等可复现）：适配 **`ossuary_dragon` (`174->413`)、`frost_bastion` (`214->353`)、`grove_titan` (`248->377`)、`dune_scorpion` (`343->450`)、`lava_rex` (`274->315`)**（保留更密的 `clockwork_rex`/`ironback`/`myco_frog` 原版不动），补齐全部 `TitanPattern` 技能挂点与 `tail_slam` SAT 碰撞校准，并对 39 块零厚度共面面片（含 `ossuary_dragon` 6 块翼膜）对称加厚 `inflate=0.3` 根治深度条纹（实机净省 `2.11 MB`）。
+  - `titan-ecology-expansion-0.1.0.jar`（`3.36 MiB`，SHA-256 `ab5d577852b4c3a23cc4247c459e795a08551a8c53b2dd63de5c4554daf17e66`）：清除 11 种 21 块悬空 `wc_cuff_*`、去漂白、夜光 `<0.15%` 清零（中位 `0.189%->0.500%`）、**`68/68` 方块中文全汉化**（`ascii_only_blocks=0`）、`CitySpreadGuard` 都市双重防扩散（保留野外 SPR 寄生兽式感染机制不变）。
+- **Round 5 P1/P2 体验打磨（严守 P0 不动与 SPR 扩散红线）**：
+  - `amethyst_fiber` 烧制/2×2 水池指引、D7 落地指引、`MENTOR` 全天候在岗（移除 `time < 13000`）、都市死亡返城提示、`student_id` 丢证免费补领、全通 10/10 重战入口、`CityDialogueScreen` `[立刻迎战]` 强调色与文本省略裁剪、`D20`/`MAGIC_GODS` 波次间 `5s` 喘息 + 回血/回盾 `35%` + 清过载（`onStoryIncomingDamage` 放行 `BYPASSES_INVULNERABILITY`）；
+  - `UltraFlightSpeedLimit` 放开行星内红球 G4（`12 b/t`）；`TrainCarEntity` 重写 `shouldBeSaved()=false` 与登出/登录救出防幽灵车；`MechEntity` 增加车主锁与毁机返料；解除默认撞键（`CityMap` 打点 `N->.`、`Omnitrix` 护甲 `M->\` 全空键）；`720p guiScale=3` 彻底错开 `Target Rail`/`UltraHudOverlay`/`CockpitHud`（`0.55×` 左下）/`CityMap`/`StoryBanner`；`KaijuTerrainEffects` 保护 `story_city_map` 与箱子/建筑方块实体。
+  - 22 构件 3D `story_beacon` + 9 枚 `64×64` 剧情图标 + 29 张 `<280B` 粗糙贴图升级 + `bone_spike.png` 竖缝修复；13 条着色器 `WARN` 清零；11 条削波归一 + 清理 39 条零引用旧 OGG（`-355.5 KB`）。
+- **单一公共 Apex 战斗契约（仅限强力白名单，普通野怪 100% 不接入）**：
+  - `PlayerShieldArmor.registerApexGuard` + `NativeCombatDamage.hurtApex` 统一接入 **12 尊泰坦、`acabiohum` 持盾强力角色（`T1+`，放过 `T0` 平民）、`UrbanCalibrator`、`GuardianEntity`、`world_boss`、`godzilla`**；
+  - 防御端对非玩家 Apex 使用显式 `isPureEnvironment(source)`（免疫坠落/火/岩浆/溺水/窒息/仙人掌/浆果/饥饿/冻伤/干涸/撞墙/石笋/烫地/凋灵/无源雷击，放行 `BYPASSES_INVULNERABILITY`/`genericKill`/`/kill`/虚空及 `DamageTypes.MAGIC` 防破法术契约）；进攻端清零 `invulnerableTime=0` 并走 `CapBreak.hurt`（跳过创造/旁观/硬性 `isInvulnerable`）。
+- **验证与终版产物（`git status`: `225` 项未提交 = `M 148 / D 39 / ?? 38`，`/Volumes/Lenovo` 可用 `497 GiB`）**：
+  - `slim_assets.py --check`：**`206.01 MB / 221.0 MB PASS`**；`check-canon-sound-artifacts.py` **`16/16 PASS`**；`META-INF/jarjar/` **`9/9` 子包 SHA-256 `MATCH`**（加内嵌 `geckolib 4.7`），全部 `0o644`。
+  - 自动化测试：`:rosterBalanceAndO5Test` **`154/154`**；`:serverClassloadingTest` **`2491` 公共类 PASS**；`:agriCatalogTest` **`452/452`**；`:runHighPowerGameTest`（全 7 命名空间 + `apex_combat_guard_and_pierce_contract` 含 `T7 othinus >= 2.5e16f` 断言）**`101/101 PASS` (`14.18 s`)**。
+  - Metal GL 4.1 `zh_cn` 实机验收（`v2c/v2d/v2e/r3/r4/r5`）：`ERROR=0, FATAL=0, ConcurrentModification=0, unknown sound=0, mod shader WARN=0`；已目视复核 `r5v2_othinus_26e16_target_zh.png`、`r5v2_720p_mech_cockpit_bossbar_zh.png`、`r5v2_magic_gods_breather_zh.png`、`r5_720p_ultra_hud_vs_target_zh.png`。
+  - 终版主包：`source/build/libs/academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar`（`129,674,577 B`，SHA-256 **`f47d1b6e6655e2edff208f138f6f7dd01bca6034f03d45f6c1512a0df3946db6`**）；主要子包 `aca-bio-hum` (`abf03f72...`)、`aca-mech` (`6deb8442...`)、`aca-omnitrix` (`28202528...`)、`aca-ultraman` (`7f6ec8d7...`)、`godzilla-box` (`f6583abe...`)、`titan-ecology` (`ab5d5778...`)。
+- **诚实遗留 / 存量非阻塞积压**：
+  1. MC 1.21.1 原版毒伤底层共用 `DamageTypes.MAGIC`，为不破坏无源法术与零限伤契约暂不按 `MAGIC` 拦截；
+  2. `run-showcase/saves/` 累积 **`1.4G`** 历史测试存档待确认清理；
+  3. 预存非阻塞项：`:advancedMineRayDataTest`（未改动 `mdray_expert/blend_in.png` 旧哈希）、`Light Shield VFX2` 缺图、`achievement_icon#inventory` 缺图、`fish_computer/portraits/thinking` 降 mip `4->0`、`fleet` 警笛/引擎合成音、`titan-ecology` 刷怪权重/字幕/21 组克隆轮廓、`story_ysm_v36` 长裙/低对比度；
+  4. `CityDialogue` 3 页翻页界面与 `kiryu heavy_attack` 远景、`canon_fx4_dissolve`/`classic_plasma_body` 特写待玩家实机顺手体验。
+
 ## 2026-12-29 V21.0 16 星域三环宇宙、红球 G1–G4、龙珠 Z 垂死那美克星与拉奥吞噬氪星渲染
 
 - **6 颗新增核心星球（10 → 16 颗，明确跳过非星球 `lly`/露露耶）与三环立体排布**：

@@ -6,6 +6,7 @@
   "message.acamech.deploy_clear": "Deploy on solid ground with more clearance.",
   "message.acamech.park": "Park and leave the cockpit before packing.",
   "message.acamech.owner": "Only the deployer can pack this frame.",
+  "message.acamech.owner_ride": "Only the deployer can pilot this frame.",
   "message.acamech.full_power": "Charge is full.",
   "message.acamech.full_hull": "Hull is undamaged.",
   "message.acamech.occupied": "Cockpit unavailable.",

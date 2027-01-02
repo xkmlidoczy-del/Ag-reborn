@@ -70,7 +70,7 @@ public final class InfinityGauntletItem extends Item {
         MutableComponent row = Component.empty();
         for (Stone s : Stone.values()) {
             boolean has = data.has(s);
-            row.append(Component.literal(has ? "◆ " : "◇ ").withStyle(has ? s.chatColor : ChatFormatting.DARK_GRAY));
+            row.append(Component.literal(has ? "[+] " : "[-] ").withStyle(has ? s.chatColor : ChatFormatting.DARK_GRAY));
         }
         tooltip.add(row);
 

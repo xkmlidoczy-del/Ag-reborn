@@ -226,11 +226,13 @@ public final class BioHumCombatRuntimeTests {
             accel.guardUntil = now + 200L;
 
             float accelHpBefore = accel.getHealth();
+            float accelShBefore = accel.shield();
             float mikotoShBefore = mikoto.shield();
             // Same-tier (T3) attack reflects, drains 25% of 400 (=100) from Accel shield, and hurts Mikoto.
             accel.hurt(scene.world.damageSources().mobAttack(mikoto), 400f);
             h.assertTrue(accel.getHealth() == accelHpBefore, "reflected hit did not hurt accelerator HP");
-            h.assertTrue(Math.abs(accel.shield() - 1450f) < 0.01f, "reflection drained 100 shield: " + accel.shield());
+            h.assertTrue(Math.abs((accelShBefore - accel.shield()) - 100f) < 0.01f,
+                    "reflection drained 100 shield: " + accel.shield());
             h.assertTrue(mikoto.shield() < mikotoShBefore, "mikoto received reflected damage");
 
             // Depleting Accel shield via reflection triggers 8s overload and drops guardUntil.
@@ -245,13 +247,15 @@ public final class BioHumCombatRuntimeTests {
 
             // Restore shield & guard; T5 (>= T3 + 2) pierces T3 reflection 1:1 without self-reflect.
             accel.getPersistentData().remove(HumNpc.NBT_SHIELD_BROKEN_UNTIL);
-            accel.setShield(1550f);
+            float maxAccelSh = accel.maxShield();
+            accel.setShield(maxAccelSh);
             accel.guardUntil = now + 200L;
             accel.invulnerableTime = 0;
             float fiammaShBefore = fiamma.shield();
             accel.hurt(scene.world.damageSources().mobAttack(fiamma), 500f);
             h.assertTrue(fiamma.shield() == fiammaShBefore, "T5 attacker took zero reflected damage from T3 accelerator");
-            h.assertTrue(Math.abs(accel.shield() - 1050f) < 0.01f, "T5 attack pierced directly 1:1: " + accel.shield());
+            h.assertTrue(Math.abs((maxAccelSh - accel.shield()) - 500f) < 0.01f,
+                    "T5 attack pierced directly 1:1: " + accel.shield());
             h.succeed();
         }
     }
@@ -261,17 +265,18 @@ public final class BioHumCombatRuntimeTests {
         RosterBalance.setMode(RosterBalance.ScaleMode.STANDARD_A387);
         try (var scene = new TrackedScene(h)) {
             HumNpc fiamma = scene.npc("fiamma", "ot22_holy_right", 0, 0);
-            HumNpc othinus = scene.npc("othinus", "nt09_magic_god", 4, 0);
+            // Use T5 fading othinus (10k HP) rather than T7 (2.6e16f) so float precision cleanly observes capped ~1k damage.
+            HumNpc target = scene.npc("othinus", "nt10_fading", 4, 0);
             Skills.Skill holyRight = Skills.get("holy_right");
-            float othinusTotalBefore = othinus.getHealth() + othinus.shield();
+            float targetTotalBefore = target.getHealth() + target.shield();
             float basePower = RosterBalance.skillPower(fiamma, holyRight);
 
-            CombatSkills.finish(fiamma, holyRight, othinus, othinus.getBoundingBox().getCenter(), null);
-            float othinusLost = othinusTotalBefore - (othinus.getHealth() + othinus.shield());
-            h.assertTrue(othinusLost > 0f && othinusLost <= basePower * 2.55f,
-                    "holyRight damage must be capped <= 2.5x skillPower (" + basePower + "), lost=" + othinusLost);
-            h.assertTrue(othinus.getDeltaMovement().length() < 4.5,
-                    "holyRight knockback must be capped: " + othinus.getDeltaMovement().length());
+            CombatSkills.finish(fiamma, holyRight, target, target.getBoundingBox().getCenter(), null);
+            float targetLost = targetTotalBefore - (target.getHealth() + target.shield());
+            h.assertTrue(targetLost > 0f && targetLost <= basePower * 2.55f,
+                    "holyRight damage must be capped <= 2.5x skillPower (" + basePower + "), lost=" + targetLost);
+            h.assertTrue(target.getDeltaMovement().length() < 4.5,
+                    "holyRight knockback must be capped: " + target.getDeltaMovement().length());
 
             HumNpc alice = scene.npc("alice", "gt05_anotherbible", -4, 4);
             Husk shooter = scene.husk(-4, 10, 500f);
@@ -311,14 +316,20 @@ public final class BioHumCombatRuntimeTests {
 
             FlameFamiliar familiar = scene.track(BioHum.FLAME.get().create(scene.world));
             familiar.scaleToCreator(stiyl);
-            h.assertTrue(familiar.getMaxHealth() >= 600f && familiar.getAttributeValue(Attributes.ATTACK_DAMAGE) >= 80.0,
-                    "flame familiar scales with T3 stiyl");
+            double expectedAtk = Math.max(10.0, stiyl.balanceStats().basePower() * 0.42);
+            double expectedHp = Math.max(40.0, stiyl.getMaxHealth() * 0.25);
+            h.assertTrue(Math.abs(familiar.getMaxHealth() - expectedHp) < 0.5
+                            && Math.abs(familiar.getAttributeValue(Attributes.ATTACK_DAMAGE) - expectedAtk) < 0.5,
+                    "flame familiar scales with T3 stiyl: hp=" + familiar.getMaxHealth()
+                            + " atk=" + familiar.getAttributeValue(Attributes.ATTACK_DAMAGE));
 
             HumNpc mikoto = scene.npc("mikoto", "ot03", 0, 0);
             Construct construct = scene.track(BioHum.CONSTRUCT.get().create(scene.world));
             scene.world.addFreshEntity(construct);
             construct.arm(mikoto, "iron_sand_colossus", scene.origin.add(2, 0, 0), 100f, 120);
-            h.assertTrue(construct.getMaxHealth() >= 650f && construct.getArmorValue() >= 6,
+            double expectedConstructHp = Math.max(56.0, mikoto.getMaxHealth() * 0.28);
+            h.assertTrue(Math.abs(construct.getMaxHealth() - expectedConstructHp) < 0.5
+                            && construct.getArmorValue() >= 6,
                     "construct scales with T3 mikoto: hp=" + construct.getMaxHealth());
 
             HumNpc frenda = scene.npc("frenda", "ot15_item", 6, 0);

@@ -589,6 +589,8 @@ public final class MechEntity extends Entity {
             consume(player, held);
             player.displayClientMessage(Component.translatable("message.acamech.hull", hull(), chassis.hull), true);
             level().playSound(null, blockPosition(), MechSounds.REPAIR.get(), SoundSource.NEUTRAL, .85f, 1.04f);
+        } else if (owner != null && !owner.equals(player.getUUID()) && !player.isCreative()) {
+            return message(player, "owner_ride");
         } else if (isVehicle() || !player.startRiding(this)) {
             return message(player, "occupied");
         }
@@ -619,7 +621,10 @@ public final class MechEntity extends Entity {
             if (damage >= hull()) {
                 ejectPassengers();
                 level().playSound(null, blockPosition(), MechSounds.DEATH.get(), SoundSource.NEUTRAL, 1.05f, .92f);
-                spawnAtLocation(Items.IRON_INGOT, chassis == Chassis.ATLAS ? 4 : 2);
+                spawnAtLocation(Items.IRON_INGOT, chassis == Chassis.ATLAS ? 8 : 6);
+                spawnAtLocation(Items.REDSTONE, 3);
+                int cells = charge() >= 180 ? Math.min(4, Math.max(1, charge() / 360)) : 0;
+                if (cells > 0) spawnAtLocation(MechMod.CELL.get(), cells);
                 discard();
             } else {
                 setHull(hull() - damage);

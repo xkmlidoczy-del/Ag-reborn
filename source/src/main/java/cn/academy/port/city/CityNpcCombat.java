@@ -33,7 +33,9 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
     private Mode mode=Mode.DAILY;
     private LivingEntity enemy;
     private UUID duel;
-    private long duelUntil,lastThreat,nextDecision,nextMeleeStrike;
+    private UUID storyTarget;
+    private int storyGunVariant=-1;
+    private long duelUntil,lastThreat,nextDecision,nextMeleeStrike,nextStoryShot;
     private String identity="";
     private boolean fleeOnly;
     private CityNpcEntity.Activity previousActivity=CityNpcEntity.Activity.STAND;
@@ -53,6 +55,19 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
     public boolean busy(){return mode!=Mode.DAILY||runtime.busy()||cn.academy.port.city.defense.CityDefense.escorted(npc);}
     public boolean dueling(){return duel!=null;}
     public boolean dueling(Player p){return duel!=null&&duel.equals(p.getUUID());}
+    public boolean isStoryHostile(){return storyTarget!=null;}
+    public void engageStoryTarget(ServerPlayer target,int gunVariant){
+        if(target==null)return;
+        this.storyTarget=target.getUUID();
+        this.storyGunVariant=gunVariant;
+        this.enemy=target;
+        this.home=npc.blockPosition();
+        this.fleeOnly=false;
+        this.mode=Mode.ALERT;
+        this.lastThreat=npc.level().getGameTime();
+        this.nextDecision=this.lastThreat+10;
+        publish();
+    }
     private static boolean lowHealth(LivingEntity entity) {
         return cn.academy.port.highpower.CityNpcPower.health(entity).compareTo(
                 cn.academy.port.highpower.CityNpcPower.maxHealth(entity).multiply(new java.math.BigDecimal("0.15")).max(java.math.BigDecimal.valueOf(2)))<=0;
@@ -61,7 +76,8 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
     @Override public boolean mayAttack(LivingEntity target) {
         if(target==null||target==npc||target instanceof CityNpcEntity||!target.isAlive()||target.isRemoved()
                 ||target.level()!=npc.level()||target.isAlliedTo(npc)||npc.isAlliedTo(target))return false;
-        if(target instanceof Player p)return duel!=null&&duel.equals(p.getUUID())&&!p.isCreative()&&!p.isSpectator();
+        if(target instanceof Player p)return (duel!=null&&duel.equals(p.getUUID())
+                || storyTarget!=null&&storyTarget.equals(p.getUUID()))&&!p.isCreative()&&!p.isSpectator();
         return !(target instanceof cn.academy.port.city.defense.GuardianEntity)
                 && (target == enemy || cn.academy.port.canon.CanonTargetPolicy.hostile(target));
     }
@@ -100,6 +116,7 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
         if(source.getEntity() instanceof LivingEntity attacker&&attacker!=npc) {
             if(attacker instanceof Player) {
                 if(dueling((Player)attacker)){enemy=attacker;lastThreat=npc.level().getGameTime();}
+                else if(storyTarget!=null&&storyTarget.equals(attacker.getUUID())){enemy=attacker;fleeOnly=false;mode=Mode.ALERT;lastThreat=npc.level().getGameTime();}
                 else if(!busy()){rememberDaily();mode=Mode.RETREATING;enemy=attacker;lastThreat=npc.level().getGameTime();}
             } else if (!(attacker instanceof CityNpcEntity) && !(attacker instanceof cn.academy.port.city.defense.GuardianEntity)
                     && !attacker.isAlliedTo(npc) && !npc.isAlliedTo(attacker)) {
@@ -135,6 +152,26 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
         long now=npc.level().getGameTime();data.tick();runtime.tick();
         if(cn.academy.port.city.defense.CityDefense.escorted(npc)&&duel==null){runtime.abort();return;}
         if(now%100==0)checkpoint();if(now%5==0)publish();
+        if(storyTarget!=null&&npc.level() instanceof ServerLevel srv){
+            var sp=srv.getPlayerByUUID(storyTarget);
+            if(sp!=null&&sp.isAlive()&&!sp.isCreative()&&!sp.isSpectator()){
+                enemy=sp;lastThreat=now;fleeOnly=false;if(mode==Mode.DAILY||mode==Mode.RETURNING)mode=Mode.ALERT;
+                if(storyGunVariant>=0&&now>=nextStoryShot&&npc.distanceToSqr(sp)<36*36&&cn.academy.port.fleet.FleetBallistics.clearShot(npc,sp)){
+                    var stack=npc.getMainHandItem();
+                    if(stack.getItem() instanceof cn.academy.port.fleet.GunItem gun){
+                        int ammo=cn.academy.port.fleet.GunItem.ammo(stack);
+                        if(ammo<=0){cn.academy.port.fleet.GunItem.ammo(stack,gun.capacity());nextStoryShot=now+30;}
+                        else{
+                            cn.academy.port.fleet.GunItem.ammo(stack,ammo-1);
+                            cn.academy.port.fleet.GunItem.lastFire(stack,now);
+                            nextStoryShot=now+Math.max(12,cn.academy.port.fleet.InteractionLab.COOLDOWN[gun.variant]*2);
+                            cn.academy.port.fleet.AudioDefs.emit(npc,gun.variant,"fire",now);
+                            cn.academy.port.fleet.FleetBallistics.fire(npc,gun.variant,sp.getBoundingBox().getCenter().subtract(npc.getEyePosition().add(0,-.12,0)));
+                        }
+                    }
+                }
+            }
+        }
         if(duel!=null) {
             if(!enemyValid()||now>=duelUntil||enemy instanceof Player p&&(p.isCreative()||p.isSpectator())) {finishDuel("duel_finished");return;}
             if(lowHealth(enemy)){finishDuel("duel_player_yield");return;}
@@ -170,6 +207,14 @@ public final class CityNpcCombat implements EntityAbilityRuntime.Host {
             runtime.abort();enemy=null;mode=Mode.RETURNING;return;
         }
         npc.getLookControl().setLookAt(enemy,30,30);
+        if(storyTarget!=null&&storyGunVariant>=0&&enemyValid()){
+            mode=Mode.ALERT;
+            double dist=npc.distanceTo(enemy);
+            if(dist>14.0) npc.getNavigation().moveTo(enemy,1.02);
+            else if(dist<6.0) retreat(enemy);
+            else circleStrafe(enemy,now);
+            return;
+        }
         var state=data.ability;
         if(fleeOnly||npc.esper()==CityEspers.Profile.NONE||!mayAttack(enemy)||!state.overloadFine||state.cp<state.maxCp()*.12||state.overload>state.maxOverload()*.82
                 ||data.skillCp<data.skillMaximum()*.12

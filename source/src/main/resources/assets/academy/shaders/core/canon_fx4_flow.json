@@ -74,15 +74,6 @@
       "values": [
         0
       ]
-    },
-    {
-      "name": "ScreenSize",
-      "type": "float",
-      "count": 2,
-      "values": [
-        1,
-        1
-      ]
     }
   ]
 }

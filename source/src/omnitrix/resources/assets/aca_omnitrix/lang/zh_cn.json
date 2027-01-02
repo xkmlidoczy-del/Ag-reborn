@@ -45,7 +45,7 @@
   "watch.aca_omnitrix.resist": "连按 %s 挣脱",
   "watch.aca_omnitrix.resisted": "已挣脱接管",
   "watch.aca_omnitrix.override": "OVERRIDE / 系统已接管",
-  "watch.aca_omnitrix.override_noise": "OV/RIDE ▒ 系统已接管",
+  "watch.aca_omnitrix.override_noise": "OV/RIDE / 系统已接管",
   "watch.aca_omnitrix.motion_passed": "动议通过",
   "watch.aca_omnitrix.dry_out": "皮肤开始脱水，返回水中",
   "watch.aca_omnitrix.overloaded": "发射器过载：每次触发发射三次",

@@ -87,11 +87,11 @@ public class SolarSpecialtyItem extends Item {
                     if (state.isTransformed()) {
                         state.setEnergy(Math.min(UltraPlayerState.MAX_ENERGY, state.energy() + 900));
                         UltraNetwork.syncToTrackingAndSelf(sp);
-                        sp.displayClientMessage(Component.literal("§b★ 氦-3聚变脉冲注入！彩色计时器能量回复 +900"), true);
+                        sp.displayClientMessage(Component.literal("§b* 氦-3聚变脉冲注入！彩色计时器能量回复 +900"), true);
                     } else {
                         sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 1));
                         sp.addEffect(new MobEffectInstance(MobEffects.JUMP, 400, 1));
-                        sp.displayClientMessage(Component.literal("§b★ 氦-3推进脉冲已激活机动强化"), true);
+                        sp.displayClientMessage(Component.literal("§b* 氦-3推进脉冲已激活机动强化"), true);
                     }
                     sl.sendParticles(ParticleTypes.END_ROD, sp.getX(), sp.getY() + 1.1, sp.getZ(), 24, 0.5, 0.7, 0.5, 0.12);
                     sl.playSound(null, sp.blockPosition(), ModSounds.SOLAR_CRYSTAL.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -106,14 +106,14 @@ public class SolarSpecialtyItem extends Item {
                     }
                     sl.sendParticles(ParticleTypes.LAVA, sp.getX(), sp.getY() + 1.0, sp.getZ(), 22, 1.8, 0.5, 1.8, 0.08);
                     sl.playSound(null, sp.blockPosition(), ModSounds.SPECIAL_FIREBALL.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-                    sp.displayClientMessage(Component.literal("§6★ 金星浓硫酸破甲雾释放！（命中敌对目标：" + targets.size() + "）"), true);
+                    sp.displayClientMessage(Component.literal("§6* 金星浓硫酸破甲雾释放！（命中敌对目标：" + targets.size() + "）"), true);
                 }
                 case MARS_HEMATITE -> {
                     sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 500, 1));
                     sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 500, 0));
                     sl.sendParticles(ParticleTypes.FLAME, sp.getX(), sp.getY() + 1.0, sp.getZ(), 24, 0.6, 0.8, 0.6, 0.06);
                     sl.playSound(null, sp.blockPosition(), ModSounds.MELEE_PUNCH.get(), SoundSource.PLAYERS, 0.9f, 1.0f);
-                    sp.displayClientMessage(Component.literal("§c★ 火星赤铁星核共振！近战刚力与重甲减伤已强化（25s）"), true);
+                    sp.displayClientMessage(Component.literal("§c* 火星赤铁星核共振！近战刚力与重甲减伤已强化（25s）"), true);
                 }
                 case EUROPA_LUCIFERIN -> {
                     sp.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1800, 0));
@@ -122,18 +122,18 @@ public class SolarSpecialtyItem extends Item {
                     sp.setTicksFrozen(0);
                     sl.sendParticles(ParticleTypes.GLOW, sp.getX(), sp.getY() + 1.1, sp.getZ(), 28, 0.6, 0.8, 0.6, 0.08);
                     sl.playSound(null, sp.blockPosition(), ModSounds.ENERGY_RECHARGE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-                    sp.displayClientMessage(Component.literal("§3★ 欧罗巴生物冷光素激活！已获得冰下暗海夜视与水下潮涌视野（90s）"), true);
+                    sp.displayClientMessage(Component.literal("§3* 欧罗巴生物冷光素激活！已获得冰下暗海夜视与水下潮涌视野（90s）"), true);
                 }
                 case TITAN_HYDROCARBON -> {
                     if (state.isTransformed()) {
                         state.setEnergy(Math.min(UltraPlayerState.MAX_ENERGY, state.energy() + 1200));
                         state.setSpaceSpeedGear(3);
                         UltraNetwork.syncToTrackingAndSelf(sp);
-                        sp.displayClientMessage(Component.literal("§6★ 泰坦重烃超低温推进剂注入！能量 +1200 并直挂 3 档超光速推进"), true);
+                        sp.displayClientMessage(Component.literal("§6* 泰坦重烃超低温推进剂注入！能量 +1200 并直挂 3 档超光速推进"), true);
                     } else {
                         sp.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 1200, 0));
                         sp.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 600, 0));
-                        sp.displayClientMessage(Component.literal("§6★ 泰坦重烃推进电池已激发气动缓降与恒温护盾"), true);
+                        sp.displayClientMessage(Component.literal("§6* 泰坦重烃推进电池已激发气动缓降与恒温护盾"), true);
                     }
                     sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, sp.getX(), sp.getY() + 1.0, sp.getZ(), 26, 0.6, 0.7, 0.6, 0.09);
                     sl.playSound(null, sp.blockPosition(), ModSounds.SPECIAL_DARK_VOLLEY.get(), SoundSource.PLAYERS, 0.95f, 1.0f);

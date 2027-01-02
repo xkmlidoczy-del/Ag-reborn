@@ -203,7 +203,7 @@ public record RosterMove(String id, String label, Kind kind, Pose pose, Visual v
         } else {
             damage = rule == Rule.ARCANE ? npc.damageSources().indirectMagic(null, npc) : npc.damageSources().mobAttack(npc);
         }
-        boolean hurt = target.hurt(damage, RosterBalance.skillPower(npc, amount));
+        boolean hurt = AcademyCombatBridge.hurtApex(target, damage, RosterBalance.skillPower(npc, amount));
         if (hurt) Payloads.cue(npc, id, Payloads.Cue.BEAM, npc.rightHand(), target.getBoundingBox().getCenter(), 0.9f);
         return hurt;
     }

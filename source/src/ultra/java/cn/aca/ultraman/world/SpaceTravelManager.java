@@ -424,7 +424,7 @@ public final class SpaceTravelManager {
                         }
                     }
                     player.level().playSound(null, player.blockPosition(), ModSounds.RED_SPHERE_EXIT.get(), SoundSource.PLAYERS, 1.25f, 1.0f);
-                    player.displayClientMessage(Component.literal("§c★ 超级红球着陆展开！大地屹立光之巨人！"), true);
+                    player.displayClientMessage(Component.literal("§c* 超级红球着陆展开！大地屹立光之巨人！"), true);
                     UltraNetwork.syncToTrackingAndSelf(player);
                 }
             }
@@ -537,7 +537,7 @@ public final class SpaceTravelManager {
         player.getAbilities().flying = true;
         if (player.connection != null) player.onUpdateAbilities();
         player.level().playSound(null, player.blockPosition(), ModSounds.COSMIC_WARP_WHOOSH.get(), SoundSource.PLAYERS, 0.95f, 1.0f);
-        player.displayClientMessage(Component.literal("§c★ 超级红球已冲入宇宙深空！§7[Ctrl] 切1/2/3/4档 | [H] 锁星标 | [Shift+H] 跨宇宙折跃"), true);
+        player.displayClientMessage(Component.literal("§c* 超级红球已冲入宇宙深空！§7[Ctrl] 切1/2/3/4档 | [H] 锁星标 | [Shift+H] 跨宇宙折跃"), true);
         UltraNetwork.syncToTrackingAndSelf(player);
         UltraNetwork.syncCosmicClockToPlayer(player);
     }
@@ -613,7 +613,7 @@ public final class SpaceTravelManager {
         dest.sendParticles(ParticleTypes.FLAME, landVec.x, landVec.y, landVec.z, 40, 1.4, 1.4, 1.4, 0.18);
 
         String gravBadge = String.format(" §b[%.2fg]", target.gravityRatio());
-        String prefix = fromBreach ? "§c★ 超级红球突破次元壁降临：" : "§c★ 超级红球穿越大气层再入：";
+        String prefix = fromBreach ? "§c* 超级红球突破次元壁降临：" : "§c* 超级红球穿越大气层再入：";
         String coordNote = (spawn.getX() == 0 && spawn.getZ() == 0)
                 ? " §7[首都基地 (0, " + spawn.getY() + ", 0)]"
                 : " §7[落点 (" + spawn.getX() + ", " + spawn.getZ() + ")]";

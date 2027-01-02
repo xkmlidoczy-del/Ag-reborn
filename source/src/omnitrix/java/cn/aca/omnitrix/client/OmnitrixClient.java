@@ -38,7 +38,7 @@ public final class OmnitrixClient {
     private static final String CATEGORY="key.categories.aca_omnitrix";
     private static int defaultArmorKey(){
         var list=net.neoforged.fml.loading.LoadingModList.get();
-        return list!=null&&list.getModFileById("academy")!=null?GLFW.GLFW_KEY_M:GLFW.GLFW_KEY_V;
+        return list!=null&&list.getModFileById("academy")!=null?GLFW.GLFW_KEY_BACKSLASH:GLFW.GLFW_KEY_V;
     }
     public static final KeyMapping WRIST=key("raise",GLFW.GLFW_KEY_Y);
     public static final KeyMapping PRIMARY=key("primary",GLFW.GLFW_KEY_U);

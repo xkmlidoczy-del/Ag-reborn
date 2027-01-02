@@ -202,7 +202,7 @@ public final class CosmicVfxRenderer {
         }
         for (HukouCandidate pc : puppetList) {
             renderSmallOverheadBadge(mc, event, pose, buffers, pc.rx, pc.ry + pc.entity.getBbHeight() + 0.68, pc.rz,
-                    "✦ 精神傀儡 · 倒戈中", 0xffffea78, placedRects);
+                    "* 精神傀儡 · 倒戈中", 0xffffea78, placedRects);
         }
         for (HukouCandidate gc : gawkList) {
             renderSmallOverheadBadge(mc, event, pose, buffers, gc.rx, gc.ry + gc.entity.getBbHeight() + 0.46, gc.rz,
@@ -293,7 +293,7 @@ public final class CosmicVfxRenderer {
                     : mv.isParentSlowed(now)
                     ? "【已叫家长 · 转身逃跑】"
                     : "【教务处 · 户籍核验】";
-            String mainLine = "父：" + mv.mark().fatherName() + "   ✦   母：" + mv.mark().motherName();
+            String mainLine = "父：" + mv.mark().fatherName() + "  /  母：" + mv.mark().motherName();
 
             int w1 = font.width(statusBadge);
             int w2 = font.width(mainLine);
@@ -326,7 +326,7 @@ public final class CosmicVfxRenderer {
             pose.scale(pillScale, -pillScale, pillScale);
             Matrix4f mat = pose.last().pose();
 
-            String dotPrefix = mv.isAshamed(now) ? "● " : "◆ ";
+            String dotPrefix = mv.isAshamed(now) ? "[!] " : "[>] ";
             String compact = dotPrefix + "父:" + mv.mark().fatherName() + " · 母:" + mv.mark().motherName();
             int cw = font.width(compact);
             int halfW = cw / 2 + 5;

@@ -430,7 +430,7 @@ public final class CloseCombat {
             if(along<0||along>length||SkillTrajectory.surface(level,origin,hit).block()!=null)continue;
             hitByWave.add(foe.getUUID());
             float shieldBreak=foe instanceof HumNpc otherNpc ? Math.min(otherNpc.shield(),pwr*.65f) : 0;
-            if (foe.hurt(npc.damageSources().mobAttack(npc), pwr+shieldBreak)) {
+            if (AcademyCombatBridge.hurtApex(foe, npc.damageSources().mobAttack(npc), pwr+shieldBreak)) {
                 CombatSkills.shove(foe, npc.position(), 1.45);
                 Payloads.cue(npc, "yuisen", IMPACT, hit.subtract(dir.scale(.2)), hit, 1.35f);
             }
@@ -530,7 +530,7 @@ public final class CloseCombat {
         }
 
         float dmg = RosterBalance.skillPower(npc, move);
-        if(victim.hurt(npc.damageSources().mobAttack(npc), dmg)) {
+        if(AcademyCombatBridge.hurtApex(victim, npc.damageSources().mobAttack(npc), dmg)) {
             Vec3 dm=npc.getDeltaMovement();
             npc.setDeltaMovement(dm.x*.2,dm.y,dm.z*.2);
             npc.hurtMarked=true;

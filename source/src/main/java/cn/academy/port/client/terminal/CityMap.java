@@ -29,18 +29,44 @@ import org.lwjgl.glfw.GLFW;
  * 1:1 elevation-shaded chunk cache, 4 zoom tiers (0.5x/1x/2x/4x), pan & waypoint creation,
  * layered entity radar, north-up / player-heading toggle, and persisted world cache.
  */
-final class CityMap {
+public final class CityMap {
     private static final int HUD_RES = 88;
     private static final int SCREEN_MAP_W = 238, SCREEN_MAP_H = 198;
     private static final float[] ZOOM_BPP = {0.5f, 1.0f, 2.0f, 4.0f};
     private static final String[] ZOOM_LABELS = {"0.5x", "1x", "2x", "4x"};
 
     static final KeyMapping KEY_OPEN_MAP = new KeyMapping("key.academy.city_map.open", GLFW.GLFW_KEY_M, "key.categories.academy");
-    static final KeyMapping KEY_ADD_WAYPOINT = new KeyMapping("key.academy.city_map.waypoint", GLFW.GLFW_KEY_N, "key.categories.academy");
+    static final KeyMapping KEY_ADD_WAYPOINT = new KeyMapping("key.academy.city_map.waypoint", GLFW.GLFW_KEY_PERIOD, "key.categories.academy");
     static final KeyMapping KEY_ZOOM_CYCLE = new KeyMapping("key.academy.city_map.zoom", GLFW.GLFW_KEY_RIGHT_BRACKET, "key.categories.academy");
 
     private static final CityMapStore STORE = new CityMapStore();
     private static final CityMapWaypoints WAYPOINTS = new CityMapWaypoints();
+    private record StoryWaypoint(String name, String dimension, int x, int y, int z) {}
+    private static volatile StoryWaypoint storyWaypoint;
+    private static volatile List<StoryWaypoint> storyBranches = List.of();
+
+    public static void receiveStoryWaypoint(net.minecraft.nbt.CompoundTag tag) {
+        if (tag == null || !tag.getBoolean("active")) {
+            storyWaypoint = null;
+            storyBranches = List.of();
+            return;
+        }
+        String dim = tag.getString("dimension");
+        storyWaypoint = new StoryWaypoint(
+                tag.getString("name"), dim,
+                tag.getInt("x"), tag.getInt("y"), tag.getInt("z"));
+        if (tag.contains("branches", net.minecraft.nbt.Tag.TAG_LIST)) {
+            var raw = tag.getList("branches", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            var list = new java.util.ArrayList<StoryWaypoint>(raw.size());
+            for (int i = 0; i < raw.size(); i++) {
+                var e = raw.getCompound(i);
+                list.add(new StoryWaypoint(e.getString("name"), dim, e.getInt("x"), e.getInt("y"), e.getInt("z")));
+            }
+            storyBranches = List.copyOf(list);
+        } else {
+            storyBranches = List.of();
+        }
+    }
 
     private static DynamicTexture hudTexture;
     private static ResourceLocation hudTexId;
@@ -68,6 +94,8 @@ final class CityMap {
         enabled = false;
         STORE.clear();
         WAYPOINTS.clear();
+        storyWaypoint = null;
+        storyBranches = List.of();
         if (hudTexId != null) {
             Minecraft.getInstance().getTextureManager().release(hudTexId);
         }
@@ -124,6 +152,34 @@ final class CityMap {
         rightOut[0] = -fz; rightOut[1] = fx;
     }
 
+    private static final int[][] DISTRICT_GRID = {
+            {0, 22, 2, 18, 23},
+            {21, 19, 3, 4, 17},
+            {20, 1, 7, 6, 16},
+            {8, 5, 15, 9, 10},
+            {11, 12, 13, 14, 0}
+    };
+    private static final String[] DISTRICT_LABELS = {
+            "", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12",
+            "D13", "D14", "D15", "D16", "D17", "D18", "D19", "D20", "D21", "D22", "D23"
+    };
+
+    private static int unexploredDistrictColor(int wx, int wz) {
+        if (wx < -2000 || wx >= 2000 || wz < -2000 || wz >= 2000) return 0xff0a131c;
+        int col = Math.floorDiv(wx + 2000, 800);
+        int row = Math.floorDiv(wz + 2000, 800);
+        int d = DISTRICT_GRID[row][col];
+        if (d == 0) return 0xff0b1724; // coastal bay
+        int lx = Math.floorMod(wx + 2000, 800);
+        int lz = Math.floorMod(wz + 2000, 800);
+        // Thin cyan-silver district border lines & faint arterial grid
+        if (lx < 12 || lx >= 788 || lz < 12 || lz >= 788) return 0xff223d4f;
+        if (Math.floorMod(lx, 128) < 2 || Math.floorMod(lz, 128) < 2) return 0xff152532;
+        if (d == 7) return 0xff162c3a;  // highlight D7 Campus heart
+        if (d == 15 || d == 3 || d == 17 || d == 20 || d == 21 || d == 23) return 0xff132330;
+        return 0xff0f1c26;
+    }
+
     private static void fillMapTexture(DynamicTexture tex, int texW, int texH,
                                        double centerX, double centerZ, float bpp,
                                        boolean rotate, float yawDeg) {
@@ -132,6 +188,8 @@ final class CityMap {
         double[] r = new double[2], f = new double[2];
         basis(rotate, yawDeg, r, f);
         double halfW = texW * 0.5, halfH = texH * 0.5;
+        boolean inCity = Minecraft.getInstance().level != null
+                && "academy:story_city_map".equals(Minecraft.getInstance().level.dimension().location().toString());
         for (int py = 0; py < texH; py++) {
             double upSteps = (halfH - py - 0.5) * bpp;
             for (int px = 0; px < texW; px++) {
@@ -139,7 +197,9 @@ final class CityMap {
                 int wx = Mth.floor(centerX + r[0] * rightSteps + f[0] * upSteps);
                 int wz = Mth.floor(centerZ + r[1] * rightSteps + f[1] * upSteps);
                 int argb = STORE.getPixel(wx, wz);
-                if (bpp <= 1.0f && (Math.floorMod(wx, 64) == 0 || Math.floorMod(wz, 64) == 0)) {
+                if (inCity && argb == CityMapStore.UNKNOWN_COLOR) {
+                    argb = unexploredDistrictColor(wx, wz);
+                } else if (bpp <= 1.0f && (Math.floorMod(wx, 64) == 0 || Math.floorMod(wz, 64) == 0)) {
                     argb = blendGrid(argb);
                 }
                 int abgr = 0xff000000 | ((argb & 255) << 16) | (argb & 0xff00) | ((argb >> 16) & 255);
@@ -163,6 +223,48 @@ final class CityMap {
         basis(rotate, mc.player.getYRot(), r, f);
         double halfW = mapW * 0.5, halfH = mapH * 0.5;
         int aByte = Math.round(255 * alpha) << 24;
+
+        // 0. Faint 23-district reference tags in academy:story_city_map (large map only so HUD stays clean)
+        if (mapW > 120 && "academy:story_city_map".equals(mc.level.dimension().location().toString())) {
+            int labelCol = ((Math.round(148 * alpha)) << 24) | 0x7AB9D4;
+            var font = mc.font;
+            boolean drewAnyCenter = false;
+            for (int row = 0; row < 5; row++) {
+                for (int col = 0; col < 5; col++) {
+                    int d = DISTRICT_GRID[row][col];
+                    if (d == 0) continue;
+                    double cx = -2000 + col * 800 + 400;
+                    double cz = -2000 + row * 800 + 400;
+                    double dx = cx - centerX, dz = cz - centerZ;
+                    double sx = halfW + (dx * r[0] + dz * r[1]) / bpp;
+                    double sy = halfH - (dx * f[0] + dz * f[1]) / bpp;
+                    if (sx < 10 || sx > mapW - 10 || sy < 8 || sy > mapH - 8) continue;
+                    drewAnyCenter = true;
+                    String tag = DISTRICT_LABELS[d];
+                    int tw = font.width(tag);
+                    g.pose().pushPose();
+                    g.pose().translate(mapX + sx, mapY + sy, 0.5);
+                    g.pose().scale(0.75f, 0.75f, 1.0f);
+                    g.drawString(font, tag, -tw / 2, -4, labelCol, false);
+                    g.pose().popPose();
+                }
+            }
+            // At 1x/2x zoom, 800x800 district centers fall outside the viewport: show current-district badge in top-left corner.
+            if (centerX >= -2000 && centerX < 2000 && centerZ >= -2000 && centerZ < 2000) {
+                int col = Math.floorDiv(Mth.floor(centerX) + 2000, 800);
+                int row = Math.floorDiv(Mth.floor(centerZ) + 2000, 800);
+                int curD = DISTRICT_GRID[row][col];
+                if (curD != 0 && (!drewAnyCenter || bpp <= 2.0f)) {
+                    String badge = DISTRICT_LABELS[curD];
+                    int bw = font.width(badge) + 8;
+                    int bgCol = (Math.round(165 * alpha) << 24) | 0x0B1620;
+                    int fgCol = (Math.round(235 * alpha) << 24) | 0x9AD8EE;
+                    g.fill(mapX + 4, mapY + 4, mapX + 4 + bw, mapY + 15, bgCol);
+                    g.fill(mapX + 4, mapY + 4, mapX + 4 + bw, mapY + 5, (Math.round(180 * alpha) << 24) | 0x3A748E);
+                    g.drawString(font, badge, mapX + 8, mapY + 6, fgCol, false);
+                }
+            }
+        }
 
         // 1. Entity radar dots
         if (showRadar) {
@@ -198,6 +300,27 @@ final class CityMap {
                 int ix = mapX + (int) Mth.clamp(Math.round(sx), 3, mapW - 4);
                 int iy = mapY + (int) Mth.clamp(Math.round(sy), 3, mapH - 4);
                 drawDiamond(g, ix, iy, clamped ? 2 : 3, aByte | wp.rgb(), aByte | 0xffffff);
+            }
+            for (var bw : storyBranches) {
+                if (!dim.equals(bw.dimension())) continue;
+                double dx = (bw.x() + 0.5) - centerX, dz = (bw.z() + 0.5) - centerZ;
+                double sx = halfW + (dx * r[0] + dz * r[1]) / bpp;
+                double sy = halfH - (dx * f[0] + dz * f[1]) / bpp;
+                boolean clamped = sx < 4 || sx > mapW - 5 || sy < 4 || sy > mapH - 5;
+                int ix = mapX + (int) Mth.clamp(Math.round(sx), 4, mapW - 5);
+                int iy = mapY + (int) Mth.clamp(Math.round(sy), 4, mapH - 5);
+                drawDiamond(g, ix, iy, clamped ? 2 : 3, aByte | 0x4de2ff, aByte | 0xffffff);
+            }
+            StoryWaypoint sw = storyWaypoint;
+            if (sw != null && dim.equals(sw.dimension())) {
+                double dx = (sw.x() + 0.5) - centerX, dz = (sw.z() + 0.5) - centerZ;
+                double sx = halfW + (dx * r[0] + dz * r[1]) / bpp;
+                double sy = halfH - (dx * f[0] + dz * f[1]) / bpp;
+                boolean clamped = sx < 4 || sx > mapW - 5 || sy < 4 || sy > mapH - 5;
+                int ix = mapX + (int) Mth.clamp(Math.round(sx), 4, mapW - 5);
+                int iy = mapY + (int) Mth.clamp(Math.round(sy), 4, mapH - 5);
+                boolean pulse = ((System.currentTimeMillis() / 350L) & 1L) == 0L;
+                drawDiamond(g, ix, iy, clamped ? 3 : 4, aByte | (pulse ? 0x4de2ff : 0xf5c841), aByte | 0xffffff);
             }
         }
 
@@ -249,6 +372,10 @@ final class CityMap {
     static void renderHud(GuiGraphics g, Minecraft mc) {
         if (!enabled || mc.player == null || mc.level == null || mc.options.hideGui
                 || mc.screen != null || mc.getDebugOverlay().showDebugScreen()) return;
+        // Avoid overlapping CockpitHud (acamech) and StoryBannerOverlay on compact 720p guiScale=3 viewports.
+        if (mc.player.getVehicle() != null
+                && "acamech".equals(BuiltInRegistries.ENTITY_TYPE.getKey(mc.player.getVehicle().getType()).getNamespace())) return;
+        if (g.guiWidth() <= 520 && cn.academy.port.client.StoryBannerOverlay.isActive()) return;
         int w = 98, h = 128, x = 6, y = 55;
         if (g.guiWidth() < w + 12 || g.guiHeight() < y + h + 16) return;
         var box = HighPowerRecoveryHud.relayReservedBox(g.guiWidth(), g.guiHeight());
@@ -637,6 +764,30 @@ final class CityMap {
                         bestDist = d;
                         int meters = (int) Math.round(Math.hypot(wp.x() - mc.player.getX(), wp.z() - mc.player.getZ()));
                         bestText = wp.name() + " (" + wp.x() + ", " + wp.z() + " · " + meters + "m)";
+                    }
+                }
+                for (var bw : storyBranches) {
+                    if (!dim.equals(bw.dimension())) continue;
+                    double dx = (bw.x() + 0.5) - panX, dz = (bw.z() + 0.5) - panZ;
+                    double wx = SCREEN_MAP_W * 0.5 + (dx * r[0] + dz * r[1]) / bpp;
+                    double wy = SCREEN_MAP_H * 0.5 - (dx * f[0] + dz * f[1]) / bpp;
+                    double d = Math.hypot(wx - sx, wy - sy);
+                    if (d < bestDist + 1.5) {
+                        bestDist = d;
+                        int meters = (int) Math.round(Math.hypot(bw.x() - mc.player.getX(), bw.z() - mc.player.getZ()));
+                        bestText = "[>] " + bw.name() + " (" + bw.x() + ", " + bw.z() + " · " + meters + "m)";
+                    }
+                }
+                StoryWaypoint sw = storyWaypoint;
+                if (sw != null && dim.equals(sw.dimension())) {
+                    double dx = (sw.x() + 0.5) - panX, dz = (sw.z() + 0.5) - panZ;
+                    double wx = SCREEN_MAP_W * 0.5 + (dx * r[0] + dz * r[1]) / bpp;
+                    double wy = SCREEN_MAP_H * 0.5 - (dx * f[0] + dz * f[1]) / bpp;
+                    double d = Math.hypot(wx - sx, wy - sy);
+                    if (d < bestDist + 2.0) {
+                        bestDist = d;
+                        int meters = (int) Math.round(Math.hypot(sw.x() - mc.player.getX(), sw.z() - mc.player.getZ()));
+                        bestText = "[*] " + sw.name() + " (" + sw.x() + ", " + sw.z() + " · " + meters + "m)";
                     }
                 }
             }

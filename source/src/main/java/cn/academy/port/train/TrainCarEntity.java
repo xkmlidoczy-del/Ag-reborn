@@ -127,6 +127,7 @@ public class TrainCarEntity extends Entity {
     }
 
     @Override public boolean isPickable() { return true; }
+    @Override public boolean shouldBeSaved() { return false; }
     @Override public boolean isPushable() { return false; }
     @Override public boolean canBeCollidedWith() { return false; }
     @Override public boolean isIgnoringBlockTriggers() { return true; }

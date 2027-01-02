@@ -339,7 +339,7 @@ public final class ApexArtsManager {
                 Vec3 at = crc.getBoundingBox().getCenter();
                 Payloads.cue(crc, "seven_walled_tomb", Payloads.Cue.PARRY, at, at, 1.5f + highestBit * 0.28f);
                 if (attacker instanceof LivingEntity foe && crc.validTarget(foe) && foe.distanceTo(crc) <= 28.0) {
-                    foe.hurt(crc.damageSources().indirectMagic(crc, crc), RosterBalance.skillPower(crc, 14.0));
+                    AcademyCombatBridge.hurtApex(foe, crc.damageSources().indirectMagic(crc, crc), RosterBalance.skillPower(crc, 14.0));
                 }
                 for (var foe : level.getEntitiesOfClass(LivingEntity.class, crc.getBoundingBox().inflate(10.0),
                         e -> e != crc && crc.validTarget(e))) {
@@ -598,7 +598,7 @@ public final class ApexArtsManager {
                 foe.setDeltaMovement(inward.x * 0.95, 0.28, inward.z * 0.95);
                 foe.hurtMarked = true;
                 if (age % 8 == 0) {
-                    foe.hurt(caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 8.5));
+                    AcademyCombatBridge.hurtApex(foe, caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 8.5));
                     Payloads.cue(caster, "qiankun_furnace_dome", Payloads.Cue.PARRY,
                             foe.getBoundingBox().getCenter(), phen.secondary.add(0, 1.0, 0), 1.6f);
                 }
@@ -762,13 +762,13 @@ public final class ApexArtsManager {
             }
             for (var con : level.getEntitiesOfClass(Construct.class, new AABB(phen.secondary, phen.secondary).inflate(18.0),
                     c -> c.isAlive() && !c.belongsTo(caster))) {
-                con.hurt(caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 24.0));
+                AcademyCombatBridge.hurtApex(con, caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 24.0));
             }
             if (target != null && caster.validTarget(target)) {
                 if (target instanceof HumNpc otherNpc && !otherNpc.casting().isEmpty()) {
                     otherNpc.interrupt();
                 }
-                if (target.hurt(caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 12.0))) {
+                if (AcademyCombatBridge.hurtApex(target, caster.damageSources().indirectMagic(caster, caster), RosterBalance.skillPower(caster, 12.0))) {
                     Payloads.cue(caster, "taishang_treasure_barrage", Payloads.Cue.IMPACT,
                             target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 1.25f);
                 }
@@ -804,7 +804,7 @@ public final class ApexArtsManager {
             caster.addShield(caster.maxShield() * 0.025f * liveNodes, 1.15f);
             for (var foe : level.getEntitiesOfClass(LivingEntity.class, new AABB(phen.secondary, phen.secondary).inflate(phen.radius),
                     e -> e != caster && caster.validTarget(e))) {
-                if (foe.hurt(caster.damageSources().indirectMagic(caster, caster), strikeDmg)) {
+                if (AcademyCombatBridge.hurtApex(foe, caster.damageSources().indirectMagic(caster, caster), strikeDmg)) {
                     Payloads.cue(caster, "coronzon_manifest", Payloads.Cue.IMPACT,
                             foe.getBoundingBox().getCenter(), foe.getBoundingBox().getCenter(), 1.2f);
                 }

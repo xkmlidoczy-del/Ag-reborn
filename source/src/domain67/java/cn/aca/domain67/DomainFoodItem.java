@@ -48,6 +48,7 @@ public final class DomainFoodItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable(bento ? "tooltip.aca_domain67.bento" : "tooltip.aca_domain67.noodles"));
+        tooltip.add(Component.translatable(bento ? "tooltip.aca_domain67.bento" : "tooltip.aca_domain67.noodles")
+                .withStyle(bento ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.GOLD));
     }
 }

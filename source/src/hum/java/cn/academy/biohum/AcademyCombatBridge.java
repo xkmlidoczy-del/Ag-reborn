@@ -43,6 +43,22 @@ final class AcademyCombatBridge {
         invoke(Parent.INSTALL_SKILL_POWER, null, entity, BigDecimal.valueOf(base));
     }
 
+    static void registerApexGuard(java.util.function.Predicate<LivingEntity> guard) {
+        if (available() && guard != null) invoke(Parent.REGISTER_APEX_GUARD, null, guard);
+    }
+
+    /** Apex attack exit: delegates to academy's NativeCombatDamage.hurtApex (CapBreak + invulnerableTime=0). */
+    static boolean hurtApex(LivingEntity target, DamageSource source, float amount) {
+        if (target == null || source == null || !Float.isFinite(amount) || amount <= 0f) return false;
+        if (!target.isAlive() || target.isRemoved() || target.isInvulnerable()) return false;
+        if (target instanceof net.minecraft.world.entity.player.Player p && (p.isCreative() || p.isSpectator())) return false;
+        if (available() && Parent.HURT_APEX != null) {
+            return Boolean.TRUE.equals(invoke(Parent.HURT_APEX, null, target, source, amount));
+        }
+        target.invulnerableTime = 0;
+        return target.hurt(source, amount);
+    }
+
     static Skills.Skill observedCharge(ServerPlayer player) {
         if (!available()) return null;
         for (var charge : Parent.CHARGES) {
@@ -103,6 +119,8 @@ final class AcademyCombatBridge {
         private static final Field ABILITY_LEVEL = publicLevel(GET_ABILITY);
         private static final Method SKILL_POWER = method("highpower.CombatAttributes", "skillPower", LivingEntity.class);
         private static final Method INSTALL_SKILL_POWER = method("highpower.CombatAttributes", "installSkillPower", LivingEntity.class, BigDecimal.class);
+        private static final Method HURT_APEX = method("api.NativeCombatDamage", "hurtApex", LivingEntity.class, DamageSource.class, float.class);
+        private static final Method REGISTER_APEX_GUARD = method("highpower.PlayerShieldArmor", "registerApexGuard", java.util.function.Predicate.class);
         private static final Method SCATTER_BALLS = method("skill.ScatterBomb", "ballCount", ServerPlayer.class);
         private static final Charge[] CHARGES = {
                 new Charge("Meltdowner", "meltdowner"),

@@ -387,7 +387,7 @@ public final class UltraTransformManager {
             }
             player.level().playSound(null, player.blockPosition(), ModSounds.RED_SPHERE_ENTER.get(), SoundSource.PLAYERS, 1.25f, 1.0f);
             var target = SpaceTravelManager.PLANETS.get(state.cosmicTargetIndex());
-            player.displayClientMessage(Component.literal("§c★ 已化身跨宇宙超级红球！§7[Ctrl] 切1/2/3档推进 | [H] 切星标(当前:" + target.zhName() + ") | [Shift+H] 跨宇宙折跃"), true);
+            player.displayClientMessage(Component.literal("§c* 已化身跨宇宙超级红球！§7[Ctrl] 切1/2/3档推进 | [H] 切星标(当前:" + target.zhName() + ") | [Shift+H] 跨宇宙折跃"), true);
         } else {
             UltraHeroSpec.UltraFormSpec form = state.activeForm();
             if (state.giantMode() && form != null) {
@@ -454,7 +454,7 @@ public final class UltraTransformManager {
         if (player.connection != null) player.onUpdateAbilities();
 
         player.level().playSound(null, player.blockPosition(), ModSounds.COSMIC_WARP_WHOOSH.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-        player.displayClientMessage(Component.literal("§c★ 超级红球超光速蓄力中 -> 正在撕开前往「" + target.zhName() + "」的次元壁！"), true);
+        player.displayClientMessage(Component.literal("§c* 超级红球超光速蓄力中 -> 正在撕开前往「" + target.zhName() + "」的次元壁！"), true);
         UltraNetwork.syncToTrackingAndSelf(player);
     }
 
@@ -672,10 +672,10 @@ public final class UltraTransformManager {
                     : "§e2档 超音速红球推进 (3.20 b/t · 64m/s)";
             case 3 -> inSpace
                     ? "§63档 星际跃进红球 (40.00 b/t · 800m/s)"
-                    : "§c★ 3档 大气破障极速红球 (7.50 b/t · 150m/s)";
+                    : "§c* 3档 大气破障极速红球 (7.50 b/t · 150m/s)";
             case 4 -> inSpace
-                    ? "§c★ 4档 跨星环折跃极速 (95.00 b/t · 1900m/s)"
-                    : "§c★ 4档 大气极限冲刺红球 (12.00 b/t · 240m/s)";
+                    ? "§c* 4档 跨星环折跃极速 (95.00 b/t · 1900m/s)"
+                    : "§c* 4档 大气极限冲刺红球 (12.00 b/t · 240m/s)";
             default -> "§f1档 灵巧机动巡航 (2.40 b/t · 48m/s)";
         };
         player.level().playSound(null, player.blockPosition(), ModSounds.RED_SPHERE_GEAR.get(), SoundSource.PLAYERS, 1.0f, 0.92f + next * 0.08f);

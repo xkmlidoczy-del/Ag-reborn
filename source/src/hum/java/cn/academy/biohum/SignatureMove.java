@@ -155,7 +155,7 @@ public enum SignatureMove implements NpcMove {
             case VENUS_REFLECTION -> {
                 SignatureEffects.beam(level, hand, at, color);
                 Abilities.particles(level, hand, ParticleTypes.ENCHANT, 12);
-                target.hurt(npc.damageSources().indirectMagic(null, npc), RosterBalance.skillPower(npc, 11.0));
+                AcademyCombatBridge.hurtApex(target, npc.damageSources().indirectMagic(null, npc), RosterBalance.skillPower(npc, 11.0));
             }
             case MELTDOWNER -> {
                 SignatureEffects.beam(level, hand, at, color);
@@ -277,7 +277,7 @@ public enum SignatureMove implements NpcMove {
     }
 
     private static void hit(HumNpc npc, LivingEntity target, float damage) {
-        target.hurt(npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, damage));
+        AcademyCombatBridge.hurtApex(target, npc.damageSources().mobAttack(npc), RosterBalance.skillPower(npc, damage));
         Vec3 at = target.getBoundingBox().getCenter();
         Payloads.cue(npc, npc.technique(), Payloads.Cue.BEAM, handToward(npc, at), at, 0.85f);
     }

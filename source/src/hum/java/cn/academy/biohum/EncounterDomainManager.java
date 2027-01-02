@@ -1131,7 +1131,12 @@ public final class EncounterDomainManager extends SavedData {
 
         var chunkLeases = leasesByChunk.get(key);
         var prev = chunkLeases == null ? null : chunkLeases.get(pos);
-        if (prev != null && !prev.owner.equals(d.id) && domains.containsKey(prev.owner)) return false;
+        DomainInstance handedOffFrom = null;
+        if (prev != null && !prev.owner.equals(d.id)) {
+            DomainInstance prevDom = domains.get(prev.owner);
+            if (prevDom != null && !prevDom.restoring) return false;
+            handedOffFrom = prevDom;
+        }
         if (prev != null && !actual.equals(prev.applied)) {
             markPlayerExempt(key, pos);
             return false;
@@ -1155,6 +1160,11 @@ public final class EncounterDomainManager extends SavedData {
             var original = prev == null ? actual : prev.original;
             leasesByChunk.computeIfAbsent(key, k -> new LinkedHashMap<>())
                     .put(pos.immutable(), new Lease(original, target, d.id));
+            if (handedOffFrom != null) {
+                recomputeColumnCell(level, handedOffFrom, pos.getX() - handedOffFrom.origin.getX(), pos.getZ() - handedOffFrom.origin.getZ());
+                handedOffFrom.terrainRevision++;
+                dirtyColumns = true;
+            }
             setDirty();
             return true;
         } finally {

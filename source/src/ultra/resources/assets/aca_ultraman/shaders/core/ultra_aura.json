@@ -1,11 +1,7 @@
 {
     "vertex": "aca_ultraman:ultra_aura",
     "fragment": "aca_ultraman:ultra_aura",
-    "samplers": [
-        {
-            "name": "Sampler0"
-        }
-    ],
+    "samplers": [],
     "uniforms": [
         {
             "name": "ModelViewMat",

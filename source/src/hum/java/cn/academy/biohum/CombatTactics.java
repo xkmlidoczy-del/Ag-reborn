@@ -748,6 +748,13 @@ final class CombatTactics {
                 Vec3 ringDir = toEnemy.lengthSqr() > 1e-4 ? toEnemy.normalize() : front;
                 double ringDist = retreat ? 1.5 : Math.clamp(preferred * 0.45, 2.0, 5.5);
                 center = !sight ? stageAnchor : stageAnchor.add(ringDir.scale(ringDist));
+                if (enemy instanceof ServerPlayer && !tokenHeld && sight) {
+                    // Waiting for an attack token inside a domain: pace laterally within the open stage ring.
+                    double orbitSign = (((npc.getId() + (int)(now / 40L)) & 1) == 0) ? 1.0 : -1.0;
+                    Vec3 ringSide = new Vec3(-ringDir.z, 0, ringDir.x);
+                    Vec3 paced = center.add(ringSide.scale(orbitSign * Math.min(2.6, Math.max(1.5, ringDist * 0.65))));
+                    if (stand(npc, paced) != null) center = paced;
+                }
                 retreat = false;
                 pursue = npc.position().distanceToSqr(center) > 2.25 * 2.25 || !sight;
                 if (!pursue) {

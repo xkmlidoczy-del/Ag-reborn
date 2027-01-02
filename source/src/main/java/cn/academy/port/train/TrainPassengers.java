@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 @EventBusSubscriber(modid = "academy")
@@ -128,7 +129,8 @@ public final class TrainPassengers {
         if (car.airport()) return AirportTrainManager.tryBoard(player, car);
         ServerLevel level = player.serverLevel();
         if (!level.dimension().equals(TrainManager.CITY) || player.isSpectator() || player.isPassenger()
-                || !player.isAlive() || !player.onGround() || car.level() != level || !car.isAlive() || TrainManager.car(car.role()) != car) return false;
+                || !player.isAlive() || (!player.onGround() && player.fallDistance >= 0.75f)
+                || car.level() != level || !car.isAlive() || TrainManager.car(car.role()) != car) return false;
         var state = TrainManager.state(level);
         if (!state.boarding() || state.station() < 0) {
             player.displayClientMessage(Component.translatable("ac.train.wait_board"), true);
@@ -168,6 +170,28 @@ public final class TrainPassengers {
             event.setCanceled(true);
             player.displayClientMessage(Component.translatable("ac.train.exit_blocked"), true);
         }
+    }
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && player.getVehicle() instanceof TrainCarEntity car) {
+            rescueRider(player, car);
+        }
+    }
+
+    @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && player.getVehicle() instanceof TrainCarEntity car) {
+            rescueRider(player, car);
+        }
+    }
+
+    private static void rescueRider(ServerPlayer player, TrainCarEntity car) {
+        Vec3 safe = exit(car, player);
+        player.stopRiding();
+        if (safe != null) player.teleportTo(safe.x, safe.y, safe.z);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0f;
     }
 
     static Vec3 exit(TrainCarEntity car, LivingEntity rider) {

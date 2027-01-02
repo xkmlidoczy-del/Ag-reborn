@@ -483,9 +483,9 @@ public class UltraFormWheelScreen extends Screen {
             case DARK -> "§c";
         };
         if (!unlocked) {
-            return (current ? "§l● " : "§8[锁] ") + "§7[" + node.type().zhLabel() + "] " + form.zhName();
+            return (current ? "§l> " : "§8[锁] ") + "§7[" + node.type().zhLabel() + "] " + form.zhName();
         }
-        String prefix = current ? "§l● " : "";
+        String prefix = current ? "§l> " : "";
         return prefix + color + "[" + node.type().zhLabel() + "] " + form.zhName();
     }
 

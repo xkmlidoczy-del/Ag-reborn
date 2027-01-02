@@ -235,11 +235,11 @@ public final class ShipClientRender {
         StarDialDraw.diamond(g, cx, ribY + 3.2f, 4.2f, 4.2f, shieldOn ? cyanBright : goldMain, 0);
 
         String leftTele = String.format("HP %d  %s[R]盾 %s[B]护航",
-                ship.hull(), shieldOn ? "◆" : "◇", escortOn ? "◆" : "◇");
-        String rightTele = (cannonReady >= 0.99f ? "●主炮 " : "○主炮 ")
-                + (missileReady >= 0.99f ? "●导弹 " : "○导弹 ")
-                + (rainReady >= 0.99f ? "✦[V]火雨 " : "[V]" + (int) Math.ceil(ship.rainFireCooldown() / 20.0) + "s ")
-                + (warpReady >= 0.99f ? "✦[X]跃迁" : "[X]" + (int) Math.ceil(ship.warpCooldown() / 20.0) + "s");
+                ship.hull(), shieldOn ? "[+]" : "[-]", escortOn ? "[+]" : "[-]");
+        String rightTele = (cannonReady >= 0.99f ? "[+]主炮 " : "[-]主炮 ")
+                + (missileReady >= 0.99f ? "[+]导弹 " : "[-]导弹 ")
+                + (rainReady >= 0.99f ? "*[V]火雨 " : "[V]" + (int) Math.ceil(ship.rainFireCooldown() / 20.0) + "s ")
+                + (warpReady >= 0.99f ? "*[X]跃迁" : "[X]" + (int) Math.ceil(ship.warpCooldown() / 20.0) + "s");
         g.drawString(font, leftTele, Math.round(ribX), Math.round(ribY - 9f), 0xdde8dec6, true);
         g.drawString(font, rightTele, Math.round(ribX + ribW - font.width(rightTele)), Math.round(ribY - 9f), 0xddcce2ff, true);
         g.flush();

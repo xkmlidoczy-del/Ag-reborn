@@ -43,7 +43,40 @@ import net.neoforged.neoforge.event.EventHooks;
 public final class KaijuTerrainEffects {
 
     private static boolean canModify(ServerLevel level) {
+        if ("academy:story_city_map".equals(level.dimension().location().toString())) {
+            return false;
+        }
         return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+    }
+
+    private static boolean isProtectedPlayerBlock(BlockState state) {
+        return state.hasBlockEntity()
+                || state.is(BlockTags.BEDS)
+                || state.is(BlockTags.SHULKER_BOXES)
+                || state.is(BlockTags.PLANKS)
+                || state.is(BlockTags.STONE_BRICKS)
+                || state.is(BlockTags.WOOL)
+                || state.is(BlockTags.TERRACOTTA)
+                || state.is(BlockTags.DOORS)
+                || state.is(BlockTags.ANVIL)
+                || state.is(BlockTags.IMPERMEABLE)
+                || state.is(Blocks.CRAFTING_TABLE)
+                || state.is(Blocks.SMITHING_TABLE)
+                || state.is(Blocks.GRINDSTONE)
+                || state.is(Blocks.STONECUTTER)
+                || state.is(Blocks.LOOM)
+                || state.is(Blocks.CARTOGRAPHY_TABLE)
+                || state.is(Blocks.BOOKSHELF)
+                || state.is(Blocks.BRICKS)
+                || state.is(Blocks.QUARTZ_BLOCK)
+                || state.is(Blocks.ENDER_CHEST)
+                || state.is(Blocks.RESPAWN_ANCHOR)
+                || state.is(Blocks.LODESTONE)
+                || state.is(Blocks.OBSIDIAN)
+                || state.is(Blocks.CRYING_OBSIDIAN)
+                || state.is(Blocks.NETHER_PORTAL)
+                || state.is(Blocks.END_PORTAL)
+                || state.is(Blocks.END_PORTAL_FRAME);
     }
 
     private static boolean isLoadedAt(ServerLevel level, int x, int y, int z) {
@@ -1392,7 +1425,7 @@ public final class KaijuTerrainEffects {
         }
 
         boolean wantsBreak = tryingToMove || moving || pivoting || heavyOrCharging || kaiju.horizontalCollision || forceUnstuck;
-        if (!wantsBreak || !EventHooks.canEntityGrief(level, kaiju)) {
+        if (!wantsBreak || !canModify(level) || !EventHooks.canEntityGrief(level, kaiju)) {
             return;
         }
 
@@ -1508,12 +1541,9 @@ public final class KaijuTerrainEffects {
                     continue;
                 }
 
-                if (state.hasBlockEntity()) {
-                    var be = level.getBlockEntity(cursor);
-                    boolean isStorage = (be instanceof net.minecraft.world.Container) || state.is(Blocks.ENDER_CHEST);
-                    if (isStorage && !forceUnstuck && !kaiju.horizontalCollision) {
-                        continue;
-                    }
+                // Always protect block entities (chests, furnaces, beacons, beds, etc.) and key player building blocks.
+                if (isProtectedPlayerBlock(state)) {
+                    continue;
                 }
 
                 // At y == minY, only preserve broad natural 1-block hillside terraces (3+ terrain neighbors, NOT a pillar/tree/spike stump)
@@ -1523,9 +1553,8 @@ public final class KaijuTerrainEffects {
                     continue;
                 }
 
-                boolean isStorageDrop = state.hasBlockEntity();
                 boolean wasAmethyst = state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.BUDDING_AMETHYST);
-                boolean drop = isStorageDrop || (rng.nextInt(9) == 0 && hardness >= 1.0F);
+                boolean drop = rng.nextInt(9) == 0 && hardness >= 1.0F;
                 if (level.destroyBlock(cursor, drop, kaiju)) {
                     brokenRef[0]++;
                     if (wasAmethyst) {

@@ -56,8 +56,13 @@ final class CockpitHud {
         }
 
         if (w < 160 || h < 101) return;
-        int screenX = 8, screenY = 8, panel = 198, height = 118;
-        float scale = Math.min(w < 360 || h < 265 ? .875f : 1f, Math.min((w - 16f) / panel, (h - 20f) / height));
+        boolean compact = w <= 520 || h <= 265;
+        int panel = 198, height = 118;
+        float scale = compact
+                ? 0.55f
+                : Math.min(1f, Math.min((w - 16f) / panel, (h - 20f) / height));
+        int screenX = compact ? 6 : 8;
+        int screenY = compact ? (h - Math.round(height * scale) - 6) : 8;
         int x = 0, y = 0;
         g.flush();
         g.pose().pushPose();
@@ -109,8 +114,19 @@ final class CockpitHud {
 
         if (firstPerson && w >= 320 && h >= 180) {
             float yaw = Mth.rotLerp(tick.getGameTimeDeltaPartialTick(false), mech.yRotO, mech.getYRot());
-            int center = Math.max(w / 2, screenX + Math.round(panel * scale) + 68);
-            heading(g, font, center, screenY + 1, Mth.positiveModulo(yaw + 180f, 360f), accent);
+            float deg = Mth.positiveModulo(yaw + 180f, 360f);
+            if (compact) {
+                // Compact heading chip at top-left (clears BossBar & ClassicAbilityHud on 427x240)
+                int ci = Math.floorMod(Math.round(deg / 90f), 4);
+                String chip = CARDINALS[ci] + " " + digits(Math.round(deg) % 360, 3) + "°";
+                int cw = font.width(chip) + 8;
+                g.fill(6, 6, 6 + cw, 18, 0xdc14262e);
+                g.fill(6, 6, 6 + cw, 7, alpha(accent, 140));
+                g.drawString(font, chip, 10, 8, INK, false);
+            } else {
+                int center = Math.max(w / 2, screenX + Math.round(panel * scale) + 68);
+                heading(g, font, center, screenY + 1, deg, accent);
+            }
         }
     }
 

@@ -136,8 +136,35 @@ public final class CityNpcEntity extends PathfinderMob implements Merchant {
         identity("service:"+site.role().name());
     }
 
+    public void prepareStoryEnemy(net.minecraft.server.level.ServerPlayer target, CityEspers.Profile profile, int level,
+                                  Look look, int gunVariant, Component displayName) {
+        ambient = false;
+        setPersistenceRequired();
+        setInvulnerable(false);
+        entityData.set(LOOK, look.ordinal());
+        perform(Activity.STAND, Expression.FOCUS);
+        setCustomName(displayName);
+        setCustomNameVisible(true);
+        if (profile != null && profile != CityEspers.Profile.NONE) {
+            setEsper(profile);
+            abilityLevel(Math.max(1, Math.min(5, level)));
+        } else {
+            setEsper(CityEspers.Profile.NONE);
+            abilityLevel(0);
+        }
+        if (gunVariant >= 0 && gunVariant < cn.academy.port.fleet.InteractionLab.GUNS.length) {
+            var gun = new ItemStack(cn.academy.port.fleet.InteractionLab.GUNS[gunVariant].get());
+            cn.academy.port.fleet.GunItem.ammo(gun, cn.academy.port.fleet.InteractionLab.CAPS[gunVariant]);
+            cn.academy.port.fleet.GunItem.hasMagazine(gun, true);
+            setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, gun);
+            setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0f);
+        }
+        combat().engageStoryTarget(target, gunVariant);
+    }
+
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return super.mobInteract(player, hand);
+        if (combat().isStoryHostile()) return InteractionResult.PASS;
         if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer server) {
             if(combat().dueling(server)){combat().finishDuel("duel_finished");return InteractionResult.CONSUME;}
             CityDialogue.open(server,this);

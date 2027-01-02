@@ -150,7 +150,7 @@ public final class UrbanCalibrator {
                 world.sendParticles(ParticleTypes.END_ROD,marked.x,marked.y+.5,marked.z,50,1.4,.5,1.4,.1);
                 for(ServerPlayer target:world.getEntitiesOfClass(ServerPlayer.class,new AABB(marked,marked).inflate(3),p->p.isAlive()&&!p.isSpectator()&&!p.isCreative())){
                     float damage=HighPowerCombat.enabled(target)?new BigDecimal(HighPowerCombat.maxHealthText(target)).multiply(new BigDecimal("0.08")).floatValue():8f;
-                    if(Float.isFinite(damage)&&damage>0)target.hurt(damageSources().mobAttack(this),damage);
+                    if(Float.isFinite(damage)&&damage>0)cn.academy.port.api.NativeCombatDamage.hurtApex(target,damageSources().mobAttack(this),damage);
                 }
                 marked=null;
             }

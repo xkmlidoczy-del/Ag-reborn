@@ -21,12 +21,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Server-owned dialogue, work orders and professional services. */
 @EventBusSubscriber(modid="academy")
 public final class CityDialogue {
-    private enum Page { MAIN, TASKS, JOURNAL, DETAIL, GUIDE, ESPER, SPAR }
+    private enum Page { MAIN, TASKS, JOURNAL, DETAIL, GUIDE, ESPER, SPAR, STORY }
     private static final Map<UUID,Session> SESSIONS=new HashMap<>();
     private static long serial;
     private static final class Session {
         final UUID npc; final long token;
         Page page=Page.MAIN; String quest=""; Component notice;
+        int storyPage;
         Session(CityNpcEntity npc) {this.npc=npc.getUUID();this.token=++serial;}
     }
     private CityDialogue() {}
@@ -35,6 +36,37 @@ public final class CityDialogue {
     private static boolean engineer(CityNpcEntity npc) {return npc.look()==CityNpcEntity.Look.ENGINEER || npc.look()==CityNpcEntity.Look.TECHNICIAN || npc.service()==Role.ENGINEER || npc.service()==Role.RESERVOIR;}
     private static boolean shop(CityNpcEntity npc) {return npc.service()!=Role.NONE && !CityServicePlan.site(npc.service()).shop().isEmpty();}
     private static boolean guide(CityNpcEntity npc) {return npc.service()==Role.MENTOR || npc.service()==Role.LIBRARIAN || npc.look()==CityNpcEntity.Look.TEACHER;}
+    private static cn.academy.port.story.StoryTracker.Encounter storyEncounterForNpc(ServerPlayer p,CityNpcEntity npc) {
+        var cur=cn.academy.port.story.StoryTracker.currentStage(p);
+        if(cur==null) {
+            return switch(npc.service()) {
+                case LIBRARIAN -> cn.academy.port.story.StoryTracker.Encounter.PROLOGUE;
+                case CENTRAL_DESK -> cn.academy.port.story.StoryTracker.Encounter.BROADCAST;
+                case OFFICE_DESK -> cn.academy.port.story.StoryTracker.Encounter.STUDENT;
+                case CURATOR -> cn.academy.port.story.StoryTracker.Encounter.PROTOCOL;
+                case RESEARCH_CONTACT -> cn.academy.port.story.StoryTracker.Encounter.CALIBRATOR;
+                case LOGISTICS -> cn.academy.port.story.StoryTracker.Encounter.D17_MUGINO;
+                case RESERVOIR -> cn.academy.port.story.StoryTracker.Encounter.D21_TITAN;
+                case COACH -> cn.academy.port.story.StoryTracker.Encounter.D20_TOURNAMENT;
+                case MENTOR -> cn.academy.port.story.StoryTracker.Encounter.ALEISTER;
+                case AIRPORT -> cn.academy.port.story.StoryTracker.Encounter.MAGIC_GODS;
+                default -> null;
+            };
+        }
+        return switch(npc.service()) {
+            case MENTOR -> cur==cn.academy.port.story.StoryTracker.Stage.PROLOGUE ? cn.academy.port.story.StoryTracker.Encounter.PROLOGUE
+                    : cur==cn.academy.port.story.StoryTracker.Stage.WINDOWLESS_ALEISTER ? cn.academy.port.story.StoryTracker.Encounter.ALEISTER : null;
+            case EXCHANGE, CENTRAL_DESK -> cur==cn.academy.port.story.StoryTracker.Stage.BROADCAST ? cn.academy.port.story.StoryTracker.Encounter.BROADCAST : null;
+            case OFFICE_DESK -> cur==cn.academy.port.story.StoryTracker.Stage.STUDENT ? cn.academy.port.story.StoryTracker.Encounter.STUDENT : null;
+            case CURATOR -> cur==cn.academy.port.story.StoryTracker.Stage.PROTOCOL ? cn.academy.port.story.StoryTracker.Encounter.PROTOCOL : null;
+            case RESEARCH_CONTACT -> (cur==cn.academy.port.story.StoryTracker.Stage.CALIBRATOR || cur.index>=5) ? cn.academy.port.story.StoryTracker.Encounter.CALIBRATOR : null;
+            case LOGISTICS -> (cur==cn.academy.port.story.StoryTracker.Stage.ACT2_THEATERS || cur.index>=6) ? cn.academy.port.story.StoryTracker.Encounter.D17_MUGINO : null;
+            case RESERVOIR -> (cur==cn.academy.port.story.StoryTracker.Stage.ACT2_THEATERS || cur.index>=6) ? cn.academy.port.story.StoryTracker.Encounter.D21_TITAN : null;
+            case COACH -> (cur==cn.academy.port.story.StoryTracker.Stage.ACT2_THEATERS || cur.index>=6) ? cn.academy.port.story.StoryTracker.Encounter.D20_TOURNAMENT : null;
+            case AIRPORT -> cur==cn.academy.port.story.StoryTracker.Stage.MAGIC_GODS ? cn.academy.port.story.StoryTracker.Encounter.MAGIC_GODS : null;
+            default -> null;
+        };
+    }
     public static void open(ServerPlayer player,CityNpcEntity npc) {
         if(!npc.isAlive() || npc.level()!=player.level() || npc.distanceToSqr(player)>64 || npc.occupiedByOther(player)) {player.sendSystemMessage(tr("message.busy"));return;}
         close(player,true,false);
@@ -54,7 +86,10 @@ public final class CityDialogue {
         if(allowed.stream().noneMatch(o -> o.enabled() && o.id().equals(packet.action()))) return;
         String action=packet.action();session.notice=null;
         switch(action) {
-            case "main" -> session.page=Page.MAIN;
+            case "main" -> {
+                session.storyPage = 0;
+                session.page = Page.MAIN;
+            }
             case "talk" -> session.notice=CityNpcDialogue.line(player,npc,player.tickCount/20);
             case "local" -> {
                 int d=CityPlan.district(npc.blockPosition().getX(),npc.blockPosition().getZ());
@@ -82,6 +117,29 @@ public final class CityDialogue {
             case "trade" -> {
                 close(player,true,true);CityServices.openShop(player,npc);return;
             }
+            case "story_brief" -> {
+                session.storyPage = 0;
+                session.page = Page.STORY;
+            }
+            case "story_next" -> {
+                var enc = storyEncounterForNpc(player, npc);
+                if (enc != null) {
+                    session.storyPage = Math.min(2, session.storyPage + 1);
+                }
+                session.page = Page.STORY;
+            }
+            case "story_engage" -> {
+                var enc=storyEncounterForNpc(player,npc);
+                close(player,true,true);
+                if(enc!=null) cn.academy.port.story.StoryWaveSpawner.startEncounter(player,enc,npc.blockPosition());
+                return;
+            }
+            case "reissue_id" -> {
+                var idCard = cn.academy.port.story.CityStoryItems.createStudentId(1);
+                if (!player.getInventory().add(idCard)) player.drop(idCard, false);
+                player.getInventory().setChanged();
+                session.notice = Component.translatable("academy.story.dialogue.reissue_id_done");
+            }
             default -> {
                 var split=action.split("\\.",2);
                 if(split.length!=2) return;
@@ -102,9 +160,18 @@ public final class CityDialogue {
         var out=new ArrayList<Option>();
         switch(s.page) {
             case MAIN -> {
+                var storyEnc=storyEncounterForNpc(p,npc);
+                if(storyEnc!=null) {
+                    out.add(new Option("story_brief",Component.translatable("academy.story.dialogue.brief",storyEnc.title()),true));
+                    out.add(new Option("story_engage",Component.translatable("academy.story.dialogue.engage",storyEnc.title()),true));
+                }
+                if(npc.service()==Role.MENTOR && cn.academy.port.story.StoryTracker.currentStageIndex(p)>=1
+                        && cn.academy.port.story.CityStoryItems.highestStudentIdLevel(p)==0) {
+                    out.add(new Option("reissue_id",Component.translatable("academy.story.dialogue.reissue_id"),true));
+                }
                 if(shop(npc)) add(out,"trade",npc.service()==Role.EXCHANGE?"dialogue.exchange":"dialogue.trade");
-                if(medic(npc)) add(out,"heal","dialogue.heal",4);
-                if(engineer(npc)) {int price=repairPrice(p.getMainHandItem());add(out,"repair",price==0?"dialogue.inspect_item":"dialogue.repair",price);}
+                if(medic(npc)) add(out,"heal","dialogue.heal",healPrice(p));
+                if(engineer(npc)) {int price=repairPrice(p,p.getMainHandItem());add(out,"repair",price==0?"dialogue.inspect_item":"dialogue.repair",price);}
                 if(guide(npc)) add(out,"guide","dialogue.guide");
                 if(CityErrands.ALL.stream().anyMatch(q -> q.from()==npc.service()||q.to()==npc.service())) add(out,"tasks","dialogue.tasks");
                 if(npc.esper()!=CityEspers.Profile.NONE) add(out,"esper","dialogue.esper");
@@ -137,6 +204,13 @@ public final class CityDialogue {
                 out.add(new Option("spar",tr("combat.spar"),!p.isCreative()&&!p.isSpectator()&&npc.getHealth()>=npc.getMaxHealth()*.5f));
             }
             case SPAR -> add(out,"spar_start","combat.spar_confirm");
+            case STORY -> {
+                var storyEnc=storyEncounterForNpc(p,npc);
+                if(storyEnc!=null) {
+                    if(s.storyPage<2) out.add(new Option("story_next",Component.translatable("academy.story.dialogue.continue"),true));
+                    out.add(new Option("story_engage",Component.translatable("academy.story.dialogue.engage",storyEnc.title()),true));
+                }
+            }
         }
         if(s.page!=Page.MAIN) add(out,"main","dialogue.back");
         return List.copyOf(out);
@@ -146,8 +220,21 @@ public final class CityDialogue {
         return switch(s.page) {
             case MAIN -> {
                 var b=CityNpcDialogue.line(p,npc,0).copy().append("\n\n");
+                var storyEnc=storyEncounterForNpc(p,npc);
+                if(storyEnc!=null) {
+                    b.append(storyEnc.title()).append("\n")
+                            .append(storyEnc.briefing()).append("\n")
+                            .append(storyEnc.rewardSummary()).append("\n");
+                    if(storyEnc==cn.academy.port.story.StoryTracker.Encounter.PROLOGUE
+                            && !cn.academy.port.AbilityStorage.get(p).hasCategory()) {
+                        b.append(Component.translatable("academy.story.dialogue.unawakened_warn")).append("\n");
+                    }
+                    b.append("\n");
+                }
                 if(medic(npc)) b.append(tr("dialogue.heal_info")).append("\n");
                 if(engineer(npc)) b.append(tr("dialogue.repair_info")).append("\n");
+                if((shop(npc)||medic(npc)||engineer(npc))&&cn.academy.port.story.CityStoryItems.highestStudentIdLevel(p)>0)
+                    b.append(Component.translatable("academy.story.student_id.discount_applied")).append("\n");
                 if(npc.esper()!=CityEspers.Profile.NONE) b.append(tr("esper.profile",npc.esper().label(),npc.esperLevel())).append("\n");
                 yield b.append(tr("dialogue.choose"));
             }
@@ -177,6 +264,16 @@ public final class CityDialogue {
             case GUIDE -> tr("dialogue.guide_intro");
             case ESPER -> combatProfile(npc);
             case SPAR -> tr("combat.spar_rules");
+            case STORY -> {
+                var storyEnc=storyEncounterForNpc(p,npc);
+                if(storyEnc==null) yield tr("dialogue.choose");
+                String key="academy.story.dialogue."+storyEnc.id+".p"+Math.max(0,Math.min(2,s.storyPage));
+                var text=Component.translatable(key).copy();
+                if(s.storyPage>=2) {
+                    text.append("\n\n").append(storyEnc.rewardSummary());
+                }
+                yield text;
+            }
         };
     }
     private static Component combatProfile(CityNpcEntity npc) {
@@ -206,20 +303,28 @@ public final class CityDialogue {
         PacketDistributor.sendToPlayer(p,new CityDialogueNetwork.View(npc.getId(),npc.getUUID(),s.token,title,body(p,npc,s),
                 CityErrands.coins(p),CityPlan.district(npc.blockPosition().getX(),npc.blockPosition().getZ()),options(p,npc,s)));
     }
+    private static int healPrice(ServerPlayer p) {
+        return cn.academy.port.story.CityStoryItems.discountPrice(p, 4);
+    }
     private static Component heal(ServerPlayer p,CityNpcEntity npc) {
+        int cost=healPrice(p);
         if(p.getHealth()>=p.getMaxHealth() && !p.hasEffect(MobEffects.POISON) && !p.hasEffect(MobEffects.WEAKNESS)) return tr("service.healthy");
-        if(!CityErrands.pay(p,4)) return tr("service.no_coins",4);
+        if(!CityErrands.pay(p,cost)) return tr("service.no_coins",cost);
         p.heal(p.getMaxHealth());p.removeEffect(MobEffects.POISON);p.removeEffect(MobEffects.WEAKNESS);
         npc.perform(CityNpcEntity.Activity.TREAT,CityNpcEntity.Expression.FOCUS);
         p.serverLevel().sendParticles(ParticleTypes.HEART,p.getX(),p.getY()+1.3,p.getZ(),8,.35,.4,.35,.02);
-        return tr("service.healed",4);
+        return tr("service.healed",cost);
     }
     private static int repairPrice(ItemStack held) {
         if(!held.isDamageableItem() || held.getDamageValue()==0) return 0;
         return 2+(int)Math.ceil(6.0*held.getDamageValue()/held.getMaxDamage());
     }
+    private static int repairPrice(ServerPlayer p,ItemStack held) {
+        int raw=repairPrice(held);
+        return raw==0?0:cn.academy.port.story.CityStoryItems.discountPrice(p,raw);
+    }
     private static Component repair(ServerPlayer p,CityNpcEntity npc) {
-        var held=p.getMainHandItem();int cost=repairPrice(held);
+        var held=p.getMainHandItem();int cost=repairPrice(p,held);
         if(cost==0) return tr("service.no_repair");
         if(!CityErrands.pay(p,cost)) return tr("service.no_coins",cost);
         held.setDamageValue(0);p.getInventory().setChanged();p.containerMenu.broadcastChanges();

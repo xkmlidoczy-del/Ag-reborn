@@ -849,7 +849,7 @@ public final class AscalonRenderer {
                 g.fill(barLeft, barY, barLeft + fillW, barY + 1, maxMach ? CHAMPAGNE_GOLD : PLATINUM_IVORY);
             }
             drawDiamond(g, barLeft - 2, barY, 1, maxMach ? CHAMPAGNE_GOLD : PLATINUM_SILVER);
-            String label = String.format(Locale.ROOT, "✦ %.1f×", mult);
+            String label = String.format(Locale.ROOT, "* %.1f×", mult);
             var pose = g.pose();
             pose.pushPose();
             pose.translate(barRight, barY - 6.5f, 0f);

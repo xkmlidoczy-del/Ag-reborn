@@ -331,7 +331,7 @@ public final class StoneAbilities {
         ArmorStand decoy = EntityType.ARMOR_STAND.create(level);
         if (decoy != null) {
             decoy.moveTo(origin.x, origin.y, origin.z, player.getYRot(), 0f);
-            decoy.setCustomName(Component.literal("✦ " + player.getScoreboardName() + " · 空间残影").withStyle(ChatFormatting.AQUA));
+            decoy.setCustomName(Component.literal("* " + player.getScoreboardName() + " · 空间残影").withStyle(ChatFormatting.AQUA));
             decoy.setCustomNameVisible(true);
             decoy.setNoGravity(true);
             decoy.setGlowingTag(true);

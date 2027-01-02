@@ -66,7 +66,7 @@ public final class Abilities {
              issuer==null?null:issuer.getUUID(),false,null,true);
      for(var extra:s.getEntitiesOfClass(LivingEntity.class,t.getBoundingBox().inflate(skill.radius()),
              e->e!=t&&a.validTarget(e)&&t.hasLineOfSight(e))){
-      if(extra.hurt(a.damageSources().indirectMagic(a,a),pwr*0.55f)){
+      if(AcademyCombatBridge.hurtApex(extra, a.damageSources().indirectMagic(a,a),pwr*0.55f)){
        Payloads.cue(a,"electric_shock",Payloads.Cue.BEAM,t.getBoundingBox().getCenter(),extra.getBoundingBox().getCenter(),0.36f);
       }
      }
@@ -83,7 +83,7 @@ public final class Abilities {
     }
     cooldown=50;
    }
-   case "vector_impact" -> {if(target(a,t,4)&&a.validTarget(t)){t.hurt(a.damageSources().mobAttack(a),RosterBalance.skillPower(a,7));var v=t.position().subtract(a.position()).normalize().scale(1.35);t.push(v.x,.35,v.z);particles(s,t.position().add(0,1,0),ParticleTypes.CRIT,15);ok=true;}cooldown=45;}
+   case "vector_impact" -> {if(target(a,t,4)&&a.validTarget(t)){AcademyCombatBridge.hurtApex(t, a.damageSources().mobAttack(a),RosterBalance.skillPower(a,7));var v=t.position().subtract(a.position()).normalize().scale(1.35);t.push(v.x,.35,v.z);particles(s,t.position().add(0,1,0),ParticleTypes.CRIT,15);ok=true;}cooldown=45;}
    case "vector_guard","choker_calculate" -> {a.guardUntil=now+(id.equals("choker_calculate")?skill.duration():80);particles(s,a.getEyePosition(),ParticleTypes.CRIT,8);ok=true;cooldown=skill.cooldown();}
    case "mental_stop","mental_retreat","mental_assist" -> {if(target(a,t,skill.range())&&t instanceof HumNpc n&&n!=a&&!Set.of("mikoto","accelerator","touma","anna","othinus").contains(n.characterId)&&!n.controlled()){n.control(a,100,id.equals("mental_retreat")?1:id.equals("mental_assist")?2:0);particles(s,n.getEyePosition(),ParticleTypes.ENCHANT,12);ok=true;}cooldown=120;}
    case "teleport_self" -> {Vec3 dest=target(a,t,skill.range())?t.position().add(Vec3.directionFromRotation(0,t.getYRot()).scale(-3)):a.position().add(Vec3.directionFromRotation(0,a.getYRot()).scale(8));ok=teleport(a,dest);cooldown=60;}
@@ -260,7 +260,7 @@ public final class Abilities {
      double d=e.getBoundingBox().getCenter().distanceTo(lifted);
      if(d<=rad){
       float dmg=power*(float)(1.0-0.55*d/Math.max(0.01,rad));
-      e.hurt(a.damageSources().indirectMagic(a,a),dmg);
+      AcademyCombatBridge.hurtApex(e, a.damageSources().indirectMagic(a,a),dmg);
       CombatSkills.shove(e,aim,0.45);
      }
     }
@@ -341,7 +341,7 @@ public final class Abilities {
   Vec3 from=a.getEyePosition(),to=t.getBoundingBox().getCenter();
   for(int i=0;i<12;i++)particles((ServerLevel)a.level(),from.lerp(to,i/12.0),ParticleTypes.CRIT,1);
   t.invulnerableTime=0;
-  t.hurt(a.damageSources().mobAttack(a),power);
+  AcademyCombatBridge.hurtApex(t, a.damageSources().mobAttack(a),power);
  }
  static boolean safeDestination(Entity e,Vec3 dest){
   if(!(e.level() instanceof ServerLevel s)||!Double.isFinite(dest.x)||!Double.isFinite(dest.y)||!Double.isFinite(dest.z))return false;

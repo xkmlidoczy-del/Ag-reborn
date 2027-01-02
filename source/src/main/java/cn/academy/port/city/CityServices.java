@@ -152,7 +152,10 @@ public final class CityServices {
         if(npc.getTradingPlayer()!=null && npc.getTradingPlayer()!=player) {message(player,"busy");return;}
         var site=CityServicePlan.site(role);
         if(site.shop().isEmpty()) return;
-        npc.trade(player,role==CityServicePlan.Role.EXCHANGE?CityCatalog.exchange():CityCatalog.offers(site.shop()));
+        if(role!=CityServicePlan.Role.EXCHANGE && cn.academy.port.story.CityStoryItems.highestStudentIdLevel(player)>0) {
+            player.displayClientMessage(Component.translatable("academy.story.student_id.discount_applied"),true);
+        }
+        npc.trade(player,role==CityServicePlan.Role.EXCHANGE?CityCatalog.exchange():CityCatalog.offers(site.shop(),player));
     }
     private static void message(ServerPlayer player, String id) { player.sendSystemMessage(Component.translatable("academy.city.message." + id)); }
     @SubscribeEvent public static void clone(PlayerEvent.Clone event) {

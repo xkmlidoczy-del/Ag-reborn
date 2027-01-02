@@ -27,7 +27,7 @@ public final class NpcScreen extends Screen {
   offset=Math.clamp(offset,0,Math.max(0,idsInPhase.size()-visibleRows()));
   for(int i=offset;i<Math.min(idsInPhase.size(),offset+visibleRows());i++){
    var skill=Skills.get(idsInPhase.get(i));
-   addRenderableWidget(Button.builder(Component.literal((skill.decision()?"★  ":"")+skill.label()),b->send("cast/"+skill.id()))
+   addRenderableWidget(Button.builder(Component.literal((skill.decision()?"* ":"")+skill.label()),b->send("cast/"+skill.id()))
        .bounds(left,top+59+(i-offset)*25,302,21).build());
   }
   if(idsInPhase.size()>visibleRows()){

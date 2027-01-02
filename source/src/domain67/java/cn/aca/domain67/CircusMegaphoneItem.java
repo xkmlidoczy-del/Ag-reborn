@@ -32,11 +32,13 @@ public final class CircusMegaphoneItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.aca_domain67.megaphone.1"));
+        tooltip.add(Component.translatable("tooltip.aca_domain67.megaphone.1").withStyle(net.minecraft.ChatFormatting.GOLD));
         tooltip.add(Component.translatable("tooltip.aca_domain67.megaphone.2",
-                Component.keybind("key.aca_domain67.domain_expand"), Component.keybind("key.aca_domain67.circus_broadcast")));
+                Component.keybind("key.aca_domain67.domain_expand"), Component.keybind("key.aca_domain67.circus_broadcast"))
+                .withStyle(net.minecraft.ChatFormatting.YELLOW));
         tooltip.add(Component.translatable("tooltip.aca_domain67.megaphone.3",
-                Component.keybind("key.aca_domain67.log_finisher"), Component.keybind("key.aca_domain67.bento_cameo")));
+                Component.keybind("key.aca_domain67.log_finisher"), Component.keybind("key.aca_domain67.bento_cameo"))
+                .withStyle(net.minecraft.ChatFormatting.AQUA));
     }
 
     public static boolean hasMegaphone(Player player) {

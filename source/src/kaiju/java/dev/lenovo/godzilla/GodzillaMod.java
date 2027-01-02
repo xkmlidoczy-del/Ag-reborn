@@ -118,6 +118,7 @@ public final class GodzillaMod {
         KaijuAcademyBridge.registerLivingProtector(
                 KaijuCombatSystem::isKaiju,
                 e -> KaijuAcademyBridge.skillPower(e, 56234.0D));
+        KaijuAcademyBridge.registerApexGuard(KaijuCombatSystem::isKaiju);
     }
 
     private void addEggsToVanillaTab(BuildCreativeModeTabContentsEvent event) {

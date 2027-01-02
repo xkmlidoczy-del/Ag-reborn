@@ -131,7 +131,7 @@ final class CityMapStore {
         out.writeInt(MAGIC);
         out.writeInt(VERSION);
         out.writeInt(map.size());
-        for (ChunkTile tile : map.values()) {
+        for (ChunkTile tile : new java.util.ArrayList<>(map.values())) {
             out.writeInt(tile.cx);
             out.writeInt(tile.cz);
             for (int i = 0; i < 256; i++) {
@@ -154,7 +154,7 @@ final class CityMapStore {
             }
             map.put(chunkKey(cx, cz), tile);
         }
-        for (ChunkTile tile : map.values()) {
+        for (ChunkTile tile : new java.util.ArrayList<>(map.values())) {
             recomputeChunkShading(tile, map);
         }
     }

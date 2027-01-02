@@ -94,7 +94,7 @@ public class UltraHudOverlay implements LayeredDraw.Layer {
         if (state.formTicksRemaining() > 0 && state.formDurationMax() > 0) {
             int formBarW = 116;
             int formBarX = sw / 2 - formBarW / 2;
-            int formBarY = sh - 68;
+            int formBarY = sh - 104;
             float formRatio = Math.min(1.0f, state.formTicksRemaining() / (float) state.formDurationMax());
             int tint = state.formTicksRemaining() <= 100 ? 0xFFFF5A4D : 0xFFFFC857;
             gg.fill(formBarX - 1, formBarY - 1, formBarX + formBarW + 1, formBarY + 5, 0xCC111722);
@@ -104,14 +104,16 @@ public class UltraHudOverlay implements LayeredDraw.Layer {
                     sw / 2, formBarY - 11, 0xFFFFFFFF);
         }
 
+        // Lift timer gem & diamond energy pips cleanly above vanilla actionbar (sh - 68),
+        // held-item tooltip (sh - 45..59), hearts (sh - 39), and hotbar (sh - 22).
         int timerX = sw / 2 - 9;
-        int timerY = sh - 54;
+        int timerY = sh - 86;
         ResourceLocation gemTex = pickGem(hero.id(), form.id(), state, player.tickCount);
         gg.blit(gemTex, timerX, timerY, 0, 0, 18, 18, 18, 18);
 
         int filledPips = Math.round((state.energy() / (float) UltraPlayerState.MAX_ENERGY) * 10f);
         int pipStartX = sw / 2 - 53;
-        int pipY = sh - 49;
+        int pipY = sh - 81;
         for (int i = 0; i < 10; i++) {
             int px = (i < 5) ? (pipStartX + i * 8) : (sw / 2 + 13 + (i - 5) * 8);
             gg.blit(i < filledPips ? PIP_ON : PIP_OFF, px, pipY, 0, 0, 9, 9, 9, 9);
@@ -128,7 +130,7 @@ public class UltraHudOverlay implements LayeredDraw.Layer {
                 case 3 -> inSpace
                         ? String.format("§6G3 跃迁红球 (%dm/s)", speedMs)
                         : String.format("§6G3 大气破障红球 (%dm/s)", speedMs);
-                case 4 -> String.format("§e★ G4 跨星系极速 (%dm/s)", speedMs);
+                case 4 -> String.format("§e* G4 跨星系极速 (%dm/s)", speedMs);
                 default -> String.format("§fG1 巡航红球 (%dm/s)", speedMs);
             };
             var lockedTarget = SpaceTravelManager.PLANETS.get(

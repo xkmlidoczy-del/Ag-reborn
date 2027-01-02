@@ -217,7 +217,7 @@ public final class UnderLineHudOverlay {
 
             if (hasUlt) {
                 boolean ready = clientSkillCdTicks <= 0;
-                String ultTag = ready ? "[V]●" : String.format("[V]%.0fs", Math.ceil(clientSkillCdTicks / 20.0));
+                String ultTag = ready ? "[V]*" : String.format("[V]%.0fs", Math.ceil(clientSkillCdTicks / 20.0));
                 float tw = ArsenalHudFontBridge.width(ultTag, 7.6f, true);
                 ArsenalHudFontBridge.draw(g, ultTag, x + stripW - tw - 4.0f, curY - 0.3f, 7.6f,
                         ready ? ACA_READY_MINT : 0xFFFFC46B, true, true);

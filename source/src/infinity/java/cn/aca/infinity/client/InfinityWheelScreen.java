@@ -383,7 +383,7 @@ public final class InfinityWheelScreen extends Screen {
         StarDialDraw.line(g, textX, textY + 11f, textX + 168f, textY + 11f,
                 0.95f, StarDialDraw.withAlpha(accent, 0.65f * ease));
 
-        Component header = Component.literal("✦ ")
+        Component header = Component.literal("* ")
                 .append(Component.translatable(chosen.translationKey()))
                 .append(Component.literal(" · "))
                 .append(Component.translatable(data.has(chosen) ? "wheel.aca_infinity.socketed" : "wheel.aca_infinity.unsocketed"));

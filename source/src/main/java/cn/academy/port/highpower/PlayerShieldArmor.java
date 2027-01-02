@@ -4,6 +4,7 @@ import java.util.function.Predicate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -28,6 +29,8 @@ public final class PlayerShieldArmor {
     public static final TagKey<DamageType> ABILITY_ATTACK = TagKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath("academy", "ability_attack"));
     private static final java.util.List<Predicate<ServerPlayer>> wristShields = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final java.util.List<Predicate<LivingEntity>> apexGuards = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile boolean defaultsRegistered;
 
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private record Contact(long tick, StackTraceElement caller) {}
@@ -71,6 +74,35 @@ public final class PlayerShieldArmor {
         if (shield != null) wristShields.add(shield);
     }
 
+    /**
+     * Registers strong/boss entities as immune ONLY to pure indirect environmental damage (!isAttack).
+     * Never register ordinary mobs (vanilla monsters, titanecology, aca_fauna).
+     * Does not alter knockback or mob-effect application for non-player entities.
+     */
+    public static void registerApexGuard(Predicate<LivingEntity> guard) {
+        if (guard != null) apexGuards.add(guard);
+    }
+
+    /** Registers core Academy Apex guards once at mod construction (single source of truth). */
+    public static void registerDefaultApexGuards() {
+        if (defaultsRegistered) return;
+        defaultsRegistered = true;
+        registerApexGuard(e -> e instanceof cn.academy.port.titan.TitanEntity);
+        registerApexGuard(e -> e instanceof cn.academy.port.worldboss.WorldBossContent.Boss);
+        registerApexGuard(e -> (e instanceof cn.academy.port.story.UrbanCalibrator.Boss
+                || e instanceof cn.academy.port.city.defense.GuardianEntity)
+                && HighPowerCombat.shield(e).signum() > 0);
+    }
+
+    public static boolean isApexGuarded(Entity entity) {
+        if (!(entity instanceof LivingEntity living) || living.level().isClientSide()
+                || living.getServer() == null || !living.getServer().isSameThread() || !living.isAlive()) {
+            return false;
+        }
+        if (entity instanceof ServerPlayer) return holding(entity);
+        return apexGuards.stream().anyMatch(guard -> guard.test(living));
+    }
+
     public static boolean holding(Entity entity) {
         if (!(entity instanceof ServerPlayer player) || player.server == null || !player.server.isSameThread() || !player.isAlive()) return false;
         return wristShields.stream().anyMatch(shield -> shield.test(player)) || HighPowerCombat.hasArmorShield(player);
@@ -81,9 +113,46 @@ public final class PlayerShieldArmor {
                 || source.is(DamageTypeTags.IS_EXPLOSION) || source.is(DamageTypeTags.IS_PROJECTILE);
     }
 
+    /**
+     * Explicit pure-environment filter for non-player Apex entities.
+     * Deliberately excludes BYPASSES_INVULNERABILITY (genericKill / /kill / void) and DamageTypes.MAGIC
+     * (which shares its type with unattributed direct magic hits & zero-cap tests) so only true
+     * environmental hazards are suppressed.
+     */
+    private static boolean isPureEnvironment(DamageSource source) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || isAttack(source)) return false;
+        return source.is(DamageTypeTags.IS_FALL)
+                || source.is(DamageTypeTags.IS_FIRE)
+                || source.is(DamageTypeTags.IS_DROWNING)
+                || source.is(DamageTypeTags.IS_FREEZING)
+                || source.is(DamageTypes.FALL)
+                || source.is(DamageTypes.STALAGMITE)
+                || source.is(DamageTypes.FALLING_STALACTITE)
+                || source.is(DamageTypes.IN_FIRE)
+                || source.is(DamageTypes.ON_FIRE)
+                || source.is(DamageTypes.LAVA)
+                || source.is(DamageTypes.HOT_FLOOR)
+                || source.is(DamageTypes.DROWN)
+                || source.is(DamageTypes.IN_WALL)
+                || source.is(DamageTypes.CRAMMING)
+                || source.is(DamageTypes.CACTUS)
+                || source.is(DamageTypes.SWEET_BERRY_BUSH)
+                || source.is(DamageTypes.STARVE)
+                || source.is(DamageTypes.FREEZE)
+                || source.is(DamageTypes.DRY_OUT)
+                || source.is(DamageTypes.FLY_INTO_WALL)
+                || source.is(DamageTypes.WITHER)
+                || source.is(DamageTypes.LIGHTNING_BOLT);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void damage(LivingIncomingDamageEvent event) {
-        if (!event.isCanceled() && !isAttack(event.getSource()) && holding(event.getEntity())) {
+        if (event.isCanceled()) return;
+        DamageSource source = event.getSource();
+        LivingEntity entity = event.getEntity();
+        if (entity instanceof ServerPlayer) {
+            if (!isAttack(source) && holding(entity)) event.setCanceled(true);
+        } else if (isPureEnvironment(source) && isApexGuarded(entity)) {
             event.setCanceled(true);
         }
     }
