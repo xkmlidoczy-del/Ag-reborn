@@ -1,6 +1,25 @@
 # 状态 / Status
 
 
+## 2027-01-02 五语种官方译名全量本土化（`zh_cn` / `en_us` / `zh_tw` / `ja_jp` / `fr_fr`，`10×5 = 32,945` 条，未 commit/未 push）
+
+- **全 10 命名空间 × 5 语种 100% 键对齐与零错误校验**：
+  - 范围：`academy`（`4,594`）、`aca_fauna`（`531`）、`titanecology`（`477`）、`aca_omnitrix`（`233`）、`acabiohum`（`228`）、`aca_ultraman`（`177`）、`aca_infinity`（`138`）、`godzilla`（`82`）、`acamech`（`78`）、`aca_domain67`（`51`），每语种 **`6,589`** 键，全量 **`32,945`** 条。
+  - 新增校验工具 `source/scripts/i18n_tool.py`（检查键完整性、Java `Formatter` 占位符、`%%`、`{{var}}`、换行、`§`、繁中误转字/简体残余、日英漏译、法语排版与长标度）：源码树与终版主包 `META-INF/jarjar/` 内部实测 **`JAR_INTERNAL_NS=10, ERRORS=0`**，全 10 命名空间 `ja_jp` 非 CP932 汉字 **`0`**。
+- **官方原作译名与深度清扫**：
+  - 对齐《魔禁/超炮》（台灣角川 / 電撃文庫 / Yen Press / Ofelbe & ToaruLN FR，`Cité Scolaire` / `Électromaster` / `Fiamma de la Droite` / `Grand Prêtre` / `向量操作` / `算力`）、《奥特曼》（台灣官方 `超人力霸王迪卡` 等 / 円谷公式）、《哥斯拉》（`哥吉拉`/`王者基多拉`/`摩斯拉`/`デストロイア`/`機龍（3式機龍）`）、《Ben 10》（`少年駭客`/`X超人`/`Inferno`/`Incassable`/`AXLR`/`Quad`/`Énormosaure`/`Géant`/`Glacial`/`Régénérator`）、《漫威无限手套》（`無限寶石`/`Gant de l'Infini en uru`）及《龙珠》/《超人》星球译名，法语采用长标度（`millier`/`million`/`milliard`/`billion`/`billiard`/`trillion`）与逗号小数，ASCII 空格置于 `: ; ! ?` 前防 Minecraft 位图字体异常。
+  - **`academy/zh_tw.json` 深度修复**：补齐 `132` 缺失键 + 重写 `822` 条 OpenCC/错字（`產命`/`休訊`/`取毒`/`慧力`/`恢複`/`修複`/`機製`）+ 深度清扫额外 **`410`** 条历史置换乱译（`高安儲載密儲險箱`/`清掃無行機`/`虛慧線線卡`/`取央`/`潛人`/`射盾`/`矢量→向量`/`麪→麵`）。
+  - **`academy/ja_jp.json` 深度修复**：补齐 `132` 缺失键 + 重译 `1,477` 条漏翻英文与 6 处 `%s→%d` 格式缺陷 + 清扫 **`43`** 条非 CP932 简体汉字泄露（`铝板`/`白色幕墙板`/`高压磁気增幅コイル`/`domain_team.on` 等）；另修正 `aca_omnitrix/ja_jp.json` `星璇→星旋`（3 处）。
+  - **源语言精准修错**：`academy/en_us.json`（3 条 `domain_team` 中文泄露、`unit.4/8/16/20` 汉字泄露、`beyond64 m`/`sucessfully`/`Shapless`/`esablish`/`vunlunerable`/`Disortion`/`definete`/`creative`/`、`）、`academy/zh_cn.json`（`Continue?→继续？`、`unit.3..18` 汉化、`student_id`/`heal_info`/`repair_info` `20%%` 对齐）、`godzilla/zh_cn.json`（`磷粉→鳞粉`）、`aca_ultraman/zh_cn.json`（`芝顿→杰顿`）、`acabiohum/en_us.json`（`Villlian→Villian` 及 14 处下划线实体名规范化）。
+- **`titan-ecology` 内嵌包重打包与实测体积增量**：
+  - 新增仓内受控 `source/integration/titan-ecology/lang/{zh_tw,ja_jp,fr_fr}.json`（各 `477` 键），更新 `patch_titan_ecology_v7.py`（补修 `喰→食`、`锯尾蠼→锯尾蠼螋` 与 `en_us` 23 条裸 `snake_case` 名）与 `replace_titan_ecology_assets.py` 注入额外语种，连续两轮 **`IDEMPOTENCE=OK`**。
+  - `titan-ecology-expansion-0.1.0.jar`：`3,518,301 B → 3,545,812 B`（**`+27,511 B` = `+26.9 KB`**），SHA-256 **`51dc9dbfdbfb528d5c6e078900a6b5a71ca4a8c895aac950d061f37d5fa4959e`**（已同步 `build.gradle` 与 `README.md`）。
+  - `slim_assets.py --check`：`206.01 MB → 206.82 MB / 221.0 MB`（**`+0.81 MB`** 源码增量，**`PASS`**）。
+  - **终版主包**：`academy-generation-reborn-0.1.0-m41-highpower.0.81.5-city-a3.87-rc4.jar`：`129,674,577 B → 129,894,303 B`（压缩后实测仅增 **`+219,726 B` = `+214.6 KB`**），SHA-256 **`5b5100b929c6dac59064ed44b8cfe85a1b4e9e2243db0fc756cbdfe6df109ce9`**。
+- **回归验证**：`:rosterBalanceAndO5Test` **`PASS`**、`:serverClassloadingTest` **`PASS 2491 common classes`**、`:agriCatalogTest` **`PASS (452 checks)`**、`:runHighPowerGameTest` 5 核心命名空间（`academy_story_phase1,acabiohum_combat_qa,academy_kaiju_integration,academy_ultraman_integration,academy_fauna_integration`）**`30/30 PASS` (`26s`)**；旧版 `.lang` 仅 `itemGroup.AcademyCraft` 保持既有现役标题差异，其余 `cat_engine`/`metal_former` 经典相等键全数原样未动。
+- **诚实记录存量小瑕疵（未改代码逻辑）**：`ac.headsOrTails.{0,1}` 的 `en_us` 与 `zh_cn/ja_jp` 正反面相反（待核源码）、`aca_infinity` `time.secondary`（`5s`）与 `time_rewind`（`3s`）数值不一致、`aca_omnitrix` `banner_mach_9` 键名 vs `66×` 数值、`academy` `scatter_locator_plate.help` 含内部编号 `221`、`HighPowerThermalShellRuntimeTests`（未筛选全量跑时预存 `18.875 != 15.0`）、以及未随手改动的跨语种次要措辞差异。
+
+
 ## 2027-01-02 Round 2–5 总收口：光学 HUD V2 · 魔禁/超炮正统编年史 · T7=10¹⁶ 位阶 · 5 尊 V5 泰坦 · Apex 契约 · P1/P2 体验打磨（未 commit/未 push）
 
 - **高定斜切光学 HUD V2.0 + 去重 + 避让**：

@@ -227,7 +227,7 @@ def verifyEcology = tasks.register('verifyTitanEcologyArtifact') {
     inputs.file(ecologyJar)
     doLast {
         byte[] checksum = java.security.MessageDigest.getInstance('SHA-256').digest(ecologyJar.bytes)
-        if (java.util.HexFormat.of().formatHex(checksum) != 'ab5d577852b4c3a23cc4247c459e795a08551a8c53b2dd63de5c4554daf17e66')
+        if (java.util.HexFormat.of().formatHex(checksum) != '51dc9dbfdbfb528d5c6e078900a6b5a71ca4a8c895aac950d061f37d5fa4959e')
             throw new GradleException('The embedded Titan Ecology artifact must match the verified V4.9+V6/V7 assets build.')
     }
 }

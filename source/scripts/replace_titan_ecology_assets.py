@@ -30,6 +30,7 @@ import patch_titan_ecology_v7 as pv7
 REPO_SOURCE = Path(__file__).resolve().parents[1]
 DEFAULT_V5_ASSETS = Path("/Volumes/Lenovo/titan-ecology-v5/src/main/resources/assets/titanecology")
 DEFAULT_JAR = REPO_SOURCE / "integration/titan-ecology/titan-ecology-expansion-0.1.0.jar"
+DEFAULT_EXTRA_LANG_DIR = REPO_SOURCE / "integration/titan-ecology/lang"
 
 # 4 species in the legacy JAR have separate _s2 / _s3 geo+texture files referenced by SpeciesGeoModel.
 # V5 embeds growth_s1..s3 bones inside the unified V6/V7 model, so map base V6/V7 geo & textures to _s2/_s3
@@ -184,6 +185,11 @@ def main() -> int:
     }
     preserved_hashes: dict[str, str] = {}
     new_entries: list[tuple[zipfile.ZipInfo, bytes]] = []
+    seen_langs: set[str] = set()
+    extra_langs: dict[str, Path] = {}
+    if DEFAULT_EXTRA_LANG_DIR.is_dir():
+        for lp in sorted(DEFAULT_EXTRA_LANG_DIR.glob("*.json")):
+            extra_langs[lp.name] = lp
 
     with zipfile.ZipFile(jar_path, "r") as zin:
         for info in zin.infolist():
@@ -236,9 +242,16 @@ def main() -> int:
                     stats["tex_base" if stem == base_id else "tex_stage"] += 1
                 continue
 
-            # 4. Lang JSON (merge old + new so legacy building.* keys are preserved and V5 keys added)
+            # 4. Lang JSON (merge old + new + extra repo-tracked locales)
             if fn.startswith("assets/titanecology/lang/") and fn.endswith(".json"):
                 lf = Path(fn).name
+                seen_langs.add(lf)
+                if lf in extra_langs:
+                    extra_l = json.loads(extra_langs[lf].read_text(encoding="utf-8"))
+                    merged_sorted = {k: extra_l[k] for k in sorted(extra_l.keys())}
+                    new_entries.append((info, compact_json_bytes(merged_sorted)))
+                    stats["lang"] += 1
+                    continue
                 src = v5_dir / "lang" / lf
                 if src.is_file():
                     old_l = json.loads(raw_old.decode("utf-8"))
@@ -255,6 +268,17 @@ def main() -> int:
             preserved_hashes[fn] = hashlib.sha256(raw_old).hexdigest()
             new_entries.append((info, raw_old))
             stats["preserved"] += 1
+
+    # Inject any new repo-tracked locale JSON files (e.g. zh_tw.json, ja_jp.json, fr_fr.json)
+    for lf, lp in sorted(extra_langs.items()):
+        if lf in seen_langs:
+            continue
+        extra_l = json.loads(lp.read_text(encoding="utf-8"))
+        merged_sorted = {k: extra_l[k] for k in sorted(extra_l.keys())}
+        zi = zipfile.ZipInfo(f"assets/titanecology/lang/{lf}", date_time=(2027, 1, 2, 0, 0, 0))
+        zi.external_attr = 0o644 << 16
+        new_entries.append((zi, compact_json_bytes(merged_sorted)))
+        stats["lang"] += 1
 
     print("=== VALIDATION PASSED ===")
     print(f"Replaced geo      : {stats['geo_base']} base + {stats['geo_stage']} stage (_s2/_s3) = {stats['geo_base'] + stats['geo_stage']}")

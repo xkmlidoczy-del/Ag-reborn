@@ -885,15 +885,52 @@ ZH_CN_BLOCK_TRANSLATIONS: dict[str, str] = {
 }
 
 
+ZH_CN_TYPO_FIXES: dict[str, str] = {
+    "entity.titanecology.te_whiterot_pillbug_swarm": "白腐木食鼠妇",
+    "entity.titanecology.te_suture_saw_earwig": "骨缝锯尾蠼螋",
+}
+
+EN_US_FIXES: dict[str, str] = {
+    "entity.titanecology.astral_moth": "Astral Moth",
+    "entity.titanecology.clockwork_rex": "Clockwork Harvester",
+    "entity.titanecology.crystal_mantis": "Crystal Mantis",
+    "entity.titanecology.dune_scorpion": "Dune Splitback Scorpion",
+    "entity.titanecology.frost_bastion": "Frost Bastion",
+    "entity.titanecology.grove_titan": "Grove Titan",
+    "entity.titanecology.ironback": "Ringcore Floater",
+    "entity.titanecology.lava_rex": "Lava Rex",
+    "entity.titanecology.myco_frog": "Myco Crown Frog",
+    "entity.titanecology.ossuary_dragon": "Ossuary Riftmaw",
+    "entity.titanecology.storm_drake": "Storm Drake",
+    "entity.titanecology.tidal_sail": "Abyssal Finback",
+    "item.titanecology.astral_moth_spawn_egg": "Astral Moth Spawn Egg",
+    "item.titanecology.clockwork_rex_spawn_egg": "Clockwork Harvester Spawn Egg",
+    "item.titanecology.crystal_mantis_spawn_egg": "Crystal Mantis Spawn Egg",
+    "item.titanecology.dune_scorpion_spawn_egg": "Dune Splitback Scorpion Spawn Egg",
+    "item.titanecology.frost_bastion_spawn_egg": "Frost Bastion Spawn Egg",
+    "item.titanecology.grove_titan_spawn_egg": "Grove Titan Spawn Egg",
+    "item.titanecology.lava_rex_spawn_egg": "Lava Rex Spawn Egg",
+    "item.titanecology.myco_frog_spawn_egg": "Myco Crown Frog Spawn Egg",
+    "item.titanecology.ossuary_dragon_spawn_egg": "Ossuary Riftmaw Spawn Egg",
+    "item.titanecology.storm_drake_spawn_egg": "Storm Drake Spawn Egg",
+    "item.titanecology.tidal_sail_spawn_egg": "Abyssal Finback Spawn Egg",
+}
+
+
 def patch_lang(lang_file: str, data: dict[str, str]) -> tuple[dict[str, str], int]:
-    """Translates all 68 English block names in zh_cn.json without modifying upstream V5."""
-    if lang_file != "zh_cn.json":
-        return data, 0
+    """Translates all 68 English block names in zh_cn.json and cleans known zh_cn/en_us typos."""
     out = dict(data)
     replaced = 0
-    for key, zh in ZH_CN_BLOCK_TRANSLATIONS.items():
-        if key in out and out[key] != zh:
-            out[key] = zh
+    fixes = (
+        {**ZH_CN_BLOCK_TRANSLATIONS, **ZH_CN_TYPO_FIXES}
+        if lang_file == "zh_cn.json"
+        else EN_US_FIXES
+        if lang_file == "en_us.json"
+        else {}
+    )
+    for key, val in fixes.items():
+        if key in out and out[key] != val:
+            out[key] = val
             replaced += 1
     return out, replaced
 
